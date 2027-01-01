@@ -11,7 +11,7 @@ extends VBoxContainer
 ##
 ## Of the policies with a slot of one name, the one nearest the top of the list fills it: so "+ Slot" offers the slots the
 ## others have, to fill here in their place (a miner's uniform in place of a villager's clothes). At the top, the palettes the policy says: whatever anybody it is for wears is worn in one of
-## those, where the piece has it ("North"), whichever policy put it on.
+## those, where the piece has it ("North"), whichever policy put it on; and the same of versions ("buttons").
 ##
 ## The boxes are made again at every change; what a test or a tip needs of them is in `slots`.
 
@@ -21,6 +21,7 @@ const NEW_SLOT := "Slot"
 const REMOVE := 1000                 ## the piece menu's "Remove"
 const ANY := 1001                    ## and its "Any palette"
 const NO_KIT := "no kit in this archetype yet"
+const NO_VERSIONS := "no garment in the kit has any"
 const NEW := 2000                    ## + Slot's "New slot"
 
 var workspace: ArchetypesWorkspace = null
@@ -29,6 +30,8 @@ var workspace: ArchetypesWorkspace = null
 var slots: Array = []
 var palette_chips := {}              ## palette name -> its chip
 var palette_note: Label = null
+var version_chips := {}              ## version name -> its chip
+var version_note: Label = null
 var add_slot: Button = null
 var steps: PopupMenu = null          ## how common, under a choice's chip
 var piece_menu: PopupMenu = null     ## an item's palettes, and Remove
@@ -36,6 +39,7 @@ var items_menu: PopupMenu = null     ## the items, and after them the outfits, t
 var slots_menu: PopupMenu = null     ## the slots there are to add
 
 var _palettes: HFlowContainer = null
+var _versions: HFlowContainer = null
 var _boxes: VBoxContainer = null
 var _asked := []                     ## what a menu was opened for: [slot name, choice, piece]
 var _offered: Array = []             ## the items menu's pieces, by its lines
@@ -44,25 +48,12 @@ var _offered: Array = []             ## the items menu's pieces, by its lines
 func setup(p_workspace: ArchetypesWorkspace) -> void:
 	workspace = p_workspace
 	add_theme_constant_override("separation", 8)
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 6)
-	var label := Label.new()
-	label.text = "Palettes"
-	label.custom_minimum_size = Vector2(ChoiceRow.NAME_WIDTH, 0)
-	label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	label.tooltip_text = "Whatever the people this policy is for wear is worn in one of these, where the piece has it: a region's colors. " \
-		+ "None ticked: this policy does not say."
-	label.mouse_filter = Control.MOUSE_FILTER_PASS
-	line.add_child(label)
-	_palettes = HFlowContainer.new()
-	_palettes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_palettes.add_theme_constant_override("h_separation", 4)
-	_palettes.add_theme_constant_override("v_separation", 4)
-	line.add_child(_palettes)
-	palette_note = Label.new()
-	palette_note.add_theme_color_override("font_color", Workspace.GRAY)
-	_palettes.add_child(palette_note)
-	add_child(line)
+	_palettes = _names_line("Palettes", "Whatever the people this policy is for wear is worn in one of these, where the piece has it: a region's colors. "
+		+ "None ticked: this policy does not say.")
+	palette_note = _palettes.get_child(0)
+	_versions = _names_line("Versions", "Whatever the people this policy is for wear is worn in one of these versions, where the garment has it: zips or "
+		+ "buttons. None ticked: this policy does not say, and any will do.")
+	version_note = _versions.get_child(0)
 	_boxes = VBoxContainer.new()
 	_boxes.add_theme_constant_override("separation", 8)
 	add_child(_boxes)
@@ -84,6 +75,29 @@ func setup(p_workspace: ArchetypesWorkspace) -> void:
 	slots_menu = PopupMenu.new()
 	slots_menu.id_pressed.connect(_on_add_slot)
 	add_child(slots_menu)
+
+
+## A line with a name and room for chips, a note in it: returns the room.
+func _names_line(text: String, tip: String) -> HFlowContainer:
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 6)
+	var label := Label.new()
+	label.text = text
+	label.custom_minimum_size = Vector2(ChoiceRow.NAME_WIDTH, 0)
+	label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	label.tooltip_text = tip
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	line.add_child(label)
+	var room := HFlowContainer.new()
+	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	room.add_theme_constant_override("h_separation", 4)
+	room.add_theme_constant_override("v_separation", 4)
+	line.add_child(room)
+	var said := Label.new()
+	said.add_theme_color_override("font_color", Workspace.GRAY)
+	room.add_child(said)
+	add_child(line)
+	return room
 
 
 func _game_file() -> GameFile:
@@ -110,34 +124,22 @@ func _piece_name(piece: Dictionary) -> String:
 func show_kit() -> void:
 	var p := workspace.policy()
 	var none := p == null
-	# The palettes of whatever the archetype's people may wear, and the ones this policy says.
-	var names: Array[String] = []
-	for id in workspace.kit_items():
-		var item := _game_file().item(id)
-		if item != null:
-			for name in item.palette_names():
-				if not names.has(name):
-					names.append(name)
-	if not none:
-		for name in p.palettes:
-			if not names.has(String(name)):
-				names.append(String(name))
-	names.sort()
-	for chip in palette_chips.values():
-		_palettes.remove_child(chip as Node)             # out now: what is laid out is what is there
-		(chip as Node).queue_free()
-	palette_chips.clear()
-	for name in names:
-		var chip := EditorPanel.clear_box(CheckBox.new())
-		chip.text = name
-		chip.button_pressed = not none and p.palettes.has(name)
-		chip.disabled = none
-		chip.tooltip_text = "Ticked: everything is worn in this palette, where the piece has it."
-		chip.toggled.connect(func(on: bool) -> void: _on_palette(name, on))
-		_palettes.add_child(chip)
-		palette_chips[name] = chip
+	# The palettes and versions of whatever the archetype's people may wear, and the ones this policy says.
+	var in_kit: Array = workspace.kit_items().map(_game_file().item).filter(func(item: GarmentItem) -> bool: return item != null)
+	var names := {}
+	var made := {}
+	for item: GarmentItem in in_kit:
+		for name in item.palette_names():
+			names[name] = true
+		if not item.versions.is_empty():
+			for name in item.version_names():
+				made[name] = true
+	_show_chips(_palettes, palette_chips, names, p.palettes if not none else [], none, "Ticked: everything is worn in this palette, where the piece has it.", _on_palette)
 	_palettes.move_child(palette_note, -1)
-	palette_note.text = NO_KIT if names.is_empty() else ("not said here" if none or p.palettes.is_empty() else "")
+	palette_note.text = NO_KIT if palette_chips.is_empty() else ("not said here" if none or p.palettes.is_empty() else "")
+	_show_chips(_versions, version_chips, made, p.versions if not none else [], none, "Ticked: everything is this version, where the garment has it.", _on_version)
+	_versions.move_child(version_note, -1)
+	version_note.text = NO_VERSIONS if version_chips.is_empty() else ("not said here" if none or p.versions.is_empty() else "")
 
 	for box in _boxes.get_children():
 		_boxes.remove_child(box)
@@ -273,6 +275,33 @@ func _on_palette(palette: String, on: bool) -> void:
 	var p := workspace.policy()
 	p.palettes = ArchetypesWorkspace.toggled(p.palettes, palette, on)
 	_changed("in %s" % (", ".join(p.palettes) if not p.palettes.is_empty() else "any palette"))
+
+
+func _on_version(version: String, on: bool) -> void:
+	var p := workspace.policy()
+	p.versions = ArchetypesWorkspace.toggled(p.versions, version, on)
+	_changed("in the version %s" % ", ".join(p.versions) if not p.versions.is_empty() else "in any version")
+
+
+## A chip for each name, ticked where the policy says it, in place of those that were there.
+func _show_chips(room: HFlowContainer, chips: Dictionary, names: Dictionary, said: Array, none: bool, tip: String, toggled: Callable) -> void:
+	for chip: Node in chips.values():
+		room.remove_child(chip)                              # out now: what is laid out is what is there
+		chip.queue_free()
+	chips.clear()
+	for name in said:
+		names[String(name)] = true
+	var sorted := names.keys()
+	sorted.sort()
+	for name: String in sorted:
+		var chip := EditorPanel.clear_box(CheckBox.new())
+		chip.text = name
+		chip.button_pressed = said.has(name)
+		chip.disabled = none
+		chip.tooltip_text = tip
+		chip.toggled.connect(func(on: bool) -> void: toggled.call(name, on))
+		room.add_child(chip)
+		chips[name] = chip
 
 
 ## The slots the archetype's other policies have and this one has not, to fill here in their place: [[slot, whose], ...].

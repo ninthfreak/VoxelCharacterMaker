@@ -221,8 +221,10 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   as an item and a palette alone: that loses its symbols. Policies set them by place ("symbol.back", on the Kit page), rolled after the kit. Paint, not a shape: no Python twin.
 - **Zips, buttons and pockets** (owner, 2027-01; SPEC.md section 7.7c): on the garment, never on who wears it (`core/cloth_details.gd`, `ClothDetails`), colored by its roles "closing" and
   "pocket". Paint, as symbols are: drawn by the shader (`LowpolyRig`, `DETAILS`), one rule for every body, no Python twin.
+- **Versions of a garment** (owner, 2027-01; SPEC.md section 7.7d): one item made more than one way, its front and pockets only (`GarmentItem.versions`); another shape is
+  another item. Who wears it says which, a worn entry's "version"; policies narrow them as they do palettes. What reads a worn garment's front or pockets asks `GameFile.worn_item`.
 - **Worn open or closed** (owner, 2027-01; SPEC.md section 7.7d): the wearer's, a worn entry's "open" (`core/cloth_wear.gd`, `ClothWear`), for what has a zip or buttons over the
-  chest. `ClothSymbols.entry` keeps it with the symbols: what copies something worn passes both.
+  chest. `ClothSymbols.entry` keeps it with the symbols and the version: what copies something worn passes all three.
 - **Portraits** (owner, 2026-12; SPEC.md section 7.13): a painted portrait of a saved character or a rolled person,
   one 256 pixel picture, kept as a block: the picture panel stock shape with the picture as its own material. One
   renderer, a runtime piece the editor calls (`runtime/portrait.gd`, `portrait_paint.gdshader`); its arm poses are

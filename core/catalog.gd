@@ -221,7 +221,7 @@ static func _all() -> Array[Dictionary]:
 		"give": func(c: CharacterDef, v: Variant, _own: Dictionary, g: GameFile) -> void: ClothWear.give(g, c, String(v)),
 		"on": func(c: CharacterDef, g: GameFile) -> Array: return ClothWear.worn_with(g, c).map(func(e: Dictionary) -> String: return e["item"]),
 		"why_not": func(g: GameFile, items: Array) -> String:
-			if items.any(func(id: String) -> bool: return ClothWear.can(g.item(id))):
+			if items.any(func(id: String) -> bool: return ClothWear.ever(g.item(id))):
 				return ""
 			return "Nothing in this archetype's kit opens. Give a garment a zip or buttons: Clothes tab, Item page, Front."})
 	return out

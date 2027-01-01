@@ -344,7 +344,7 @@ static func _layers(req: CharacterRequest, warnings: Array[String], shapes: Arra
 	for index in all.size():
 		var e: Dictionary = all[index]
 		var id := String(e.get("item", ""))
-		var it := req.game_file.item(id)
+		var it := req.game_file.worn_item(e)
 		if it == null:
 			warnings.append("%s: not in the game file" % id)
 			continue

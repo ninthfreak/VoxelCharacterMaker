@@ -406,6 +406,8 @@ func sets_words(p: CharacterPolicy) -> String:
 		said.append("kit")
 	if not p.palettes.is_empty():
 		said.append("palettes")
+	if not p.versions.is_empty():
+		said.append("versions")
 	if not p.limits.is_empty():
 		said.append("limits")
 	for id in p.mix:
@@ -442,6 +444,10 @@ func came_words(thing: String, came: Variant, why: Dictionary = {}) -> String:
 		var in_it: String = " in %s" % piece["palette"] if not String(piece["palette"]).is_empty() else ""
 		if not String(piece["palette_by"]).is_empty():
 			in_it += " (%s)" % editor.game_file.policy(piece["palette_by"]).name
+		if piece.has("version"):
+			in_it += ", %s" % piece["version"]
+			if not String(piece["version_by"]).is_empty():
+				in_it += " (%s)" % editor.game_file.policy(piece["version_by"]).name
 		said.append(editor.game_file.item(piece["item"]).name + in_it)
 	return ", ".join(said) if not said.is_empty() else "nothing"
 

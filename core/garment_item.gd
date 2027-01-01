@@ -116,6 +116,11 @@ var symbol_places: Array[String] = []
 ## its roles "closing" and "pocket".
 var closing: String = ClothDetails.NONE
 var pockets: Array[String] = []
+## The ways it is made (owner, 2027-01; SPEC.md 7.7d): its first, `version`, is its own closing and pockets, and each other is
+## {name: {"closing", "pockets"}}. With no others its one way needs no name. Who wears it says which: a worn entry's "version".
+var version: String = DEFAULT_VERSION
+var versions: Dictionary = {}
+const DEFAULT_VERSION := "default"
 
 ## Special shapes: Array of {"type": String, "params": Dictionary}
 var specials: Array = []
@@ -450,19 +455,105 @@ func set_symbol_place(place: String, on: bool) -> void:
 	_sync_painted_role(ClothSymbols.ROLE, not symbol_places.is_empty(), ClothSymbols.start_color)
 
 
-## How its front closes (ClothDetails.CLOSINGS), its color role coming and going with it.
-func set_closing(to: String) -> void:
-	closing = ClothDetails.clean_closing(to)
-	_sync_painted_role(ClothDetails.CLOSING_ROLE, closing != ClothDetails.NONE, ClothSymbols.start_color)
+## How its front closes (ClothDetails.CLOSINGS), in one of its versions ("": its first); the color role comes and goes with it.
+func set_closing(to: String, of: String = "") -> void:
+	if versions.has(of):
+		versions[of]["closing"] = ClothDetails.clean_closing(to)
+	else:
+		closing = ClothDetails.clean_closing(to)
+	_sync_sewn_roles()
 
 
-## Give it a pocket, or take it away, and with the first and the last their color role.
-func set_pocket(pocket: String, on: bool) -> void:
-	var now: Array = pockets.filter(func(p: String) -> bool: return p != pocket)
+## Give it a pocket, or take it away, in one of its versions, and with the first and the last their color role.
+func set_pocket(pocket: String, on: bool, of: String = "") -> void:
+	var now: Array = in_version(of).pockets.filter(func(p: String) -> bool: return p != pocket)
 	if on:
 		now.append(pocket)
-	pockets = ClothDetails.clean_pockets(now)
-	_sync_painted_role(ClothDetails.POCKET_ROLE, not pockets.is_empty(), ClothDetails.pocket_color)
+	if versions.has(of):
+		versions[of]["pockets"] = ClothDetails.clean_pockets(now)
+	else:
+		pockets = ClothDetails.clean_pockets(now)
+	_sync_sewn_roles()
+
+
+## The color roles of a zip or buttons and of pockets: there while any version has some.
+func _sync_sewn_roles() -> void:
+	var ways: Array = versions.values() + [{"closing": closing, "pockets": pockets}]
+	_sync_painted_role(ClothDetails.CLOSING_ROLE, ways.any(func(v: Dictionary) -> bool: return v["closing"] != ClothDetails.NONE), ClothSymbols.start_color)
+	_sync_painted_role(ClothDetails.POCKET_ROLE, ways.any(func(v: Dictionary) -> bool: return not v["pockets"].is_empty()), ClothDetails.pocket_color)
+
+
+## Its versions, its first one first. One alone is no choice.
+func version_names() -> Array[String]:
+	var out: Array[String] = [version]
+	out.append_array(versions.keys())
+	return out
+
+
+## The version somebody wears it in, as a worn entry says it: "" for its first, or for one it has not.
+func version_worn(entry: Dictionary) -> String:
+	return String(entry.get("version", "")) if versions.has(entry.get("version")) else ""
+
+
+func has_version(name: String) -> bool:
+	return name == version or versions.has(name)
+
+
+## This garment in one of its versions: itself for its first, or a name it has not; else another item like it, to be read and
+## never changed or kept (made each time: figures are built on other threads too).
+func in_version(name: String) -> GarmentItem:
+	if not versions.has(name):
+		return self
+	var out := GarmentItem.new()
+	for p in get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			out.set(p["name"], get(p["name"]))
+	out.closing = versions[name]["closing"]
+	out.pockets = ClothDetails.clean_pockets(versions[name]["pockets"])
+	return out
+
+
+## One more version, starting as `like`, but for its front: the next way of closing none has yet, which it is named after.
+## Returns its name.
+func add_version(like: String) -> String:
+	var start := in_version(like)
+	if versions.is_empty() and version == DEFAULT_VERSION:
+		version = _version_called(closing)
+	var used: Array = versions.values().map(func(v: Dictionary) -> String: return v["closing"]) + [closing]
+	var made := {"closing": start.closing, "pockets": start.pockets.duplicate()}
+	if ClothDetails.covers_closing(self):
+		for way in [ClothDetails.ZIP, ClothDetails.BUTTONS, ClothDetails.NONE]:
+			if not used.has(way):
+				made["closing"] = way
+				break
+	var name := _version_called(made["closing"]) if not used.has(made["closing"]) else "version"
+	var n := 2
+	var stem := name
+	while has_version(name) or name == "version":
+		name = "%s %d" % [stem, n]
+		n += 1
+	versions[name] = made
+	_sync_sewn_roles()
+	return name
+
+
+static func _version_called(way: String) -> String:
+	return String(ClothDetails.CLOSING_WORDS[way]).to_lower() if way != ClothDetails.NONE else "plain"
+
+
+## Take a version away; its first, and the next is its first. The last stays.
+func remove_version(name: String) -> void:
+	if versions.is_empty() or not has_version(name):
+		return
+	if name == version:
+		version = versions.keys()[0]
+		closing = versions[version]["closing"]
+		pockets = ClothDetails.clean_pockets(versions[version]["pockets"])
+		name = version
+	versions.erase(name)
+	if versions.is_empty():
+		version = DEFAULT_VERSION
+	_sync_sewn_roles()
 
 
 ## The color role something painted on it has (a symbol, a zip, pockets): there while it is, a color in every palette
@@ -493,9 +584,11 @@ func shape_roles() -> Dictionary:
 				(out[role] as Array).append(type)
 	if not symbol_places.is_empty():
 		out[ClothSymbols.ROLE] = out.get(ClothSymbols.ROLE, []) + [ClothSymbols.ROLE]
-	if closing != ClothDetails.NONE:
-		out[ClothDetails.CLOSING_ROLE] = out.get(ClothDetails.CLOSING_ROLE, []) + [closing]
-	if not pockets.is_empty():
+	var every: Array = version_names().map(in_version)
+	for one: GarmentItem in every:
+		if one.closing != ClothDetails.NONE and not out.get(ClothDetails.CLOSING_ROLE, []).has(one.closing):
+			out[ClothDetails.CLOSING_ROLE] = out.get(ClothDetails.CLOSING_ROLE, []) + [one.closing]
+	if every.any(func(one: GarmentItem) -> bool: return not one.pockets.is_empty()):
 		out[ClothDetails.POCKET_ROLE] = out.get(ClothDetails.POCKET_ROLE, []) + ["pockets"]
 	return out
 
@@ -667,6 +760,11 @@ func to_json() -> Dictionary:
 		out["closing"] = closing
 	if not pockets.is_empty():
 		out["pockets"] = _to_plain_array(pockets)
+	if not versions.is_empty():
+		out["version"] = version
+		out["versions"] = {}
+		for name in versions:
+			out["versions"][name] = {"closing": versions[name]["closing"], "pockets": _to_plain_array(versions[name]["pockets"])}
 
 	if not specials.is_empty():
 		var list: Array = []
@@ -810,10 +908,17 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 		if not item.symbol_places.is_empty():
 			item._sync_painted_role(ClothSymbols.ROLE, true, ClothSymbols.start_color)
 		item.closing = ClothDetails.clean_closing(data.get("closing"))              # version 66
-		if item.closing != ClothDetails.NONE:
-			item._sync_painted_role(ClothDetails.CLOSING_ROLE, true, ClothSymbols.start_color)
 		item.pockets = ClothDetails.clean_pockets(data.get("pockets"))
-		if not item.pockets.is_empty():
+		if data.get("versions") is Dictionary and not data["versions"].is_empty():   # version 68
+			item.version = String(data["version"]) if data.get("version") is String and not String(data["version"]).is_empty() else DEFAULT_VERSION
+			for name in data["versions"]:
+				if data["versions"][name] is Dictionary and not String(name).is_empty() and String(name) != item.version:
+					item.versions[String(name)] = {"closing": ClothDetails.clean_closing(data["versions"][name].get("closing")),
+						"pockets": ClothDetails.clean_pockets(data["versions"][name].get("pockets"))}
+		var every: Array = item.version_names().map(item.in_version)
+		if every.any(func(one: GarmentItem) -> bool: return one.closing != ClothDetails.NONE):
+			item._sync_painted_role(ClothDetails.CLOSING_ROLE, true, ClothSymbols.start_color)
+		if every.any(func(one: GarmentItem) -> bool: return not one.pockets.is_empty()):
 			item._sync_painted_role(ClothDetails.POCKET_ROLE, true, ClothDetails.pocket_color)
 
 	if p_slot == CLOTHES and data.get("made_of_parts", false) is bool and bool(data.get("made_of_parts", false)):

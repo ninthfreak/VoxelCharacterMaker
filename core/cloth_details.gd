@@ -84,7 +84,7 @@ static func pocket_color(cloth: String) -> String:
 static func put(f: LowpolyFigure, body: LowpolyLibrary.Body, req: CharacterRequest) -> void:
 	var boxes := {}
 	for e: Dictionary in req.worn:
-		var it := req.game_file.item(String(e.get("item", "")))
+		var it := req.game_file.worn_item(e)
 		if it == null or (it.closing == NONE and it.pockets.is_empty()) or (not req.solo_item.is_empty() and it.id != req.solo_item):
 			continue
 		if boxes.is_empty():

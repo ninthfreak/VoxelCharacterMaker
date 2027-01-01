@@ -7584,3 +7584,12 @@ SPEC.md 7.7d, step 1 of two. File version 67. `tests/test_cloth_wear.gd`.
 - The same as before: the 108 meshes of every garment of the starter game and Diesel_world.
 - Nothing runs each frame: it is settled as a figure is built.
 - Left: the Clothes tab shows a garment as it is made, not as its wearer has it; `lowpoly/`'s sheets too.
+
+## Versions of a garment (2027-01-01)
+
+SPEC.md 7.7d, step 2 of two. File version 68. `tests/test_versions.gd`.
+
+- The same as before: the 108 meshes of every garment of the starter game and Diesel_world. People rolled from a number are the same, but for the version of
+  what has some.
+- A version other than the first is a copy of the item made as a figure is built (`GarmentItem.in_version`), never kept: figures are built on other threads.
+- Tried with real clicks on the Clothes, Character and Archetypes tabs.

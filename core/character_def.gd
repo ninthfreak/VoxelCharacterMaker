@@ -385,7 +385,8 @@ func live_worn(game_file: GameFile) -> Array:
 		if it == null or it.is_feature():
 			continue
 		var wanted := String(e.get("palette", ""))
-		out.append(ClothSymbols.entry(it.id, wanted if it.has_palette(wanted) else it.first_palette(), ClothSymbols.placed_on(it, e.get("symbols")), ClothWear.way_of(it, e.get("open"))))
+		out.append(ClothSymbols.entry(it.id, wanted if it.has_palette(wanted) else it.first_palette(), ClothSymbols.placed_on(it, e.get("symbols")), ClothWear.way_of(it.in_version(String(e.get("version", ""))), e.get("open")),
+			it.version_worn(e)))
 	return out
 
 
@@ -457,7 +458,7 @@ func to_json() -> Dictionary:
 	var clothes: Array = []
 	for entry in worn:
 		var e: Dictionary = entry
-		clothes.append(ClothSymbols.entry(String(e.get("item", "")), String(e.get("palette", "")), e.get("symbols"), e.get("open")))
+		clothes.append(ClothSymbols.entry(String(e.get("item", "")), String(e.get("palette", "")), e.get("symbols"), e.get("open"), e.get("version")))
 	out["worn"] = clothes
 	return out
 
@@ -499,7 +500,7 @@ static func from_json(p_id: String, data: Dictionary) -> CharacterDef:
 		for entry in clothes:
 			if entry is Dictionary:
 				c.worn.append(ClothSymbols.entry(String((entry as Dictionary).get("item", "")), String((entry as Dictionary).get("palette", "")),
-					(entry as Dictionary).get("symbols"), (entry as Dictionary).get("open")))
+					(entry as Dictionary).get("symbols"), (entry as Dictionary).get("open"), (entry as Dictionary).get("version")))
 	return c
 
 

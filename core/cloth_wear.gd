@@ -34,6 +34,11 @@ static func can(it: GarmentItem) -> bool:
 	return it != null and it.closing != ClothDetails.NONE and it.effective_coverage().has(ON)
 
 
+## Whether a garment can be in any of its versions.
+static func ever(it: GarmentItem) -> bool:
+	return it != null and it.version_names().any(func(name: String) -> bool: return can(it.in_version(name)))
+
+
 ## The way this garment is worn, of the one chosen for it: as made where it cannot be opened or closed. (Who wears it keeps
 ## the choice: the garment may have a zip again.)
 static func way_of(it: GarmentItem, chosen: Variant) -> String:
@@ -42,7 +47,7 @@ static func way_of(it: GarmentItem, chosen: Variant) -> String:
 
 ## What somebody wears that can be opened and closed, as worn entries.
 static func worn_with(game: GameFile, c: CharacterDef) -> Array:
-	return c.worn.filter(func(e: Dictionary) -> bool: return can(game.item(String(e["item"]))))
+	return c.worn.filter(func(e: Dictionary) -> bool: return can(game.worn_item(e)))
 
 
 ## Open or close everything somebody wears that can be.

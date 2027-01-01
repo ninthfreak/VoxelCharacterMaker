@@ -1405,8 +1405,15 @@ fully zipped up or partially open." Split by whose the choice is, so that polici
   - Chosen on the Character tab under the garment ("Worn"). An outfit keeps it. In a policy, `"open": [["closed", 4], ["to_chest", 1]]` (Kit page, "Open or
     closed"): rolled once a person, for everything worn that can be, after the kit, over an outfit's own; `as_made` undoes an outfit's.
   - In the game: `GameCharacter.wear_open(way, item, later)`, and `put_on(..., open)`; left out, it stays as it was.
-- **How it is made is the garment's. Not built yet**: a short list of versions on an item, as its palettes are (zip or buttons, which pockets), for policies to
-  narrow as they do palettes. A different shape (short sleeves) is another item.
+- **How it is made is the garment's. Built** (`GarmentItem.versions`; file version 68): a short list of versions on an item, each its own front and pockets, the same
+  cloth and palettes. A different shape (short sleeves) is another item.
+  - In the file: the item's own `closing` and `pockets` are its first version, named by `"version"`; the others are `"versions": {"buttons": {"closing": "buttons",
+    "pockets": ["chest"]}}`. An item made one way has neither. A worn entry says which, `"version"`; left out, or one that is gone, the first.
+  - Made on the Clothes tab's Item page: Version, Add, Remove, and its name; the front and pockets under it are the version's being looked at. Add starts as a copy
+    with the next front none has yet, named after it. Renamed, its wearers and outfits follow; a policy's do not, since they are names any garment may have.
+  - Chosen on the Character tab under the garment ("Version"). In a policy, `"versions": ["buttons"]` (Kit page, "Versions"): the top policy with one the garment
+    has wins; else an outfit's own; else any of them. Rolled by itself, so that a garment given versions changes nothing else about anybody.
+  - In the game: `GameCharacter.put_on(..., version)`; left out, it stays as it was. Anything drawing a worn entry asks `GameFile.worn_item`, never `item`.
 
 ### 7.8 Two ways to define a character: a person, an archetype (owner, 2026-12)
 

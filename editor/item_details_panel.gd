@@ -28,6 +28,9 @@ var _category: OptionButton = null
 var _layer: OptionButton = null
 var _hard: CheckBox = null
 var _symbols := {}                   ## place (ClothSymbols.PLACES) -> its box
+var _version: OptionButton = null    ## which of its versions is being made (GarmentItem.versions): the front and pockets below are its
+var _version_name: LineEdit = null
+var _remove_version: Button = null
 var _closing: OptionButton = null    ## how its front closes (ClothDetails.CLOSINGS)
 var _pockets := {}                   ## pocket (ClothDetails.POCKETS) -> its box
 var _palette: OptionButton = null
@@ -96,13 +99,46 @@ func _build() -> void:
 		commit("Make %s %s" % [it.name, "hard" if on else "soft"])
 		refresh())
 
+	_version = labeled(_details, "Version", OptionButton.new()) as OptionButton
+	_version.item_selected.connect(func(_i: int) -> void:
+		if not is_guarded():
+			selection.set_version(option_value(_version)))
+	var add := Button.new()
+	add.text = "Add"
+	add.tooltip_text = "Another version of this garment, such as buttons in place of a zip: its own front and pockets, the same cloth and palettes."
+	add.pressed.connect(func() -> void:
+		var it := item()
+		if it == null:
+			return
+		var made := it.add_version(selection.version)
+		commit("Add the version %s to %s" % [made, it.name])
+		selection.set_version(made)
+		refresh())
+	_version.get_parent().add_child(add)
+	_remove_version = Button.new()
+	_remove_version.text = "Remove"
+	_remove_version.pressed.connect(func() -> void:
+		var it := item()
+		if it == null or it.versions.is_empty():
+			return
+		var gone := _shown_version(it)
+		it.remove_version(gone)
+		selection.version = ""
+		commit("Remove the version %s of %s" % [gone, it.name])
+		selection.changed.emit()
+		refresh())
+	_version.get_parent().add_child(_remove_version)
+	_version_name = labeled(_details, "Its name", LineEdit.new()) as LineEdit
+	_version_name.text_submitted.connect(func(text: String) -> void: _rename_version(text))
+	_version_name.focus_exited.connect(func() -> void: _rename_version(_version_name.text))
+
 	_closing = labeled(_details, "Front", OptionButton.new()) as OptionButton
 	_closing.item_selected.connect(func(_i: int) -> void:
 		var it := item()
-		if is_guarded() or it == null or it.closing == option_value(_closing):
+		if is_guarded() or it == null or it.in_version(selection.version).closing == option_value(_closing):
 			return
-		it.set_closing(option_value(_closing))
-		commit("Front of %s: %s" % [it.name, String(ClothDetails.CLOSING_WORDS[it.closing]).to_lower()])
+		it.set_closing(option_value(_closing), selection.version)
+		commit("Front of %s: %s" % [_in_words(it), String(ClothDetails.CLOSING_WORDS[option_value(_closing)]).to_lower()])
 		refresh())
 
 	var pockets := labeled(_details, "Pockets", HBoxContainer.new()) as HBoxContainer
@@ -113,8 +149,8 @@ func _build() -> void:
 			var it := item()
 			if is_guarded() or it == null:
 				return
-			it.set_pocket(pocket, on)
-			commit("%s %s pockets on %s" % ["Put" if on else "No", box.text.to_lower(), it.name])
+			it.set_pocket(pocket, on, selection.version)
+			commit("%s %s pockets on %s" % ["Put" if on else "No", box.text.to_lower(), _in_words(it)])
 			refresh())
 		pockets.add_child(box)
 		_pockets[pocket] = box
@@ -173,15 +209,28 @@ func refresh() -> void:
 		_hard.tooltip_text = HELD_FLAT_TIP if it.is_held() else HARD_TIP
 		_hard.set_pressed_no_signal(it.is_held() or it.edge_style == GarmentItem.EdgeStyle.HARD)
 		var clothes := it.made_on() == GarmentItem.CLOTHES
+		var shown := it.in_version(selection.version)
+		var one := it.versions.is_empty()
+		_version.get_parent().visible = clothes
+		fill_options(_version, it.version_names(), _shown_version(it), ["Only one"] if one else [])
+		_version.disabled = one
+		_version.tooltip_text = "It is made one way. Add makes another." if one else "The front and pockets below are this version's. Who wears it says which."
+		_remove_version.disabled = one
+		_remove_version.tooltip_text = "It is the only one." if one else "Whoever wears this version goes to the first."
+		_version_name.get_parent().visible = clothes
+		_version_name.editable = not one
+		if not _version_name.is_editing():
+			_version_name.text = "" if one else _shown_version(it)
+		_version_name.tooltip_text = "With one version there is nothing to tell apart." if one else "A policy asks for it by this name, of any garment that has it."
 		_closing.get_parent().visible = clothes
-		fill_options(_closing, ClothDetails.CLOSINGS, it.closing, ClothDetails.CLOSING_WORDS.values())
-		_closing.disabled = it.closing == ClothDetails.NONE and not ClothDetails.covers_closing(it)
+		fill_options(_closing, ClothDetails.CLOSINGS, shown.closing, ClothDetails.CLOSING_WORDS.values())
+		_closing.disabled = shown.closing == ClothDetails.NONE and not ClothDetails.covers_closing(it)
 		_closing.tooltip_text = "%s does not cover the front of the body." % it.name if _closing.disabled \
 			else "Down the middle, from the collar or an open front to the crotch. Its color is the \"closing\" role on the Colors page."
 		for pocket in _pockets:
 			var box: CheckBox = _pockets[pocket]
 			box.get_parent().get_parent().visible = clothes
-			var on := it.pockets.has(pocket)
+			var on := shown.pockets.has(pocket)
 			box.set_pressed_no_signal(on)
 			box.disabled = not on and not ClothDetails.covers(it, pocket)
 			box.tooltip_text = "%s does not cover the %s." % [it.name, box.text.to_lower()] if box.disabled \
@@ -198,6 +247,29 @@ func refresh() -> void:
 		fill_options(_palette, it.palette_names(), selection.palette)
 		_palette.get_parent().visible = it.palettes.size() > 1         # with one there is nothing to choose
 	end_guard()
+
+
+func _shown_version(it: GarmentItem) -> String:
+	return selection.version if it.versions.has(selection.version) else it.version
+
+
+func _in_words(it: GarmentItem) -> String:
+	return it.name if it.versions.is_empty() else "%s, %s" % [it.name, _shown_version(it)]
+
+
+func _rename_version(text: String) -> void:
+	var it := item()
+	var name := text.strip_edges()
+	if is_guarded() or it == null or it.versions.is_empty() or name.is_empty() or name == _shown_version(it):
+		return
+	var old := _shown_version(it)
+	if not editor.game_file.rename_version(it.id, old, name):
+		editor.set_status_hint("%s already has a version named %s." % [it.name, name])
+		return
+	if selection.version == old:
+		selection.version = name
+	commit("Rename the version %s to %s" % [old, name])
+	refresh()
 
 
 func _apply_name(text: String) -> void:
