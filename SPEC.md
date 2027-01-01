@@ -1360,6 +1360,21 @@ into the head), and one more skirt length (game file version 23):
   the twelve key bodies and six between; the same clothes uncut are 666 (1240). The cuts add about a third.
 - `lowpoly/front.py`, `core/lowpoly/lowpoly_front.gd`, checked corner for corner; `lowpoly/renders/suits.png`.
 
+### 7.7b Symbols on clothes (owner, 2026-12-31)
+
+"Things like big symbol on the back, or a small one on the pocket, or on one or both shoulders." Built 2027-01 (`core/cloth_symbols.gd`, `ClothSymbols`;
+`docs/SYMBOLS_AND_CATALOG.md`).
+
+- **The symbols are the static sign's icons** (7.12), by the same names, always drawn **stenciled** (owner), or the nearest drawing an icon has. New
+  ones are brought in on the Misc tab's Static sign page. An icon deleted there is taken off everybody.
+- **The garment has the places**: back, pocket (the wearer's left), left shoulder, right shoulder; ticked on the Clothes tab's Item page, where a
+  place it does not cover is grayed out. They are painted in its color role "symbol", so its palettes color them. The tab shows a sample in each.
+- **The wearer has the symbols**: a worn entry's `"symbols": {"back": "arrow"}`, chosen on the Character tab under the garment. An outfit keeps them.
+- **Paint, not a shape**: the garment's own polygons with a picture over their color; no triangle more, and no Python twin. One rule for every body
+  (`ClothSymbols.frame`). On a cape, below its own hood.
+- **In the game**: `GameCharacter.put_on(id, palette, symbols)`; left out, those it has stay.
+- **Claude's connection**: an item's `symbols` (its places), and a worn entry's.
+
 ### 7.8 Two ways to define a character: a person, an archetype (owner, 2026-12)
 
 - **A specific person** is a saved character (7.1): one body, face and hair. What it wears and holds in the file is
@@ -2720,7 +2735,7 @@ character, every frame.
     (`held` is sent).
     `prepare_holds(ids)` does it ahead: call it when somebody is given a rifle, and the first shot does not wait.
 - **One thing put on or taken off** (owner, 2026-12: "Build put on, take off"), for that character there: the saved
-  character and the game file are not changed. `put_on(id, palette)`, `take_off(id)`, `is_wearing(id)`;
+  character and the game file are not changed. `put_on(id, palette, symbols)`, `take_off(id)`, `is_wearing(id)`;
   `set_mask(style, kind, color)` and `set_glasses(style, values)`, "none" to take them off, as those are the
   character's values and no items. The clip, what is held, the face and what the game hung on a bone go on as they were.
   - **Nothing is taken off for it**: a shirt under a tunic stays on, and the game takes it off if it wants to. (One top

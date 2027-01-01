@@ -80,6 +80,7 @@ func start_fresh() -> void:
 func make_request() -> CharacterRequest:
 	var request := editor.character_request()
 	var mine := clothes.as_worn()                        # the item being edited, or nothing
+	_try_symbols(mine, request.worn)
 	if show_mode == SHOW_ITEM:
 		request.features = []
 		request.hair = {}                                # its bare body: no hair, no beard, no glasses or mask either
@@ -103,6 +104,21 @@ func make_request() -> CharacterRequest:
 		worn.append_array(mine)                          # it does not: shown on it all the same
 	request.worn = worn
 	return request
+
+
+## A symbol in each of the item's places, so that the place and its color are seen: the character's own, or else the game's
+## first icon.
+func _try_symbols(mine: Array, worn: Array) -> void:
+	var icons := editor.game_file.sign_icon_ids()
+	if mine.is_empty() or icons.is_empty():
+		return
+	var shown := {}
+	for place in clothes.item().symbol_places:
+		shown[place] = icons[0]
+	for entry: Dictionary in worn:
+		if entry["item"] == mine[0]["item"]:
+			shown.merge(ClothSymbols.clean(entry.get("symbols")), true)
+	mine[0]["symbols"] = shown
 
 
 func refresh() -> void:

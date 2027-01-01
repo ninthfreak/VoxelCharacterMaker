@@ -216,6 +216,9 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   (foreground) and the ground (background), the sign's or a slot's own. A runtime piece (`runtime/static_sign.gd`, `sign_icons.gd`, `sign_paint.gdshader`); no
   Python twin. Its drawings are PNGs brought in on the Misc tab's Static sign page and kept in the .chargame
   (`sign_drawings/`); exported as `sign_board.json`, `sign_icons.json` and `sign_icons/<look>/<id>.png`.
+- **Symbols on clothes** (owner, 2026-12-31; SPEC.md section 7.7b): the static sign's icons, always stenciled. The garment says which places it has (back, pocket,
+  left and right shoulder) and colors them by its role "symbol"; who wears it says which symbol. Something worn is made and copied with `ClothSymbols.entry`, never
+  as an item and a palette alone: that loses its symbols. Paint, not a shape: no Python twin.
 - **Portraits** (owner, 2026-12; SPEC.md section 7.13): a painted portrait of a saved character or a rolled person,
   one 256 pixel picture, kept as a block: the picture panel stock shape with the picture as its own material. One
   renderer, a runtime piece the editor calls (`runtime/portrait.gd`, `portrait_paint.gdshader`); its arm poses are

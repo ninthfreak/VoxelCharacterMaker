@@ -7530,3 +7530,14 @@ archetypes, the 21 rows, their choices and the conditions are the same. Claude's
 
 Left: `McpTools.character_fields` still says what each field of a *saved* character can be, which is more than a policy can set (names, items, the
 parts of the hair); the two agree by asking the same lists (`GameColors`, `HairSettings`), not each other.
+
+## Symbols on clothes (2027-01-01)
+
+Step 2 of `docs/SYMBOLS_AND_CATALOG.md`; SPEC.md 7.7b. File version 64. `tests/test_cloth_symbols.gd`.
+
+- Looked at on the slimmest and heaviest bodies, standing and walking: a shirt, a suit jacket in the world's light, a cloak, suspenders over the symbol
+  with a painted mask. Found by looking: the cloak's lowered hood covered the back symbol but for a sliver, so on a cape it goes below the hood.
+- Cost, measured twice, 100 people walking with four symbols each (the most there can be on one garment) and without: a frame 3.2 and 3.0 ms, from 2.5 and
+  1.9; the graphics card 0.25 ms, from 0.18; 1,250 draw calls, from 560. Working one person out: 46 ms, from 41 to 45.
+- Weak spots, left: a pocket symbol on a large bust is drawn bent over it; a strap over a symbol covers part of it, as it would.
+- Starter clothes have no places yet: that is the owner's to choose, a tick each.

@@ -389,7 +389,7 @@ func delete_icon() -> void:
 	if not w.sign_icons.has(brush):
 		return
 	var old := brush
-	w.sign_icons.erase(old)
+	w.remove_sign_icon(old)
 	for i in slots.size():
 		if slots[i] == old:
 			slots[i] = ""

@@ -67,6 +67,7 @@ func _initialize() -> void:
 	TestLights.run(_report, _library)
 	TestSweepSign.run(_report)
 	TestStaticSign.run(_report)
+	TestClothSymbols.run(_report, _library)
 	TestBlockTable.run(_report)
 	TestPortrait.run(_report)
 	TestModel.run(_report, _library)
@@ -122,6 +123,7 @@ func _process(_delta: float) -> bool:
 	if _frame - 3 == tabs.size():
 		TestEditor.run(_report, _editor as CharacterEditor)
 		TestArchetypeEditor.run(_report, _editor as CharacterEditor)
+		TestClothSymbols.run_editor(_report, _editor as CharacterEditor)
 		TestAnimationsTab.run(_report, _editor as CharacterEditor)
 		TestNames.run(_report, _editor as CharacterEditor)
 		TestBlocksTab.run(_report, _editor as CharacterEditor)

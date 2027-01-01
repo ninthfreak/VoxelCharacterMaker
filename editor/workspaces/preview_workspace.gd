@@ -1044,7 +1044,8 @@ func _as_set(list: Array) -> Dictionary:
 		var it := editor.game_file.item(String((entry as Dictionary)["item"]))
 		if it != null and not it.is_feature():
 			var wanted := String((entry as Dictionary)["palette"])
-			out[it.id] = wanted if it.has_palette(wanted) else it.first_palette()
+			out[it.id] = [wanted if it.has_palette(wanted) else it.first_palette(),
+				ClothSymbols.placed_on(it, (entry as Dictionary).get("symbols"))]
 	return out
 
 
@@ -1109,17 +1110,19 @@ func _rebuild_clothes_rows() -> void:
 		palette_pick.disabled = at < 0
 		palette_pick.visible = it.palettes.size() > 1           # with one there is nothing to choose
 		palette_pick.tooltip_text = "Its palette"
+		var symbol_picks := _symbol_picks(it, at)
 		check.toggled.connect(func(on: bool) -> void:
 			var who_now := who()
 			if who_now == null:
 				return
 			if on and _worn_index(id) < 0:
-				who_now.worn.append({"item": id, "palette": option_value(palette_pick)})
+				who_now.worn.append(ClothSymbols.entry(id, option_value(palette_pick), _picked(symbol_picks)))
 			elif not on:
 				var index := _worn_index(id)
 				if index >= 0:
 					who_now.worn.remove_at(index)
 			palette_pick.disabled = not on
+			_use_symbols(symbol_picks, it, on)
 			editor.commit("%s %s %s %s" % ["Put" if on else "Take", it.name, "on" if on else "off", who_now.name], self)
 			_show_outfit()
 			_refresh_summary())
@@ -1133,6 +1136,84 @@ func _rebuild_clothes_rows() -> void:
 		line.add_child(check)
 		line.add_child(palette_pick)
 		_clothes_rows.add_child(line)
+		if not symbol_picks.is_empty():
+			var places := GridContainer.new()                     # under its garment, set in as far as its name
+			places.columns = 4
+			for place in symbol_picks:
+				var word := Label.new()
+				word.text = ClothSymbols.WORDS[place]
+				places.add_child(word)
+				places.add_child(symbol_picks[place])
+			var set_in := MarginContainer.new()
+			set_in.add_theme_constant_override("margin_left", 28)
+			set_in.add_child(places)
+			_clothes_rows.add_child(set_in)
+
+
+## A picker of the game's symbols for each place a garment has for one (ClothSymbols): {place: OptionButton}. They stay
+## when it is taken off, grayed out, as its palette does.
+func _symbol_picks(it: GarmentItem, at: int) -> Dictionary:
+	var out := {}
+	var icons := editor.game_file.sign_icon_ids()
+	var has := ClothSymbols.clean((worn[at] as Dictionary).get("symbols")) if at >= 0 else {}
+	for place in it.symbol_places:
+		var pick := OptionButton.new()
+		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pick.clip_text = true
+		pick.custom_minimum_size.x = 96
+		refill(pick, [""] + Array(icons), ["None"], String(has.get(place, "")))
+		for i in icons.size():
+			pick.set_item_icon(i + 1, _symbol_picture(icons[i]))
+		pick.item_selected.connect(func(_i: int) -> void:
+			var index := _worn_index(it.id)
+			if index < 0:
+				return
+			var old: Dictionary = worn[index]
+			var symbols := ClothSymbols.clean(old.get("symbols"))
+			symbols[place] = option_value(pick)
+			worn[index] = ClothSymbols.entry(old["item"], old["palette"], symbols)
+			editor.commit("Set the symbol on the %s of %s on %s" % [ClothSymbols.WORDS[place].to_lower(), it.name, who().name], self)
+			_show_outfit()
+			_refresh_summary())
+		out[place] = pick
+	_use_symbols(out, it, at >= 0)
+	return out
+
+
+func _use_symbols(picks: Dictionary, it: GarmentItem, on: bool) -> void:
+	for place in picks:
+		picks[place].disabled = not on
+		picks[place].tooltip_text = "The symbol on the %s. New ones are brought in on the Misc tab's Static sign page." \
+			% ClothSymbols.WORDS[place].to_lower() if on else "Put %s on first." % it.name
+
+
+func _picked(picks: Dictionary) -> Dictionary:
+	var out := {}
+	for place in picks:
+		out[place] = option_value(picks[place])
+	return out
+
+
+var _symbol_pictures := {}                            ## a drawing's key -> it, small and light, for the pickers
+const SYMBOL_PX := 24
+
+
+func _symbol_picture(icon: String) -> Texture2D:
+	var key := ClothSymbols.drawing(editor.game_file, icon)
+	if key.is_empty():
+		return null
+	var of := [key, editor.game_file.sign_drawings[key].size()]
+	if not _symbol_pictures.has(of):
+		var img := Image.new()
+		if img.load_png_from_buffer(editor.game_file.sign_drawings[key]) != OK:
+			return null
+		img.convert(Image.FORMAT_RGBA8)
+		img.resize(SYMBOL_PX, SYMBOL_PX, Image.INTERPOLATE_LANCZOS)
+		for y in SYMBOL_PX:
+			for x in SYMBOL_PX:
+				img.set_pixel(x, y, Color(1, 1, 1, img.get_pixel(x, y).a))
+		_symbol_pictures[of] = ImageTexture.create_from_image(img)
+	return _symbol_pictures[of]
 
 
 func _worn_index(item_id: String) -> int:
@@ -1202,7 +1283,8 @@ func summary_text(c: CharacterDef) -> String:
 	for entry in shown.worn:
 		var e: Dictionary = entry
 		var worn_item := w.item(String(e["item"]))
-		names.append(_in_palette(worn_item.name, worn_item.palettes.size(), String(e["palette"])))
+		var on_it := ClothSymbols.describe(worn_item, e.get("symbols"))
+		names.append(_in_palette(worn_item.name, worn_item.palettes.size(), String(e["palette"])) + (" with " + on_it if not on_it.is_empty() else ""))
 	lines.append("Wearing: %s" % (", ".join(names) if not names.is_empty() else "nothing"))
 	return "\n".join(lines)
 
