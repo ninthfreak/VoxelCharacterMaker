@@ -17,6 +17,8 @@ var slot: String = GarmentItem.CLOTHES
 var item_id: String = ""
 ## The palette being looked at, for the preview and the color panel.
 var palette: String = ""
+## The version being made and looked at (GarmentItem.versions), "" for the item's first.
+var version: String = ""
 
 
 static func make(p_editor: CharacterEditor, p_slot: String) -> ItemSelection:
@@ -48,6 +50,7 @@ func select(p_item_id: String) -> void:
 		next_palette = it.first_palette()
 	if p_item_id == item_id and next_palette == palette:
 		return
+	version = version if it != null and p_item_id == item_id and it.versions.has(version) else ""
 	item_id = p_item_id
 	palette = next_palette
 	changed.emit()
@@ -57,6 +60,16 @@ func set_palette(p_palette: String) -> void:
 	if p_palette == palette:
 		return
 	palette = p_palette
+	changed.emit()
+
+
+## "" or the item's first version's name for its first.
+func set_version(p_version: String) -> void:
+	var it := item()
+	var next := p_version if it != null and it.versions.has(p_version) else ""
+	if next == version:
+		return
+	version = next
 	changed.emit()
 
 
@@ -71,8 +84,9 @@ func validate() -> bool:
 		palette = ""
 		changed.emit()
 		return true
-	if not it.has_palette(palette):
-		palette = it.first_palette()
+	if not it.has_palette(palette) or (not version.is_empty() and not it.versions.has(version)):
+		palette = palette if it.has_palette(palette) else it.first_palette()
+		version = version if it.versions.has(version) else ""
 		changed.emit()
 		return true
 	return false
@@ -83,5 +97,5 @@ func as_worn() -> Array:
 	var it := item()
 	if it == null:
 		return []
-	return [{"item": it.id, "palette": palette if it.has_palette(palette)
-		else it.first_palette()}]
+	return [ClothSymbols.entry(it.id, palette if it.has_palette(palette) else it.first_palette(), null, null,
+		version if it.versions.has(version) else "")]

@@ -210,6 +210,20 @@ static func _all() -> Array[Dictionary]:
 	]
 	for place in ClothSymbols.PLACES:
 		out.append(_symbol(place))
+	out.append({"id": ClothWear.ASPECT, "page": KIT, "kind": WORD, "after_kit": true, "name": "Open or closed",
+		"is": "How they wear whatever has a zip or buttons: closed, or open to the chest, belly or waist.",
+		"about": "How they wear everything with a 'closing' (a zip or buttons) over the chest: 'closed', 'to_chest', 'to_belly', 'to_waist', or 'as_made', "
+			+ "as the garment is, whatever an outfit says. Settled last, after the kit; no target can ask about it.",
+		"choices": func(_g: GameFile, _l: LowpolyLibrary) -> Array: return _named([ClothWear.AS_MADE_CHOICE] + Array(ClothWear.WAYS),
+			func(way: String) -> String: return ClothWear.WORDS[ClothWear.clean(way)]),
+		"plain": func(_c: CharacterDef, _own: Dictionary) -> Variant: return ClothWear.AS_MADE_CHOICE,
+		"unsaid": "no policy sets it: a saved outfit keeps its own, and the rest is as made.",
+		"give": func(c: CharacterDef, v: Variant, _own: Dictionary, g: GameFile) -> void: ClothWear.give(g, c, String(v)),
+		"on": func(c: CharacterDef, g: GameFile) -> Array: return ClothWear.worn_with(g, c).map(func(e: Dictionary) -> String: return e["item"]),
+		"why_not": func(g: GameFile, items: Array) -> String:
+			if items.any(func(id: String) -> bool: return ClothWear.ever(g.item(id))):
+				return ""
+			return "Nothing in this archetype's kit opens. Give a garment a zip or buttons: Clothes tab, Item page, Front."})
 	return out
 
 

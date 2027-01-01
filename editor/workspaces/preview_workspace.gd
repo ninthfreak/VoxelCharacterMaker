@@ -1045,7 +1045,7 @@ func _as_set(list: Array) -> Dictionary:
 		if it != null and not it.is_feature():
 			var wanted := String((entry as Dictionary)["palette"])
 			out[it.id] = [wanted if it.has_palette(wanted) else it.first_palette(),
-				ClothSymbols.placed_on(it, (entry as Dictionary).get("symbols"))]
+				ClothSymbols.placed_on(it, (entry as Dictionary).get("symbols")), ClothWear.way_of(editor.game_file.worn_item(entry), (entry as Dictionary).get("open")), it.version_worn(entry)]
 	return out
 
 
@@ -1111,18 +1111,25 @@ func _rebuild_clothes_rows() -> void:
 		palette_pick.visible = it.palettes.size() > 1           # with one there is nothing to choose
 		palette_pick.tooltip_text = "Its palette"
 		var symbol_picks := _symbol_picks(it, at)
+		var open_pick := _open_pick(it, at)
+		var version_pick := _version_pick(it, at)
 		check.toggled.connect(func(on: bool) -> void:
 			var who_now := who()
 			if who_now == null:
 				return
 			if on and _worn_index(id) < 0:
-				who_now.worn.append(ClothSymbols.entry(id, option_value(palette_pick), _picked(symbol_picks)))
+				who_now.worn.append(ClothSymbols.entry(id, option_value(palette_pick), _picked(symbol_picks),
+					option_value(open_pick) if open_pick != null else null,
+					_version_value(it, version_pick)))
 			elif not on:
 				var index := _worn_index(id)
 				if index >= 0:
 					who_now.worn.remove_at(index)
 			palette_pick.disabled = not on
 			_use_symbols(symbol_picks, it, on)
+			_use_open(open_pick, it, on)
+			if version_pick != null:
+				version_pick.disabled = not on
 			editor.commit("%s %s %s %s" % ["Put" if on else "Take", it.name, "on" if on else "off", who_now.name], self)
 			_show_outfit()
 			_refresh_summary())
@@ -1136,9 +1143,17 @@ func _rebuild_clothes_rows() -> void:
 		line.add_child(check)
 		line.add_child(palette_pick)
 		_clothes_rows.add_child(line)
-		if not symbol_picks.is_empty():
+		if open_pick != null or version_pick != null or not symbol_picks.is_empty():
 			var places := GridContainer.new()                     # under its garment, set in as far as its name
 			places.columns = 4
+			for of: Array in [["Version", version_pick], ["Worn", open_pick]]:
+				if of[1] != null:
+					var said := Label.new()
+					said.text = of[0]
+					places.add_child(said)
+					places.add_child(of[1])
+			while not symbol_picks.is_empty() and places.get_child_count() % 4 != 0:
+				places.add_child(Control.new())                   # the symbols start a line of their own
 			for place in symbol_picks:
 				var word := Label.new()
 				word.text = ClothSymbols.WORDS[place]
@@ -1171,13 +1186,75 @@ func _symbol_picks(it: GarmentItem, at: int) -> Dictionary:
 			var old: Dictionary = worn[index]
 			var symbols := ClothSymbols.clean(old.get("symbols"))
 			symbols[place] = option_value(pick)
-			worn[index] = ClothSymbols.entry(old["item"], old["palette"], symbols)
+			worn[index] = ClothSymbols.entry(old["item"], old["palette"], symbols, old.get("open"), old.get("version"))
 			editor.commit("Set the symbol on the %s of %s on %s" % [ClothSymbols.WORDS[place].to_lower(), it.name, who().name], self)
 			_show_outfit()
 			_refresh_summary())
 		out[place] = pick
 	_use_symbols(out, it, at >= 0)
 	return out
+
+
+## A picker of how a garment with a zip or buttons is worn (ClothWear); null for any other.
+func _open_pick(it: GarmentItem, at: int) -> OptionButton:
+	if not ClothWear.ever(it):
+		return null
+	var pick := OptionButton.new()
+	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pick.clip_text = true
+	pick.custom_minimum_size.x = 150
+	refill(pick, [ClothWear.AS_MADE] + Array(ClothWear.WAYS), ClothWear.WORDS.values(),
+		ClothWear.clean((worn[at] as Dictionary).get("open")) if at >= 0 else ClothWear.AS_MADE)
+	pick.item_selected.connect(func(_i: int) -> void:
+		var index := _worn_index(it.id)
+		if index < 0:
+			return
+		var old: Dictionary = worn[index]
+		worn[index] = ClothSymbols.entry(old["item"], old["palette"], old.get("symbols"), option_value(pick), old.get("version"))
+		editor.commit("Wear %s %s on %s" % [it.name, String(ClothWear.WORDS[option_value(pick)]).to_lower(), who().name], self)
+		_show_outfit()
+		_refresh_summary())
+	_use_open(pick, it, at >= 0)
+	return pick
+
+
+func _use_open(pick: OptionButton, it: GarmentItem, on: bool) -> void:
+	if pick != null:
+		var at := _worn_index(it.id)
+		var opens := not on or at < 0 or ClothWear.can(editor.game_file.worn_item(worn[at]))
+		pick.disabled = not on or not opens
+		pick.tooltip_text = "Put %s on first." % it.name if not on else ("How %s is worn: closed, or open so far." % it.name if opens
+			else "This version has no zip or buttons to open.")
+
+
+## A picker of a garment's versions (GarmentItem.versions); null for one made one way.
+func _version_pick(it: GarmentItem, at: int) -> OptionButton:
+	if it.versions.is_empty():
+		return null
+	var pick := OptionButton.new()
+	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pick.clip_text = true
+	pick.custom_minimum_size.x = 110
+	var now := it.version_worn(worn[at]) if at >= 0 else ""
+	refill(pick, it.version_names(), [], now if not now.is_empty() else it.version)
+	pick.disabled = at < 0
+	pick.tooltip_text = "Which version of %s. They are made on the Clothes tab." % it.name
+	pick.item_selected.connect(func(_i: int) -> void:
+		var index := _worn_index(it.id)
+		if index < 0:
+			return
+		var old: Dictionary = worn[index]
+		worn[index] = ClothSymbols.entry(old["item"], old["palette"], old.get("symbols"), old.get("open"), _version_value(it, pick))
+		editor.commit("Wear the version %s of %s on %s" % [option_value(pick), it.name, who().name], self)
+		_rebuild_clothes_rows.call_deferred()                   # one version may open where another does not
+		_show_outfit()
+		_refresh_summary())
+	return pick
+
+
+## What a worn entry says for the version picked: nothing for the garment's first.
+func _version_value(it: GarmentItem, pick: OptionButton) -> String:
+	return option_value(pick) if pick != null and option_value(pick) != it.version else ""
 
 
 func _use_symbols(picks: Dictionary, it: GarmentItem, on: bool) -> void:
@@ -1284,7 +1361,10 @@ func summary_text(c: CharacterDef) -> String:
 		var e: Dictionary = entry
 		var worn_item := w.item(String(e["item"]))
 		var on_it := ClothSymbols.describe(worn_item, e.get("symbols"))
-		names.append(_in_palette(worn_item.name, worn_item.palettes.size(), String(e["palette"])) + (" with " + on_it if not on_it.is_empty() else ""))
+		var way := ClothWear.describe(w.worn_item(e), e.get("open"))
+		var made := worn_item.version_worn(e) if not worn_item.version_worn(e).is_empty() else worn_item.version
+		names.append(_in_palette(worn_item.name, worn_item.palettes.size(), String(e["palette"])) + (", " + made if not worn_item.versions.is_empty() else "") + (" with " + on_it if not on_it.is_empty() else "") \
+			+ (", " + way if not way.is_empty() else ""))
 	lines.append("Wearing: %s" % (", ".join(names) if not names.is_empty() else "nothing"))
 	return "\n".join(lines)
 

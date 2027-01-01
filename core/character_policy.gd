@@ -15,6 +15,7 @@ extends RefCounted
 ##   kit       slots, as an archetype's; a piece is {"item", "palettes"} or a saved outfit, {"outfit": name}. No pieces is
 ##             nothing: that is said, where a slot left out falls through to the next policy
 ##   palettes  names: a piece that has one is worn in it ("North"). A piece that names its own palettes keeps to those
+##   versions  the same of garments' versions (GarmentItem.versions): "buttons"
 ##   mix       {fact: [[value, how common], ...]}: the facts the game did not give
 ##   limits    choices made less common, whichever policy sets them: {"aspect", "not" or "only", "times"} or {"items",
 ##             "times"} (Archetype.RULE_TIMES; no times is never). These do not compete: every one in force counts
@@ -80,6 +81,7 @@ var target := {"facts": {}, "when": {}}
 var people: Dictionary = {}
 var kit: Array = []
 var palettes: Array = []
+var versions: Array = []
 var mix: Dictionary = {}
 var limits: Array = []
 
@@ -106,6 +108,8 @@ static func from_json(p_id: String, data: Dictionary) -> CharacterPolicy:
 				p.kit.append(slot)
 	if data.get("palettes") is Array:
 		p.palettes = Archetype._words(data["palettes"])
+	if data.get("versions") is Array:
+		p.versions = Archetype._words(data["versions"])
 	if data.get("mix") is Dictionary:
 		for kind in data["mix"]:
 			var odds := _clean_odds(data["mix"][kind])
@@ -127,7 +131,7 @@ func to_json() -> Dictionary:
 	for part in target:
 		if not (target[part] as Dictionary).is_empty():
 			aims[part] = (target[part] as Dictionary).duplicate(true)
-	for entry in [["target", aims], ["people", people], ["kit", kit], ["palettes", palettes], ["mix", mix], ["limits", limits]]:
+	for entry in [["target", aims], ["people", people], ["kit", kit], ["palettes", palettes], ["versions", versions], ["mix", mix], ["limits", limits]]:
 		if not entry[1].is_empty():
 			out[entry[0]] = entry[1].duplicate(true)
 	return out

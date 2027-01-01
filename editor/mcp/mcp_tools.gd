@@ -221,7 +221,8 @@ func character_fields() -> Dictionary:
 	f["mask_palette"] = {"is": "A gas mask's palette ('' for the first).", "values": gas}
 	f["worn"] = {"is": "The clothes worn (hats made of parts too), in the order put on: a list of {\"item\": id, \"palette\": name}. "
 		+ "Where two cover the same place, the higher layer shows. An item with places for symbols (get_item's 'symbols') also takes "
-		+ "\"symbols\": {place: icon}, stenciled on it in its 'symbol' color.", "type": "list", "values": w.clothing_ids(),
+		+ "\"symbols\": {place: icon}, stenciled on it in its 'symbol' color. One with a 'closing' (a zip or buttons) over the chest also takes \"open\", how it is worn: "
+		+ ", ".join(ClothWear.WAYS) + "; left out, as it is made. One with 'versions' also takes \"version\", the name of one; left out, its first.", "type": "list", "values": w.clothing_ids(),
 		"symbols": w.sign_icons.keys()}
 	f["hair_style"] = {"is": "A shortcut, not kept: sets every hair value to a style.", "values": HairSettings.style_names(w.hair_styles)}
 	f["outfit"] = {"is": "A shortcut, not kept: sets 'worn' to a saved outfit.", "values": w.outfit_names()}
@@ -276,7 +277,7 @@ func _clothes_reference() -> Dictionary:
 	return {
 		"fields": {
 			"name": "What it is called.",
-			"category": "One of 'categories': what it is, and its draw order.",
+			"category": "One of 'categories': what it is, and its draw order. 'full body' is one piece over both halves: coveralls, or in the layer 'under' a unitard.",
 			"layer": "One of 'layers', innermost first: where several worn items cover the same place, the highest layer shows.",
 			"draw_order": "Optional: where it draws among items of the same layer (higher on top). Leave it out for the category's.",
 			"mirror": "true: made on the figure's left side (keys with .L) and mirrored to the right. false: both sides given.",
@@ -286,6 +287,10 @@ func _clothes_reference() -> Dictionary:
 			"specials": "Special shapes on it: a list of {\"type\": a shape, \"params\": {setting: value}}; a setting left out is its default.",
 			"edge_style": "'soft' (cloth) or 'hard' (armor, a boot): a hard item is drawn flat, every polygon one shade with crisp edges.",
 			"symbols": "Where it has a place for a symbol: a list of some of %s. Who wears it says which symbol ('worn'); its color is the role '%s', which it is given." % [", ".join(ClothSymbols.PLACES), ClothSymbols.ROLE],
+			"closing": "How its front closes, painted down the middle from the collar (or the bottom of an open front) to the crotch: %s. Left out: not at all. Its color is the role '%s', which it is given." % [" or ".join(ClothDetails.CLOSINGS.slice(1)), ClothDetails.CLOSING_ROLE],
+			"pockets": "Painted on, one on each side: a list of some of %s. Their color is the role '%s', which it is given." % [", ".join(ClothDetails.POCKETS), ClothDetails.POCKET_ROLE],
+			"version": "With 'versions': the name of its first version, whose front and pockets are the item's own 'closing' and 'pockets'.",
+			"versions": "Other ways it is made, {name: {\"closing\", \"pockets\"}}: the same cloth and palettes, with buttons in place of a zip. Who wears it says which ('worn'), or a policy does ('versions'). A different shape is another item.",
 		},
 		"categories": GarmentItem.CATEGORIES,
 		"layers": GarmentItem.LAYERS,
@@ -479,6 +484,15 @@ func _check_character(values: Dictionary, now: Dictionary) -> Array[String]:
 					var palette := String((entry as Dictionary).get("palette", ""))
 					if not palette.is_empty() and not it.has_palette(palette):
 						out.append("worn: %s has no palette '%s' (it has %s)." % [item_id, palette, _quote(_palettes_of(it))])
+					var version: Variant = (entry as Dictionary).get("version")
+					if version != null and not (version is String and it.has_version(version) and not it.versions.is_empty()):
+						out.append("worn: %s has no version %s (%s)." % [item_id, JSON.stringify(version), "it has %s" % _quote(it.version_names())
+							if not it.versions.is_empty() else "it is made one way; set_item's 'versions' gives it others"])
+						continue
+					var open: Variant = (entry as Dictionary).get("open")
+					if open != null and (ClothWear.clean(open).is_empty() or not ClothWear.can(w.worn_item(entry))):
+						out.append("worn: %s cannot be open %s: %s." % [item_id, JSON.stringify(open), "it is one of %s" % _quote(ClothWear.WAYS) if ClothWear.can(w.worn_item(entry))
+							else "it has no zip or buttons over the chest (set_item's 'closing' gives it one)"])
 					var symbols: Variant = (entry as Dictionary).get("symbols", {})
 					if not (symbols is Dictionary):
 						out.append("worn: %s's symbols must be {place: icon}." % item_id)
@@ -658,7 +672,7 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var allowed := ["name", "roles", "palettes", "edge_style", "mirror"]
 	match kind:
-		"clothing": allowed.append_array(["category", "layer", "draw_order", "coverage", "specials", "symbols"])
+		"clothing": allowed.append_array(["category", "layer", "draw_order", "coverage", "specials", "symbols", "closing", "pockets", "version", "versions"])
 		"hat": allowed.append_array(["layer", "draw_order", "parts", "band", "category", "made_of_parts"])
 		"held": allowed.append_array(["category", "draw_order", "parts", "grip", "second_grip", "shoulder_end", "hang",
 			"raised", "aims", "points", "placed", "light", "finishes"])
@@ -690,6 +704,27 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 		if not (data["symbols"] is Array) or ClothSymbols.clean_places(data["symbols"]).size() != (data["symbols"] as Array).size():
 			out.append("symbols must be a list of some of %s, each once." % _quote(ClothSymbols.PLACES))
 		shape_roles.append(ClothSymbols.ROLE)
+	if data.has("closing"):
+		if not (data["closing"] is String) or not (data["closing"] in ClothDetails.CLOSINGS):
+			out.append("closing must be one of %s." % _quote(ClothDetails.CLOSINGS.slice(1)))
+		shape_roles.append(ClothDetails.CLOSING_ROLE)
+	if data.has("version") and (not data["version"] is String or String(data["version"]).strip_edges().is_empty()):
+		out.append("version must be a name: what the item's own closing and pockets are called.")
+	if data.has("versions"):
+		shape_roles.append_array([ClothDetails.CLOSING_ROLE, ClothDetails.POCKET_ROLE])
+		var ways: Variant = data["versions"]
+		if not ways is Dictionary or not (ways as Dictionary).keys().all(func(name: Variant) -> bool:
+				var one: Variant = ways[name]
+				return not String(name).is_empty() and String(name) != String(data.get("version", GarmentItem.DEFAULT_VERSION)) and one is Dictionary \
+					and one.keys().all(func(key: Variant) -> bool: return key in ["closing", "pockets"]) and one.get("closing", "") is String \
+					and one.get("closing", "") in ClothDetails.CLOSINGS and one.get("pockets", []) is Array \
+					and ClothDetails.clean_pockets(one.get("pockets", [])).size() == one.get("pockets", []).size()):
+			out.append("versions must be {name: {\"closing\", \"pockets\"}}, each name once and not the item's own 'version'; closing one of %s or left out, pockets some of %s." \
+				% [_quote(ClothDetails.CLOSINGS.slice(1)), _quote(ClothDetails.POCKETS)])
+	if data.has("pockets"):
+		if not (data["pockets"] is Array) or ClothDetails.clean_pockets(data["pockets"]).size() != (data["pockets"] as Array).size():
+			out.append("pockets must be a list of some of %s, each once." % _quote(ClothDetails.POCKETS))
+		shape_roles.append(ClothDetails.POCKET_ROLE)
 	if not (data.get("palettes", null) is Dictionary) or (data["palettes"] as Dictionary).is_empty():
 		out.append("palettes must be {palette name: {role: color name}}, at least one.")
 	else:

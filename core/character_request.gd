@@ -16,7 +16,7 @@ var ears: String = ""
 ## How big the whole character is: a step from -2 to 2, 0 as the files are (LowpolyAssembler.scale_of).
 var scale: int = 0
 var game_file: GameFile = null
-## Clothing: Array of {"item": id, "palette": name, "symbols": {place: icon}} (ClothSymbols; "symbols" only with some)
+## Clothing: Array of {"item": id, "palette": name, "symbols": {place: icon}} (ClothSymbols; "symbols" only with some), and "open" (ClothWear)
 var worn: Array = []
 ## Features filling slots -- a face accessory: the same shape as `worn`. Kept apart because they come from a
 ## character's chosen features, not an outfit; dressed exactly like clothing.

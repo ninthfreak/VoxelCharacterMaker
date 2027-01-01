@@ -228,14 +228,17 @@ static func roll(w: GameFile, archetype_id: String, number: int, given: Dictiona
 			if item == null:
 				continue
 			var chose := _palette(item, piece, now, rng)
+			var made := _version(item, piece, now, number)
 			if slot["at"] == Archetype.WORN:
 				if c.worn.any(func(e: Dictionary) -> bool: return e["item"] == item.id):
 					continue                             # boots of a uniform, and boots for everybody: one pair
-				c.worn.append(ClothSymbols.entry(item.id, chose[0], piece.get("symbols")))
+				c.worn.append(ClothSymbols.entry(item.id, chose[0], piece.get("symbols"), piece.get("open"), made[0] if made[0] != item.version else ""))
 			else:
 				c.set(Archetype.PLACES[slot["at"]][0], item.id)
 				c.set(Archetype.PLACES[slot["at"]][1], chose[0])
 			came.append({"item": item.id, "palette": chose[0], "palette_by": chose[1]})
+			if not item.versions.is_empty():
+				came.back().merge({"version": made[0], "version_by": made[1]})
 		why["kit:" + name] = _reason(said, limits, came)
 	if HeldItemShape.two_handed(w.item(c.right_hand_id)):
 		c.left_hand_id = ""                                # what takes both hands leaves the other with nothing
@@ -301,7 +304,7 @@ static func _pieces(w: GameFile, pieces: Array) -> Array:
 			out.append(piece)
 			continue
 		for entry in w.outfit(piece["outfit"]):
-			out.append({"item": entry["item"], "else": entry["palette"], "symbols": entry.get("symbols")})
+			out.append({"item": entry["item"], "else": entry["palette"], "symbols": entry.get("symbols"), "open": entry.get("open"), "version": entry.get("version", "")})
 	return out
 
 
@@ -318,6 +321,22 @@ static func _palette(item: GarmentItem, piece: Dictionary, in_force: Array, rng:
 	if piece.has("else"):
 		return [piece["else"], ""]
 	return [String(allowed[rng.randi_range(0, allowed.size() - 1)]) if not allowed.is_empty() else "", ""]
+
+
+## The version a garment is worn in, and the policy that said so, as _palette: of the ones policies say, an outfit's own, or any.
+## Rolled by the garment alone, so that a garment given versions changes nothing else of anybody.
+static func _version(item: GarmentItem, piece: Dictionary, in_force: Array, number: int) -> Array:
+	if item.versions.is_empty():
+		return [item.version, ""]
+	var rng := Archetype._rng(number, "person/version:" + item.id)
+	var names := item.version_names()
+	for p in in_force:
+		var narrowed := names.filter(func(name: String) -> bool: return p.versions.has(name))
+		if not narrowed.is_empty():
+			return [narrowed[rng.randi_range(0, narrowed.size() - 1)], p.id]
+	if piece.has("version"):
+		return [piece["version"] if item.versions.has(piece["version"]) else item.version, ""]
+	return [names[rng.randi_range(0, names.size() - 1)], ""]
 
 
 # ---------------------------------------------- archetypes made before policies --

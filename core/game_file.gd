@@ -186,6 +186,13 @@ extends RefCounted
 ##      is renamed, as the game's maps point at it. An older file's materials are named as their ids.
 ##  64  Symbols on clothes (owner, 2026-12-31; ClothSymbols): an item may have "symbols", the places it has for one (back, pocket,
 ##      shoulder_L, shoulder_R), and something worn "symbols", {place: an icon of sign_icons}. Nothing to change in an older file.
+##  65  A policy may set symbols ("symbol.back"...). Nothing to change in an older file.
+##  66  What is sewn on clothes (owner, 2027-01; ClothDetails): an item may have a "closing" (zip, buttons) and "pockets" (chest,
+##      hip, thigh), with the color roles "closing" and "pocket". Nothing to change in an older file.
+##  67  Something worn may have "open", how it is worn (owner, 2027-01; ClothWear): closed, to_chest, to_belly, to_waist. A policy may
+##      set it ("open"). Nothing to change in an older file.
+##  68  A garment may have "versions" (owner, 2027-01; GarmentItem.versions), {name: {"closing", "pockets"}}, beside its own, "version";
+##      something worn, and a policy ("versions"), may say which. Nothing to change in an older file.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -193,7 +200,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 65                 ## 65: symbols in policies; 64: symbols on clothes; 63: materials' names; 62: archetypes of policies; 60: hair styles of its own; 59: locks beside the face; 58: things bolted on vehicles; 57: vehicles; 56: what a mount needs in power; 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
+const VERSION := 68                 ## 68: versions of a garment; 67: clothes worn open or closed; 66: zips, buttons and pockets on clothes; 65: symbols in policies; 64: symbols on clothes; 63: materials' names; 62: archetypes of policies; 60: hair styles of its own; 59: locks beside the face; 58: things bolted on vehicles; 57: vehicles; 56: what a mount needs in power; 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -960,12 +967,18 @@ func held_ids() -> Array[String]:
 	return item_ids_by_draw_order(GarmentItem.HELD)
 
 
+## The garment of a worn entry, in the version it is worn in (GarmentItem.in_version): to be read, never changed.
+func worn_item(entry: Dictionary) -> GarmentItem:
+	var it := item(String(entry.get("item", "")))
+	return it.in_version(String(entry.get("version", ""))) if it != null else null
+
+
 func unique_item_id(base: String) -> String:
 	return _unique(base, items, "item")
 
 
 func _unique(base: String, taken: Dictionary, fallback: String) -> String:
-	var stem := base.to_snake_case()
+	var stem := base.replace("'", "").replace("\u2019", "").to_snake_case()     # "Workman's coveralls": workmans_coveralls
 	if not safe_id(stem):                            # "Jacket / coat": an id is a file's name too (safe_id), or opening drops it
 		stem = BlockMaterial.clean_id(stem).replace("-", "_")
 	if stem.is_empty():
@@ -1061,6 +1074,30 @@ func rename_palette(item_id: String, old_name: String, new_name: String) -> bool
 	return true
 
 
+## Rename one of a garment's versions, and every mention of it in the outfits and on the characters. False if it cannot be. (A
+## policy's versions are names any garment may have, as its palettes are, and are left as they are.)
+func rename_version(item_id: String, old_name: String, new_name: String) -> bool:
+	var it := item(item_id)
+	if it == null or new_name.is_empty() or not it.has_version(old_name) or it.has_version(new_name):
+		return false
+	if it.version == old_name:
+		it.version = new_name
+	else:
+		var all := {}                                  # in the order they were in
+		for name in it.versions:
+			all[new_name if name == old_name else name] = it.versions[name]
+		it.versions = all
+	var lists: Array = outfits.values()
+	for c: CharacterDef in characters.values():
+		lists.append(c.worn)
+	for list: Array in lists:
+		for e: Dictionary in list:
+			if e.get("item") == item_id and e.get("version") == old_name:
+				e["version"] = new_name
+	mark_dirty()
+	return true
+
+
 # ------------------------------------------------------------------ outfits --
 
 func outfit_names() -> Array[String]:
@@ -1084,7 +1121,8 @@ func outfit(name: String) -> Array:
 		var palette := String(e.get("palette", it.first_palette()))
 		if not it.has_palette(palette):
 			palette = it.first_palette()
-		out.append(ClothSymbols.entry(item_id, palette, ClothSymbols.placed_on(it, e.get("symbols"))))
+		out.append(ClothSymbols.entry(item_id, palette, ClothSymbols.placed_on(it, e.get("symbols")), ClothWear.way_of(it.in_version(String(e.get("version", ""))), e.get("open")),
+			it.version_worn(e)))
 	return out
 
 
@@ -1092,7 +1130,7 @@ func save_outfit(name: String, worn: Array) -> void:
 	var copy: Array = []
 	for entry in worn:
 		var e: Dictionary = entry
-		copy.append(ClothSymbols.entry(String(e["item"]), String(e["palette"]), e.get("symbols")))
+		copy.append(ClothSymbols.entry(String(e["item"]), String(e["palette"]), e.get("symbols"), e.get("open"), e.get("version")))
 	copy.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return String(a["item"]) < String(b["item"]))
 	outfits[name] = copy
@@ -1401,7 +1439,7 @@ func to_json() -> Dictionary:
 		var worn: Array = []
 		for entry in (outfits[name] as Array):
 			var e: Dictionary = entry
-			worn.append(ClothSymbols.entry(String(e["item"]), String(e["palette"]), e.get("symbols")))
+			worn.append(ClothSymbols.entry(String(e["item"]), String(e["palette"]), e.get("symbols"), e.get("open"), e.get("version")))
 		outfits_out[String(name)] = worn
 
 	var characters_out := {}
@@ -1610,7 +1648,7 @@ static func from_json(data: Dictionary) -> GameFile:
 			var e: Dictionary = entry
 			if dropped.has(String(e.get("item", ""))):
 				continue
-			worn.append(ClothSymbols.entry(String(e.get("item", "")), String(e.get("palette", GarmentItem.DEFAULT_PALETTE)), e.get("symbols")))
+			worn.append(ClothSymbols.entry(String(e.get("item", "")), String(e.get("palette", GarmentItem.DEFAULT_PALETTE)), e.get("symbols"), e.get("open"), e.get("version")))
 		w.outfits[String(name)] = worn
 
 	var raw_characters := _table(data, "characters", bad)          # version 3

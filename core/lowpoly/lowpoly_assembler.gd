@@ -298,6 +298,7 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 		MirrorCuts.figure(f)
 	if req.game_file != null:
 		ClothSymbols.put(f, body, req)
+		ClothDetails.put(f, body, req)
 	var back := String(hair["hair_back"])
 	var own_hair := back != HairSettings.NONE or String(hair["hair_on_top"]) != HairSettings.NONE \
 		or String(hair["hair_locks"]) != HairSettings.NONE
@@ -343,7 +344,7 @@ static func _layers(req: CharacterRequest, warnings: Array[String], shapes: Arra
 	for index in all.size():
 		var e: Dictionary = all[index]
 		var id := String(e.get("item", ""))
-		var it := req.game_file.item(id)
+		var it := req.game_file.worn_item(e)
 		if it == null:
 			warnings.append("%s: not in the game file" % id)
 			continue
@@ -363,16 +364,18 @@ static func _layers(req: CharacterRequest, warnings: Array[String], shapes: Arra
 		var cov := it.effective_coverage()
 		if it.is_parts_hat():
 			hats.append([it, colors])
+		var specials := ClothWear.specials_of(it, e.get("open"))
+		colors = ClothWear.colors_of(it, colors)
 		var fronts: Array = []
 		var gap := 0.0                                    # an open front's cutaway: a skirt worn with it parts as far,
-		for at in it.specials.size():                     # as wide as the front is drawn on this body
-			if String((it.specials[at] as Dictionary).get("type", "")) == "front":
-				gap = LowpolyFront.cutaway_of(it.special_params(at)) * wide
-		for at in it.specials.size():
-			var type := String((it.specials[at] as Dictionary).get("type", ""))
-			var params := it.special_params(at)
+		for s: Dictionary in specials:                    # as wide as the front is drawn on this body
+			if String(s.get("type", "")) == "front":
+				gap = LowpolyFront.cutaway_of(s["params"]) * wide
+		for s: Dictionary in specials:
+			var type := String(s.get("type", ""))
+			var params: Dictionary = s["params"]
 			for role in _roles_read(type, params):
-				if not it.roles.has(role):
+				if not colors.has(role):
 					warnings.append("%s: its %s colors with a role named '%s', which the item does not have" % [
 						it.id, type.replace("_", " "), role])
 			if LowpolyFront.KINDS.has(type):              # cut into the torso's front: see dress()
@@ -476,6 +479,7 @@ static func _dress(base: LowpolyFigure, layers: Array, uncut: Array = [], mixes:
 	# cover. Ears stay skin.
 	var win: Array = []                 ## per polygon: [] or [the surface's bulk, draw order, color, item], and for a
 	                                    ## lapel that shows [how it rolls, the most bulk of all else there]
+	var claimed := {}                   ## the polygons a lapel, a collar's points or a tie shows on (hair on the head too), by number
 	for p in polys:
 		var best: Array = []            ## [layer rank, its own bulk, draw order, color, item, how it rolls, its number]
 		var most := 0.0
@@ -496,11 +500,13 @@ static func _dress(base: LowpolyFigure, layers: Array, uncut: Array = [], mixes:
 			for c in p.get("claims", []):
 				var claim: Array = c
 				var mine2 := [int(claim[4]) if claim.size() > 4 else GarmentItem.FEATURE_RANK, float(claim[0]), int(claim[1]),
-					claim[2], claim[3], claim[5] if claim.size() > 5 else null, seen.size()]
+					claim[2], claim[3], claim[5] if claim.size() > 5 else null, seen.size(), true]
 				most = maxf(most, float(mine2[1]))
 				seen.append(float(mine2[1]))
 				if best.is_empty() or _over(mine2, best):
 					best = mine2
+		if best.size() > 7:
+			claimed[win.size()] = true
 		if best.is_empty():
 			win.append([])
 		elif best[5] == null:
@@ -600,6 +606,8 @@ static func _dress(base: LowpolyFigure, layers: Array, uncut: Array = [], mixes:
 		for k in corners:
 			lifted.push_back(corner_of.call(i, k))
 		f.polygons.append(_poly(p, lifted, w[2], w[3]))
+		if claimed.has(i):
+			f.polygons[-1]["claimed"] = true
 		if bulk == 0.0:
 			continue
 		# rule 2: a hem steps down to each neighbor that has less bulk
@@ -624,6 +632,8 @@ static func _dress(base: LowpolyFigure, layers: Array, uncut: Array = [], mixes:
 			if gap > 1e-6:
 				var h := _poly(p, hem, w[2], w[3])
 				h["hem"] = true
+				if claimed.has(i):
+					h["claimed"] = true
 				f.polygons.append(h)
 
 	var surface := {}

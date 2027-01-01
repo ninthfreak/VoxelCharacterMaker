@@ -7563,3 +7563,33 @@ Step 3 of `docs/SYMBOLS_AND_CATALOG.md`; SPEC.md 7.7b. File version 65. `tests/t
 Owner: "These additions are going to be a core part of the editor." SPEC.md section 8. `set_item` (kind `block`), `look`, `delete` and `list_game`
 take blocks; objects are still read only. A block is checked part by part, then by the export's own validator, before anything changes.
 `tests/test_mcp.gd`, `_blocks`.
+
+## Zips, buttons and pockets (2027-01-01)
+
+SPEC.md 7.7c. File version 66. `tests/test_cloth_details.gd`. For a workman's coveralls in the owner's game.
+
+- Looked at on the slimmest and heaviest bodies, standing, and an average one walking: coveralls with an open front, a zip and all three pockets; buttons too.
+- The same as before: every garment of the starter game and of Diesel_world, alone on two bodies, 108 meshes, alike to the last corner.
+- Cost, measured twice, 100 people walking in a shirt and trousers with a zip and every pocket, and plain: a frame 3.2 and 3.4 ms, from 2.2 and 3.0; the
+  graphics card 0.23 ms, from 0.19; 1,020 draw calls, from 560 (one more surface for each garment with them).
+- Found: a name with an apostrophe made an id with one ("workman's_coveralls"). Left out of new ids now; an id there is stays.
+- Weak spots, left: a zip steps sideways a little, seen from the side, where the cloth's thickness steps at the belly; a pocket on a large bust bends over
+  it; none on hanging skirts or capes.
+
+## Clothes worn open or closed (2027-01-01)
+
+SPEC.md 7.7d, step 1 of two. File version 67. `tests/test_cloth_wear.gd`.
+
+- Looked at on the slimmest and heaviest bodies, standing, and average ones walking: coveralls with a zip, and a suit jacket given buttons, each way.
+- The same as before: the 108 meshes of every garment of the starter game and Diesel_world.
+- Nothing runs each frame: it is settled as a figure is built.
+- Left: the Clothes tab shows a garment as it is made, not as its wearer has it; `lowpoly/`'s sheets too.
+
+## Versions of a garment (2027-01-01)
+
+SPEC.md 7.7d, step 2 of two. File version 68. `tests/test_versions.gd`.
+
+- The same as before: the 108 meshes of every garment of the starter game and Diesel_world. People rolled from a number are the same, but for the version of
+  what has some.
+- A version other than the first is a copy of the item made as a figure is built (`GarmentItem.in_version`), never kept: figures are built on other threads.
+- Tried with real clicks on the Clothes, Character and Archetypes tabs.

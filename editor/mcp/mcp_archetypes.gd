@@ -19,7 +19,7 @@ const STEP_WORDS := "1 (rare), 2 (less), 4 (usual), 8 (more) or 16 (most)"
 const TIMES_WORDS := "0.1 (rare), 0.33 (uncommon) or 0.67 (less common)"
 const ROLL_MAX := 500                ## people rolled for a count, at most
 const SAID_MAX := 16                 ## people said one by one, at most
-const VALUE_KEYS: Array[String] = ["name", "target", "people", "kit", "palettes", "mix", "limits"]
+const VALUE_KEYS: Array[String] = ["name", "target", "people", "kit", "palettes", "versions", "mix", "limits"]
 
 var tools: McpTools = null
 var editor: CharacterEditor = null
@@ -139,6 +139,8 @@ func reference_topic() -> Dictionary:
 				+ "Slots of one name compete: use the name another policy has to take its place.",
 			"palettes": "Palette names: whatever anybody it is for wears is worn in one of these where the piece has it, whichever policy "
 				+ "put it on: a region's colors. Of several such policies the one nearest the top that the piece has wins. [] for none.",
+			"versions": "The same of garments' versions (an item's 'versions', as zip or buttons): worn in one of these where the garment has it. "
+				+ "Where no policy says, an outfit's own, or any. [] for none.",
 			"mix": "{kind of fact: [[value, how common], ...]}: for people the game gives no such fact. Its target may ask only about facts "
 				+ "settled before that kind.",
 			"limits": "The whole list of choices made less common, whichever policy sets them, each of the forms under limit_forms. These do "
@@ -155,7 +157,7 @@ func reference_topic() -> Dictionary:
 			"what_is_held": "right_hand_id and the like: a list of held item ids. Only a policy of kit or of symbols can ask it, and a kit "
 				+ "sees only the slots filled before.",
 			"order": "A target sees only what is settled before the thing the policy sets: facts, then aspects_in_the_order_rolled, then "
-				+ "the kit, then the symbols on what is worn (symbol.back and the like).",
+				+ "the kit, then the symbols on what is worn (symbol.back and the like) and whether it is open or closed (open).",
 		},
 		"limit_forms": {
 			"never": "{\"aspect\": name, \"not\": [choices]}: these choices are never chosen",
@@ -553,6 +555,13 @@ func check(id: String, values: Dictionary) -> Array[String]:
 		_check_kit(values["kit"], out)
 	if values.has("palettes"):
 		_check_palettes(values["palettes"], out)
+	if values.has("versions"):
+		var known: Array = []
+		for item_id in _w().clothing_ids():
+			if not _w().item(item_id).versions.is_empty():
+				known.append_array(_w().item(item_id).version_names())
+		if not values["versions"] is Array or not (values["versions"] as Array).all(func(v: Variant) -> bool: return known.has(v)):
+			out.append("versions must be a list of versions garments have ([] for none; there are %s)." % (McpTools._quote(known) if not known.is_empty() else "none"))
 	if values.has("mix"):
 		if not (values["mix"] is Dictionary):
 			out.append("mix must be an object: {kind of fact: [[value, how common], ...]}.")
@@ -773,8 +782,13 @@ func person_words(who: CharacterDef, number: int, facts: Dictionary = {}) -> Str
 	for entry in who.worn:
 		var palette := String((entry as Dictionary).get("palette", ""))
 		var symbols := ClothSymbols.describe(w.item(entry["item"]), entry.get("symbols")) if w.item(entry["item"]) != null else ""
+		var way := ClothWear.describe(w.worn_item(entry), entry.get("open"))
+		var of := w.item(entry["item"])
+		if of != null and not of.versions.is_empty():
+			palette += (", " if not palette.is_empty() else "") + String(entry.get("version", of.version))
 		worn.append(String((entry as Dictionary)["item"]) + (" (%s)" % palette if not palette.is_empty() else "")
-			+ (" with %s" % symbols if not symbols.is_empty() else ""))
+			+ (" with %s" % symbols if not symbols.is_empty() else "")
+			+ (", %s" % way if not way.is_empty() else ""))
 	said.append("wears " + (", ".join(worn) if not worn.is_empty() else "nothing"))
 	for place in Archetype.PLACES:
 		var item_id := String(who.get(String(Archetype.PLACES[place][0])))
@@ -861,6 +875,10 @@ func roll_archetype(args: Dictionary) -> Dictionary:
 			var on := ClothSymbols.worn_with(w, who, place)
 			if not on.is_empty():
 				_count(tally, ClothSymbols.ASPECT + place, ClothSymbols.clean(on[0].get("symbols")).get(place, ClothSymbols.NONE))
+		var opens := ClothWear.worn_with(w, who)
+		if not opens.is_empty():
+			var way := ClothWear.clean(opens[0].get("open"))
+			_count(tally, ClothWear.ASPECT, way if not way.is_empty() else ClothWear.AS_MADE_CHOICE)
 		for place in Archetype.PLACES:
 			var item_id := String(who.get(String(Archetype.PLACES[place][0])))
 			_count(tally, String(place), item_id if w.item(item_id) != null else "nothing")

@@ -52,12 +52,17 @@ static func clean(raw: Variant) -> Dictionary:
 	return out
 
 
-## Something worn, as it is kept everywhere: "symbols" only where there are some.
-static func entry(item_id: String, palette: String, symbols: Variant = null) -> Dictionary:
+## Something worn, as it is kept everywhere: "symbols" only where there are some, "open" only where it is not as
+## made (ClothWear), "version" only where it is said (GarmentItem.versions).
+static func entry(item_id: String, palette: String, symbols: Variant = null, open: Variant = null, version: Variant = null) -> Dictionary:
 	var out := {"item": item_id, "palette": palette}
 	var some := clean(symbols)
 	if not some.is_empty():
 		out["symbols"] = some
+	if not ClothWear.clean(open).is_empty():
+		out["open"] = open
+	if version is String and not version.is_empty():
+		out["version"] = version
 	return out
 
 
@@ -76,7 +81,7 @@ static func give(game: GameFile, c: CharacterDef, place: String, icon: String) -
 		if icon != NONE:
 			all[place] = icon
 		e.erase("symbols")
-		e.merge(entry(e["item"], e["palette"], all), true)
+		e.merge(entry(e["item"], e["palette"], all, e.get("open"), e.get("version")), true)
 
 
 ## Of these symbols, those the garment has a place for. (Who wears it keeps the others: the garment may have it again.)
@@ -131,7 +136,7 @@ static func key_of(req: CharacterRequest) -> Array:
 ## LowpolyFigure.symbols, and each polygon it falls on told which, and where in the picture its corners are.
 static func put(f: LowpolyFigure, body: LowpolyLibrary.Body, req: CharacterRequest) -> void:
 	for e: Dictionary in req.worn:
-		var it := req.game_file.item(String(e.get("item", "")))
+		var it := req.game_file.worn_item(e)
 		if it == null or (not req.solo_item.is_empty() and it.id != req.solo_item):
 			continue
 		var symbols := placed_on(it, e.get("symbols"))
@@ -142,6 +147,8 @@ static func put(f: LowpolyFigure, body: LowpolyLibrary.Body, req: CharacterReque
 				continue
 			var palette := String(e.get("palette", ""))
 			var s := frame(body, place)
+			if place == POCKET and it.pockets.has(ClothDetails.CHEST):
+				ClothDetails.on_pocket(body, s)
 			s.merge({"by": it.id, "place": place, "icon": symbols[place], "drawing": picture, "png": req.game_file.sign_drawings[picture],
 				"paint": CharacterRequest.role_tones(req, it.id, palette if it.has_palette(palette) else it.first_palette(), ROLE)[1]})
 			var number := f.symbols.size()

@@ -1007,7 +1007,8 @@ before it saves over what another editor saved, and before it deletes what a map
   - *Over everything* is for what is strapped on last and must never be hidden: belts, sashes, baldrics, pouches.
   - A file from before layers opens with everything in Clothes, which is exactly how it was drawn before.
 - **Category and draw order** (higher draws on top; defaults): hat 80, hair 70, back/cape 60, accessory 55, belt 50,
-  other 45, hands 40, top 30, feet 20, bottom 10. Draw order only settles a tie between two items in the same layer
+  other 45, hands 40, full body 35, top 30, feet 20, bottom 10. *Full body* (owner, 2027-01) is one piece over both
+  halves: coveralls, a one-piece dress, or in Underclothes a unitard. Draw order only settles a tie between two items in the same layer
   with the same bulk; it is kept in the file and comes from the category, and the editor no longer offers it (the
   Layer menu took its place).
 - **Color roles and palettes** (owner, 2026-12: "clothes should work on a palette system... Each clothing item will
@@ -1108,7 +1109,8 @@ column halfway between the neck and the chest's edge, so they fit every body. Wo
 the same idea as the dress.
 
 Hand-placed voxel edits: allowed on special types; ordinary parametric garments stay purely parametric (hand edits
-would stop them fitting other bodies). Decals (buttons, emblems) are deferred; thin trim bands cover most of it.
+would stop them fitting other bodies). Zips, buttons, pockets (7.7c) and symbols (7.7b) are
+painted on; thin trim bands cover the rest.
 
 ### 7.5 Held items (owner, 2026-11)
 
@@ -1377,6 +1379,42 @@ into the head), and one more skirt length (game file version 23):
 - **In policies** (7.8b; version 65): a symbol for each place, `"symbol.back": [["arrow", 4]]`, or `none`. It goes on everything worn that has the place,
   after the kit, over an outfit's own. Never asked by a target; limits count. On the Kit page, grayed out where no garment of the archetype has the place.
 - **Claude's connection**: an item's `symbols` (its places), a worn entry's, and a policy's.
+
+### 7.7c Zips, buttons and pockets (owner, 2027-01-01)
+
+For a workman's coveralls, the first of the stock clothes for the owner's first game; for any garment. `core/cloth_details.gd`, `ClothDetails`; file version 66.
+
+- **The garment has them**: `closing` (`zip`, `buttons`, or none) and `pockets` (`chest`, `hip`, `thigh`; one on each side), chosen on the Clothes tab's Item
+  page, grayed out where the garment does not cover. Whoever wears it has the same.
+- **Color roles** "closing" and "pocket", given with the first and gone with the last, so palettes color them. The dark band beside a zip and the edge
+  beside buttons are the cloth's own color, darker.
+- **Paint, not a shape**, as symbols are: no triangle more, no Python twin. Each polygon is told where on the garment it is, and the shader draws them
+  (`LowpolyRig`, `DETAILS`). One rule for every body: down in shares of its chest, hips and thigh, across in shares of its shoulders, or of its thigh.
+- The closing runs from the collar, or the bottom of an open front, to the crotch, as far as the garment covers. A lapel lies over all of it.
+- A symbol on the pocket of a garment with chest pockets is smaller, and on the pocket.
+- **Claude's connection**: an item's `closing` and `pockets`.
+
+### 7.7d Variations of clothes (owner, 2027-01-01)
+
+"We need some system for slight variations of clothing. The variations could be whether it has a zipper or buttons, or how it's worn like keeping it
+fully zipped up or partially open." Split by whose the choice is, so that policies can set either:
+
+- **How it is worn is the wearer's. Built** (`core/cloth_wear.gd`, `ClothWear`; file version 67): a worn entry's `"open"`: `closed`, `to_chest`, `to_belly`,
+  `to_waist`; left out, as the garment is made. For any garment with a zip or buttons over the chest; the rest ignore it.
+  - Nothing new is cut: the garment's open front gets another depth, goes, or is put in. Closed, its lapels stand up round the neck as a collar, in their
+    color; a collar's points meet, and spread when it is open. A choice among shapes there are, so no Python twin.
+  - Chosen on the Character tab under the garment ("Worn"). An outfit keeps it. In a policy, `"open": [["closed", 4], ["to_chest", 1]]` (Kit page, "Open or
+    closed"): rolled once a person, for everything worn that can be, after the kit, over an outfit's own; `as_made` undoes an outfit's.
+  - In the game: `GameCharacter.wear_open(way, item, later)`, and `put_on(..., open)`; left out, it stays as it was.
+- **How it is made is the garment's. Built** (`GarmentItem.versions`; file version 68): a short list of versions on an item, each its own front and pockets, the same
+  cloth and palettes. A different shape (short sleeves) is another item.
+  - In the file: the item's own `closing` and `pockets` are its first version, named by `"version"`; the others are `"versions": {"buttons": {"closing": "buttons",
+    "pockets": ["chest"]}}`. An item made one way has neither. A worn entry says which, `"version"`; left out, or one that is gone, the first.
+  - Made on the Clothes tab's Item page: Version, Add, Remove, and its name; the front and pockets under it are the version's being looked at. Add starts as a copy
+    with the next front none has yet, named after it. Renamed, its wearers and outfits follow; a policy's do not, since they are names any garment may have.
+  - Chosen on the Character tab under the garment ("Version"). In a policy, `"versions": ["buttons"]` (Kit page, "Versions"): the top policy with one the garment
+    has wins; else an outfit's own; else any of them. Rolled by itself, so that a garment given versions changes nothing else about anybody.
+  - In the game: `GameCharacter.put_on(..., version)`; left out, it stays as it was. Anything drawing a worn entry asks `GameFile.worn_item`, never `item`.
 
 ### 7.8 Two ways to define a character: a person, an archetype (owner, 2026-12)
 
@@ -2827,7 +2865,6 @@ The two that still apply as written: the coordinate test from §2, and the game 
   closes into a fist; one fist for everything held.
 - Whether cloth panels stay rule-driven or get simple physics.
 - Re-voxelized animation look vs plain rotated parts.
-- Decals (buttons, emblems) — currently deferred.
 - **Layers, left out on purpose** (owner agreed, 2026-12): a center-front strip in the region map, without which an
   open jacket or a V-neck cannot show the layer underneath down the middle; and slots (at most one item per layer
   and body part), which the editor does not enforce.
