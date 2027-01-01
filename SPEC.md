@@ -1713,7 +1713,7 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
     stand spot, "Climb". Climbing is the game's.
   - **Ladder, half height and quarter height** (owner, 2027-01: "for better flexibility reaching a variety of building tops"): 50 and 25 cm, two
     rungs and one, for the top of a climb. Their rungs are where the whole one's are, so the step goes on from the ladder below.
-  - **Fuel drum**: the 200 liter one, 58 cm across and 88 tall. Five palettes: blue, green, red, tar black, violet.
+  - **Fuel drum**: the 200 liter one, 58 cm across, and a whole block tall, so that drums stack (owner, 2027-01; a real one is 88 cm). Five palettes: blue, green, red, tar black, violet.
   - **Pipe, pipe corner, pipe valve**: 1 block each, 33 cm wide, flanges 50 cm, resting on the floor. Every end is the same
     flange in the middle of its block's side, so any two side by side join. The game turns an object about up only, so they run
     level: there is no upright pipe or upward bend. The valve's wheel turns twice round to open (clip "Open": `Openable`), with

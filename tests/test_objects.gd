@@ -228,6 +228,18 @@ static func _works(t: TestReport) -> void:
 		t.check(its == rungs.slice(0, want[2]) and high == want[1] and short.spots == ladder.spots and short.palettes == ladder.palettes,
 			"%s: as high as its name says, its rungs where the whole one's are, climbed from the same place" % short.name, "%s %s" % [its, high])
 
+	# drums stack: from the floor to the top of the block, its bottom and its rim as wide, the lid and its caps below the rim
+	var drum := {0.0: 0.0, 24.0: 0.0}
+	var caps := 0.0
+	for q in HeldItemShape.polygons(ObjectShape.starter("fuel_drum"), {}):
+		var flat: PackedFloat64Array = q["pts"]
+		for k in range(0, flat.size(), 3):
+			if q["part"] > 0:
+				caps = maxf(caps, flat[k + 2])
+			elif drum.has(snappedf(flat[k + 2], 0.001)):
+				drum[snappedf(flat[k + 2], 0.001)] = maxf(drum[snappedf(flat[k + 2], 0.001)], flat[k])
+	t.check(drum[0.0] > 5.0 and absf(drum[24.0] - drum[0.0]) < 0.5 and caps > 22.5 and caps < 23.9, "a fuel drum is a block tall, and one stands on another", "%s %s" % [drum, caps])
+
 	# round the whole stroke: the arms' lower end stays on the crank's pin, the rod goes up as far as the horse head's
 	# face does, and nothing moving goes under the floor or out of the space
 	var jack := ObjectShape.starter("pump_jack")
