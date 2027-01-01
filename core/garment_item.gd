@@ -139,6 +139,9 @@ var made_of_parts := false
 ## A hat made of parts: how high on the head its band's bottom edge sits, in the head's own heights (42 is the top of
 ## every head; LowpolyHat.BAND_LOW to BAND_HIGH).
 var band: float = LowpolyHat.BAND
+## A hat made of parts that is a helmet: its shell's values (LowpolyHelmet.clean), {} for any other hat. It has no band:
+## the shell is sized to the whole head.
+var helmet: Dictionary = {}
 ## Which end of a held item goes back over the shoulder when it is carried there (HeldItemShape.over_shoulder): its top,
 ## as a rifle's barrel does, or its bottom, as a broom's bristles do, made standing on them. Made lying down, which end is
 ## its top: HeldItemShape.long_way.
@@ -236,6 +239,33 @@ static func create_hat(p_id: String, p_name: String) -> GarmentItem:
 	crown["sides"] = 12
 	item.parts = [crown]
 	return item
+
+
+## Make a hat a helmet with these values, or change them; {} makes it a hat of parts alone again. The shell's roles
+## (LowpolyHelmet.ROLES) come and go with it; a new hat's plain crown, which the shell takes the place of, goes too.
+func set_helmet(values: Dictionary) -> void:
+	var was := not helmet.is_empty()
+	helmet = {} if values.is_empty() else LowpolyHelmet.clean(values)
+	var used := func(role: String) -> bool: return parts.any(func(p: Dictionary) -> bool: return String(p.get("role", "")) == role)
+	if not helmet.is_empty() and not was:
+		if parts.size() == 1 and JSON.stringify(parts) == JSON.stringify(create_hat("", "").parts):
+			parts.clear()
+		for role in LowpolyHelmet.ROLES:
+			if not roles.has(role):
+				roles.append(role)
+			for palette in palettes:
+				if not palettes[palette].has(role):
+					palettes[palette][role] = LowpolyHelmet.START_COLORS[role]
+		for role in roles.duplicate():
+			if not LowpolyHelmet.ROLES.has(role) and not used.call(role):
+				remove_role(role)
+	elif helmet.is_empty() and was:
+		if parts.is_empty():
+			parts = create_hat("", "").parts
+			parts[0]["role"] = roles[0]
+		for role in LowpolyHelmet.ROLES:
+			if roles.size() > 1 and not used.call(role):
+				remove_role(role)
 
 
 ## A held item made into a hat worn on the head (true), or a hat made of parts into a held item of a category
@@ -583,6 +613,9 @@ func shape_roles() -> Dictionary:
 				out[role] = []
 			if not (out[role] as Array).has(type):
 				(out[role] as Array).append(type)
+	if not helmet.is_empty():
+		for role in LowpolyHelmet.ROLES:
+			out[role] = out.get(role, []) + ["helmet"]
 	if not symbol_places.is_empty():
 		out[ClothSymbols.ROLE] = out.get(ClothSymbols.ROLE, []) + [ClothSymbols.ROLE]
 	var every: Array = version_names().map(in_version)
@@ -823,6 +856,8 @@ func to_json() -> Dictionary:
 	if is_parts_hat():
 		out["made_of_parts"] = true
 		out["band"] = band
+		if not helmet.is_empty():
+			out["helmet"] = LowpolyHelmet.clean(helmet)
 	if slot == HELD:
 		out["grip"] = HeldItemShape.clean_grip(grip, true)
 		if not second_grip.is_empty():
@@ -928,6 +963,14 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 		var raw_band: Variant = data.get("band", LowpolyHat.BAND)
 		item.band = clampf(float(raw_band) if (raw_band is float or raw_band is int) else LowpolyHat.BAND,
 			LowpolyHat.BAND_LOW, LowpolyHat.BAND_HIGH)
+		if data.get("helmet") is Dictionary:                                         # version 71
+			item.helmet = LowpolyHelmet.clean(data["helmet"])
+			for role in LowpolyHelmet.ROLES:
+				if not item.roles.has(role):
+					item.roles.append(role)
+				for palette in item.palettes:
+					if not item.palettes[palette].has(role):
+						item.palettes[palette][role] = LowpolyHelmet.START_COLORS[role]
 	if p_slot == OBJECT and data.get("engine") is Dictionary:                        # version 53
 		item.engine = EngineShape.clean(data["engine"])
 		item.finishes = LightSettings.clean_finishes(data.get("finishes"), item.roles)

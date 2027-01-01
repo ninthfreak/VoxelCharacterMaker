@@ -371,6 +371,12 @@ func _parts_reference() -> Dictionary:
 				+ "of size [21, 20, 0.5] at [0, 0, 0.25], and a band of size [15.5, 14.7, 1.8] at [0, 0, 1.4].") % [
 				2 * LowpolyHat.RW, 2 * LowpolyHat.RD],
 			"band": "How high on the head its band's lower edge sits: %s to %s (%s usual)." % [LowpolyHat.BAND_LOW, LowpolyHat.BAND_HIGH, LowpolyHat.BAND],
+			"helmet": {"is": ("Optional: makes the hat a helmet, its shell made by a rule to fit every head, hair flat under it. "
+				+ "{\"sides\": 0 to 3, \"back\": 0 to 2, \"opening\": 0 to 3, \"strap\": true or false, \"visor\": \"none\", \"up\" or \"down\"}. "
+				+ "Its roles must be there: %s. The visor is see-through. It needs no parts, and no band; parts it has (a badge) sit on a shell "
+				+ "%s across and %s front to back, its dome %s high from z 0 up and its wall below.") % [JSON.stringify(LowpolyHelmet.ROLES),
+				2 * LowpolyHelmet.MADE[0], 2 * LowpolyHelmet.MADE[1], LowpolyHelmet.MADE[2]],
+				"sides": LowpolyHelmet.SIDE_LABELS, "back": LowpolyHelmet.BACK_LABELS, "opening": LowpolyHelmet.OPENING_LABELS},
 			"roles, palettes, name, layer": "As for clothes. Its category is always 'hat'.",
 		},
 		"holding": "Unturned, an item made standing up and facing the front is held as a sword is, in the right hand with the arm "
@@ -679,7 +685,7 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 	var allowed := ["name", "roles", "palettes", "edge_style", "mirror"]
 	match kind:
 		"clothing": allowed.append_array(["category", "layer", "draw_order", "coverage", "specials", "symbols", "closing", "pockets", "version", "versions"])
-		"hat": allowed.append_array(["layer", "draw_order", "parts", "band", "category", "made_of_parts"])
+		"hat": allowed.append_array(["layer", "draw_order", "parts", "band", "category", "made_of_parts", "helmet"])
 		"held": allowed.append_array(["category", "draw_order", "parts", "grip", "second_grip", "shoulder_end", "hang",
 			"raised", "aims", "points", "placed", "light", "finishes"])
 	for key in data.keys():
@@ -769,8 +775,12 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 			if data.has("band") and (not _is_number(data["band"]) or float(data["band"]) < LowpolyHat.BAND_LOW \
 					or float(data["band"]) > LowpolyHat.BAND_HIGH):
 				out.append("band must be a number from %s to %s." % [LowpolyHat.BAND_LOW, LowpolyHat.BAND_HIGH])
-			_check_parts(data, roles, out)
-			var lowest := _lowest_reach(data)
+			var shell := data.has("helmet")
+			if shell:
+				_check_helmet(data["helmet"], roles, out)
+			if not shell or not (data.get("parts", []) is Array and (data.get("parts", []) as Array).is_empty()):
+				_check_parts(data, roles, out)
+			var lowest := _lowest_reach(data) if not shell else 0.0
 			if lowest > HAT_REACH and lowest != INF:
 				out.append(("nothing reaches down to the band: the lowest part comes no nearer than %.1f above it. A hat is "
 					+ "made from its band, z 0, up (not at the head's heights): reference topic 'parts'.") % lowest)
@@ -881,6 +891,25 @@ func _lowest_reach(data: Dictionary) -> float:
 		var most := maxf(absf(float(size[0])), maxf(absf(float(size[1])), absf(float(size[2]))))
 		lowest = minf(lowest, float(pos[2]) - most / 2.0)
 	return lowest
+
+
+func _check_helmet(raw: Variant, roles: Array, out: Array[String]) -> void:
+	if not (raw is Dictionary):
+		out.append("helmet must be its values (reference topic 'parts', hat).")
+		return
+	for key in (raw as Dictionary):
+		if not LowpolyHelmet.DEFAULTS.has(key):
+			out.append("helmet: '%s' is not one of its values: %s." % [key, ", ".join(LowpolyHelmet.DEFAULTS.keys())])
+		elif key == "visor" and not (raw[key] is String and LowpolyHelmet.VISORS.has(raw[key])):
+			out.append("helmet: visor must be one of %s." % _quote(LowpolyHelmet.VISORS))
+		elif key == "strap" and not (raw[key] is bool):
+			out.append("helmet: strap must be true or false.")
+		elif key in ["sides", "back", "opening"] and (_int_of(raw[key]) == null or int(_int_of(raw[key])) < 0 \
+				or int(_int_of(raw[key])) > (2 if key == "back" else 3)):
+			out.append("helmet: %s must be a whole number from 0 to %d." % [key, 2 if key == "back" else 3])
+	for role in LowpolyHelmet.ROLES:
+		if not roles.has(role):
+			out.append("helmet: roles must have '%s'." % role)
 
 
 func _check_parts(data: Dictionary, roles: Array, out: Array[String], held: bool = false) -> void:

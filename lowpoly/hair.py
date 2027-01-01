@@ -148,6 +148,15 @@ def clean(values, masked=False):
     return v
 
 
+def under_helmet(values):
+    """Hair under a helmet (helmet.py): what is there lies flat (a buzz cut's), and all that hangs or stands is left off."""
+    v = clean(values)
+    for a in AREAS:
+        if v["cut_" + a] in STANDS: v["cut_" + a] = "buzz"
+    v["hair_front"] = v["hair_locks"] = v["hair_back"] = v["hair_on_top"] = NONE
+    return v
+
+
 def bald(values):
     """Whether these values put no hair on the figure at all."""
     v = clean(values)

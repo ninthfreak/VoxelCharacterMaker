@@ -7632,3 +7632,13 @@ SPEC.md 7.7d. An open front's new depth, `to_hem` (`lowpoly/front.py`, `core/low
 - Left: a V to the belly or the waist still pinches below a bust.
 - A policy's "Open or closed" went for everything worn that opens, so a jacket worn open had the shirt under it open as well. Now each garment has its
   own setting, "open.<its id>" (`Catalog.entry` makes the entry when asked): rolled, won and limited on its own.
+
+## Helmets (2027-01-01)
+
+SPEC.md 7.6b. `core/lowpoly/lowpoly_helmet.gd`, `lowpoly/helmet.py`. File version 71.
+
+- Why a rule: of parts alone, plates over the ears and a chin strap stood off the head or cut into it from head to head, and nothing could be see-through.
+- The dome's height is one number (`HIGH`), and the walls go out to hold the head: sized to each head's own corners first, one head's came out 2.5
+  taller than another's, and a corner at 37 stood through the inside face.
+- The Items tab shows the real shell on the stand-in head. In the list's picture it stands alone, with no strap.
+- Weak spot: the tips of the longest sideburns stand a little out of sides to the jaw. About a pixel at game size.

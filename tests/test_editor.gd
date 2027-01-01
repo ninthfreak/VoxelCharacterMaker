@@ -3553,6 +3553,23 @@ static func _hats_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	fit._band.value = 36.5
 	t.check(it.band == 36.5 and ed.history.undo_label() == "Set band height", "the number box sets it for fine work")
 
+	# A helmet: ticked, then its values, each one undo step.
+	steps = ed.history._entries.size()
+	t.check(fit._picks["sides"].disabled and not fit._picks["sides"].tooltip_text.is_empty() and fit._strap.disabled,
+		"a hat that is no helmet: a helmet's choices are grayed out, saying why")
+	fit._helmet.button_pressed = true                   # the page is not laid out within one frame: no place to click yet
+	t.check(LowpolyHelmet.is_helmet(it) and ed.history._entries.size() == steps + 1 and not fit._picks["sides"].disabled and not fit._band.editable,
+		"Helmet ticked makes it one, in one undo step; its choices can be used, and its band height is grayed out", ed.history.undo_label())
+	t.check(ed._status.text.contains("fitted to the head") and ed.items._hint.text == ItemsWorkspace.HINT_HELMET and stage._knobs.is_empty(),
+		"the status and hint lines say so, and there is no band to drag", ed._status.text)
+	_pick(fit._picks["sides"], "3")
+	_pick(fit._picks["visor"], "down")
+	t.check(it.helmet["sides"] == 3 and it.helmet["visor"] == "down" and fit._strap.disabled, "its lists set its shape; closed, it has no strap", str(it.helmet))
+	for i in 3:
+		ed.undo()
+	it = tab.held.item()
+	t.check(it.helmet.is_empty() and it.band == 36.5 and not fit._helmet.button_pressed, "undone, it is the hat it was", str(it.helmet))
+
 	_pick(tab._show_pick, ItemsWorkspace.SHOW_HEAD)
 	var hats := 0
 	for poly in tab.view.lowpoly_rig.figure.polygons:

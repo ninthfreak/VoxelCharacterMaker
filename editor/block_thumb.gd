@@ -45,7 +45,10 @@ static func of(it: GarmentItem) -> Texture2D:
 ## first palette's.
 static func _faces(it: GarmentItem) -> Array:
 	var out: Array = []
-	for q in HeldItemShape.polygons(it, ObjectGlb.colors_of(it) if _in_color(it) else {}):
+	var made := HeldItemShape.polygons(it, ObjectGlb.colors_of(it) if _in_color(it) else {})
+	if LowpolyHelmet.is_helmet(it):
+		made.append_array(LowpolyHelmet.alone(it, ObjectGlb.colors_of(it)))
+	for q in made:
 		var flat: PackedFloat64Array = q["pts"]
 		var pts := PackedVector3Array()
 		for k in flat.size() / 3:

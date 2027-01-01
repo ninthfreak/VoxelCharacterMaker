@@ -226,6 +226,12 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("female_slim", "round", [("shirt", "default"), ("test_cap", "default"), ("sample_crown", "default"),
                                      ("sample_wizard_hat", "default")], "Spiky", "red"),
            ("mix_30_85", "heart", [("shirt", "default"), ("sample_bowler", "default")], "Fade", "gray"),
+           # helmets (helmet.py): over the ears with a strap, long hair left off; above the ears, on a short body; to the
+           # jaw, its visor up, over a beard; closed, its visor down, with a badge made of parts
+           ("female_average", "heart", [("shirt", "default"), ("test_helmet", "default")], "Long, parted", "red"),
+           ("male_short", "strong", [("shirt", "default"), ("test_helmet_high", "default")], SHORT, "black"),
+           ("male_average", "round", [("tunic", "default"), ("test_helmet_jaw", "default")], "Ponytail", "brown", fh.values(fh.PARTS, "short")),
+           ("female_slim", "boxy", [("shirt", "default"), ("test_helmet_closed", "default")], "Bob with bangs", "blond"),
            # a suit (front.py): the starter suit; tails over a white waistcoat and a bow tie, on a body with a bust;
            # every other setting: a V to the chest with no lapels over an open collar; a V to the waist with wide lapels,
            # cut away a little, over a band collar and a tie, on a short body; a navy jacket over a waistcoat, on a heavy
@@ -320,6 +326,7 @@ def test_items(game_file):
         "test_front_hem": like("suit_jacket", "front", depth="to_hem", lapels=1),
         "test_front_wide": like("suit_jacket", "front", depth="to_waist", lapels=3, cutaway=1),
         **copy.deepcopy(sample_hats.HATS),
+        **{i: sample_hats.helmet(**h) for i, h in sample_hats.HELMETS.items()},
     }
 
 

@@ -254,6 +254,19 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(not bool(bowler["isError"]) and hat_it != null and hat_it.is_parts_hat() and hat_it.category == "hat"
 		and is_equal_approx(hat_it.band, 38.0), "set_item makes a hat of parts", _text(bowler))
 
+	var helmet := {"name": "Helmet", "roles": ["shell", "trim", "strap", "visor"], "helmet": {"sides": 2, "visor": "down"},
+		"palettes": {"default": {"shell": "sage 1", "trim": "warm gray 1", "strap": "warm gray 1", "visor": "cool gray 4"}}}
+	var made_helmet := _call(ed, "set_item", {"kind": "hat", "item": helmet})
+	var shell := ed.game_file.item(ed.items.held.item_id)
+	t.check(not bool(made_helmet["isError"]) and LowpolyHelmet.is_helmet(shell) and shell.helmet["sides"] == 2 and shell.parts.is_empty(),
+		"and a helmet, from its values, with no parts", _text(made_helmet))
+	helmet["helmet"] = {"sides": 7, "crest": true}
+	helmet["roles"] = ["shell"]
+	var refused := _text(_call(ed, "set_item", {"kind": "hat", "item": helmet}))
+	t.check(refused.contains("sides must be") and refused.contains("'crest' is not one") and refused.contains("roles must have 'visor'"),
+		"a wrong helmet: each problem is said", refused)
+	t.check(_text(_call(ed, "reference", {"topic": "parts"})).contains("Closed round the chin"), "the reference has a helmet's choices")
+
 	at = ed.history._at
 	var gone := _call(ed, "delete", {"what": "item", "id": sword_id})
 	t.check(not bool(gone["isError"]) and ed.game_file.item(sword_id) == null

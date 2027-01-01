@@ -60,6 +60,7 @@ const HINT_GRIP := "Drag the hand: move the grip.   Drag the ring: turn it.   Dr
 	+ "it.   Drag empty space: turn the view."
 const HINT_HANG := "Drag the diamond: move the hang point.   Drag the ring: turn the item about it.   " \
 	+ "Drag empty space: turn the view."
+const HINT_HELMET := "A helmet fits every head by itself: choose its shape on the right.   Drag empty space: turn the view."
 const HINT_FIT := "Drag the hat, or the diamond at its band, up or down: how low it sits on the head.   " \
 	+ "Drag empty space: turn the view."
 const HINT_LIGHT := "Drag the diamond: move the light.   Drag empty space: turn the view."
@@ -334,7 +335,7 @@ func _show_what_applies() -> void:
 	var mode := stage_mode()
 	var parts := alone and mode == ItemStage.Mode.PARTS
 	var hints := {ItemStage.Mode.PARTS: HINT_PARTS, ItemStage.Mode.GRIP: HINT_GRIP, ItemStage.Mode.HANG: HINT_HANG,
-		ItemStage.Mode.FIT: HINT_FIT, ItemStage.Mode.LIGHT: HINT_LIGHT}
+		ItemStage.Mode.FIT: HINT_HELMET if LowpolyHelmet.is_helmet(held.item()) else HINT_FIT, ItemStage.Mode.LIGHT: HINT_LIGHT}
 	_hint.text = hints[mode] if alone else (HINT_HAND if placed_way().is_empty() else HINT_PLACED)
 	_keys.modulate = Color.WHITE if parts else Color(1, 1, 1, 0.4)
 
@@ -641,7 +642,7 @@ func _show_status() -> void:
 	elif stage_mode() == ItemStage.Mode.LIGHT:
 		what = "   |   no light" if it.light.is_empty() else "   |   a light that reaches %s m" % _num(it.light["reach"])
 	elif stage_mode() == ItemStage.Mode.FIT:
-		what = "   |   " + ItemStage.band_words(it.band)
+		what = "   |   " + (ItemStage.band_words(it.band) if it.helmet.is_empty() else "a helmet, fitted to the head")
 	elif stage_mode() == ItemStage.Mode.GRIP:
 		what = "   |   the grip"
 	elif stage_mode() == ItemStage.Mode.HANG:

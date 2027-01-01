@@ -1208,6 +1208,33 @@ else:
            and any(n.startswith("sample_wizard_hat: a second hat made of parts") for n in two.notes),
            "two hats made of parts: the first worn is built, the second left out and named in the notes")
 
+    # ---- helmets (helmet.py; owner, 2026-12): each of four on every head, on a tall and a short body, with long hair
+    # and short: all of the head's own skin, and all the hair, inside the shell's outside face; the same on both sides;
+    # riding the head alone; ears there only where the sides end above them.
+    print("== helmets ==")
+    import helmet as hm
+    for i, v in sample_hats.HELMETS.items(): w.items[i] = sample_hats.helmet(**v)
+    is_ear = lambda q: isinstance(q.get("at"), tuple) and q["at"][0] == "ear"
+    worst = 0.0; same = head_only = right_ears = True; tried = 0
+    for head in hd.NAMES:
+        for hat_id, v in sample_hats.HELMETS.items():
+            for sex, build, style in (("male", "average", "Short back and sides"), ("female", "short", "Long, parted")):
+                b = lb.build(sex, build, head=head); up = b["info"]["head_dz"]; tried += 1
+                look = ld.dress(b, w, w.outfit("everyday") + [(hat_id, "default")], features=w.hair(hat_styles[style]), hair="brown")
+                made = [q for q in look.polys if q["piece"] == "shape:hat"]
+                corners = {tuple(np.round(p, 5)) for q in made for p in q["pts"]}
+                same &= corners == {(round(2 * lb.CX - x, 5), y, z) for x, y, z in corners}
+                head_only &= bool(made) and all(s_ == {"head": 1.0} for q in made for s_ in q["shares"])
+                right_ears &= any(is_ear(q) for q in look.polys) == (v["sides"] == 0)
+                outer = hm.round_head([np.array(p, float) for r in hd.rings(head) for p in r]).grown(hm.THICK)
+                for q in look.polys:
+                    if q["piece"] in ("head", "shape:hair") and not is_ear(q) and not q.get("hidden"):
+                        for p in q["pts"]:
+                            z = p[2] - up
+                            worst = max(worst, float(outer.out(p[0] - hm.CX, p[1] - hm.MID)) + (max(0.0, z - hm.BASE) / outer.h) ** hm.POWER)
+    expect(worst < 1.0, f"helmets on every head ({tried} ways): the head and its hair stay inside the shell (at most {worst:.2f} of the way out)")
+    expect(same and head_only and right_ears, "each the same on both sides, riding the head alone, and ears only where its sides end above them")
+
     # ---- what is worn on the head beside the ear: a cap that leaves the nape bare ends square at the side seam and at
     # 31, at any thickness, in the planes the ear's front is made from (heads.ear_planes, 1 mm out of the cap's edge).
     # It was a hair style, when hair was made of regions. The ear (an octagon since 2026-12) no longer fills that corner:

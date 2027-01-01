@@ -1329,6 +1329,17 @@ category always "hat"), put on a character as any clothing is, in the file's clo
   mirrored rings of 6 leaves). `lowpoly/held.py` `ring_copies`, `HeldItemShape.ring_copies`, checked corner for
   corner.
 
+### 7.6b Helmets (owner, 2027-01-01)
+A helmet is a hat made of parts whose shell is made by a rule, sized to the whole head (`core/lowpoly/lowpoly_helmet.gd`, `LowpolyHelmet`;
+twin `lowpoly/helmet.py`; game file version 71). Made on the Items tab's Fit page, by ticking Helmet.
+
+- **Five values** (`GarmentItem.helmet`): sides (above the ears, over them, to the jaw, closed round the chin), back (high, nape, neck), face
+  opening (four sizes), a chin strap, a visor (none, up, down). Color roles: shell, trim, strap, visor. The visor is see-through.
+- **The same height on every head**, and as wide and deep as the head needs. It has no band.
+- **Hair lies flat under it**: what hangs or stands is left off, as the character's values keep it. Beards stay.
+- **Ears it covers are left out** (owner: "it's fine to have headwear that effectively omits the ears when worn").
+- Parts can be added, as a badge: made on a shell of one size (`MADE`) and stretched with it.
+
 ### 7.7 A suit (owner, 2026-12)
 
 The owner: "we'll also need more advanced clothing capabilities, to be able to build a conventional suit. Can this be

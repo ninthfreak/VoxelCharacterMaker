@@ -11,6 +11,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_file(t)
 	_kind(t)
 	_worn(t, library)
+	_helmet(t, library)
 
 
 ## A top hat as the Items tab would make it: a tall crown, a brim, a band.
@@ -172,3 +173,52 @@ static func _worn(t: TestReport, library: LowpolyLibrary) -> void:
 		short_low = minf(short_low, lp[3 * k + 2])
 	t.check(absf(short_low - (it.band + library.body("female_short").head_raise)) < 1e-6,
 		"on a short body it sits as much lower as the head does")
+
+
+## Helmets (LowpolyHelmet): a hat whose shell is made by a rule. Its corners against lowpoly/helmet.py are in TestLowpoly.
+static func _helmet(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("helmets")
+	var it := GarmentItem.create_hat("helmet", "Helmet")
+	it.set_helmet(LowpolyHelmet.DEFAULTS)
+	t.check(LowpolyHelmet.is_helmet(it) and it.parts.is_empty() and it.roles == LowpolyHelmet.ROLES,
+		"a new hat made a helmet: the shell takes the plain crown's place, and its roles are the shell's", str(it.roles))
+	var w := GameFile.create_default()
+	w.add_item(it)
+	var text := JsonIO.to_text(w.to_json())
+	var back := GameFile.from_json(JSON.parse_string(text))
+	t.check(back != null and back.item("helmet").helmet == it.helmet and JsonIO.to_text(back.to_json()) == text, "save, load, save: the same file")
+	t.check(LowpolyHelmet.clean({"sides": 9, "back": "x", "visor": "sideways"}) == {"sides": 3, "back": 1, "opening": 1, "strap": true, "visor": "none"},
+		"values there are none of are read as the nearest, or the usual")
+	var dressed := func(values: Dictionary) -> LowpolyFigure:
+		it.set_helmet(values)
+		var req := CharacterRequest.make("female_average", "heart", w)
+		req.hair = HairSettings.style_values("Long, parted")
+		req.worn = [{"item": "helmet", "palette": GarmentItem.DEFAULT_PALETTE}]
+		return LowpolyAssembler.assemble(library, req)
+	var ears := func(f: LowpolyFigure) -> int:
+		return f.polygons.filter(func(p: Dictionary) -> bool: return String(p["at"]) == "ear").size()
+	var see := func(f: LowpolyFigure) -> int:
+		return f.polygons.filter(func(p: Dictionary) -> bool: return String(p["piece"]) == "shape:hat" and p.has("see_through")).size()
+	var over: LowpolyFigure = dressed.call({"sides": 1, "visor": "down"})
+	var high: LowpolyFigure = dressed.call({"sides": 0})
+	t.check(ears.call(over) == 0 and ears.call(high) > 0, "ears it covers are left out, and there above its edge")
+	t.check(see.call(over) == 48 and see.call(high) == 0, "its visor is see-through, and only that", str(see.call(over)))
+	t.check(not over.polygons.any(func(p: Dictionary) -> bool: return String(p["piece"]) == "shape:hair") and over.hang.is_empty(),
+		"hair that hangs is left off under it")
+	t.check(over.warnings.is_empty(), "and nothing is warned of", str(over.warnings))
+	for shape in library.head_shapes():                  # nothing of the head outside the shell, above its edge
+		it.set_helmet({"sides": 2, "back": 2, "visor": "none", "strap": false})
+		var req := CharacterRequest.make("male_average", shape, w)
+		req.hair = HairSettings.style_values("Bob with bangs")
+		req.worn = [{"item": "helmet", "palette": GarmentItem.DEFAULT_PALETTE}]
+		var f := LowpolyAssembler.assemble(library, req)
+		var form := LowpolyHelmet.form_on(f, 0.0)
+		var outside := 0
+		for p: Dictionary in f.polygons:
+			if String(p["piece"]) == "head" and not bool(p["hidden"]):
+				for k in p["corners"]:
+					var v := f.point64(k)
+					outside += 1 if form.out_of(v[0] - 12.0, v[1] - 12.3) + pow(maxf(0.0, v[2] - 34.5) / form.h, 2.5) > 1.0 else 0
+		t.check(outside == 0, "the %s head is all inside its shell" % shape, "%d corners outside" % outside)
+	it.set_helmet({})
+	t.check(not LowpolyHelmet.is_helmet(it) and it.parts.size() == 1 and it.roles.size() == 1, "made a plain hat again, it has a crown to start from", str(it.roles))

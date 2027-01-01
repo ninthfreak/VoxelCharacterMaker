@@ -486,6 +486,7 @@ rule grown up: four sides and a knee each, and smooth.
 | `symmetry.py` | symmetric cuts: each polygon on the right starts at the mirror of its twin's first corner, so the two halves are cut into the same triangles (the game's `MirrorCuts` holds the same rule) |
 | `held.py` | held items (weapons, shields, tools, potions): their parts (box, wedge, cylinder, cone, sphere, a drawn outline with thickness, a drawn side view spun round; any of them mirrored, or a ring) and how a hand holds them, closed into a fist (`fist`), and how they hang at a carry spot (`carried`) |
 | `hat.py` | hats made of parts: the opening each head and its hair give at the band, and the hat stretched to it across and front to back, never up |
+| `helmet.py` | helmets: the shell made round each head, its chin strap and visor |
 | `sample_hats.py` | eight hats made of parts (top hat, fedora, bowler, peaked cap, wizard hat, crown, laurel wreath, horned helmet), for the sheet and the checks |
 | `heads.py` | the five heads; writes `heads/*.json` and `*.obj` |
 | `faces.py` | the eyes, with their lids and brows, and the mouth, as flat polygons on a head |

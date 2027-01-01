@@ -127,6 +127,20 @@ HATS = {"sample_top_hat": TOP_HAT, "sample_fedora": FEDORA, "sample_bowler": BOW
         "sample_wizard_hat": WIZARD, "sample_crown": CROWN, "sample_wreath": WREATH, "sample_helmet": HELMET}
 
 
+def helmet(parts=(), **values):
+    """A helmet (helmet.py) as the game file keeps it."""
+    out = hat("Helmet", {"shell": "blue 1", "trim": "warm gray 1", "strap": "warm gray 1", "visor": "cool gray 4"}, 38.0, list(parts))
+    out["helmet"] = values
+    return out
+
+
+HELMETS = {"test_helmet": dict(sides=1, back=1, opening=1, strap=True, visor="none"),
+           "test_helmet_high": dict(sides=0, back=0, opening=3, strap=True, visor="none"),
+           "test_helmet_jaw": dict(sides=2, back=2, opening=0, strap=True, visor="up"),
+           "test_helmet_closed": dict(sides=3, back=2, opening=2, strap=False, visor="down",
+                                      parts=[part("box", "shell", (2.0, 0.6, 2.0), (0, -8.3, 3.6))])}
+
+
 def add_to(game_file):
     """Put the sample hats in a game file (dress.GameFile) as worn items; returns their ids."""
     game_file.items.update({k: dict(v) for k, v in HATS.items()})

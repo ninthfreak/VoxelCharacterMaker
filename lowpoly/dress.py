@@ -33,7 +33,7 @@ import numpy as np
 import vec
 import body as lb
 import pose as ps
-import specials, facial_hair, symmetry, drawn, hat, front
+import specials, facial_hair, symmetry, drawn, hat, helmet, front
 import hair as hair_parts
 
 SKIN = (236, 178, 134)        # the project's default skin tone ("light", mid shade)
@@ -438,6 +438,8 @@ def dress(body, game_file, worn, skin=SKIN, paint=None, features=(), eyes=None, 
     for i, _ in features:
         for sp in game_file.features[i][1].get("specials", []):
             if sp["type"] == "hair": cut = hair_parts.clean(sp.get("params", {}), masked)
+    helmets = [game_file.items[i] for i, _ in worn if game_file.items[i].get("helmet") is not None]
+    if cut is not None and helmets: cut = hair_parts.under_helmet(cut)  # pressed flat, and what hangs left off
     wears_hair = cut is not None and cut["cut_sides"] != hair_parts.NONE
 
     def color_of(name):
@@ -644,6 +646,8 @@ def dress(body, game_file, worn, skin=SKIN, paint=None, features=(), eyes=None, 
     # each piece on the right cut into triangles as its mirror twin on the left is (symmetry.py), before anything is
     # laid on it, so that what is laid on it mirrors too; then again for the shapes, and for the face
     symmetry.figure(out)
+    if any(helmet.covers_ears(it) for it in helmets):                # ears a helmet covers are left out
+        out[:] = [q for q in out if (q.get("at") or ("",))[0] != "ear"]
     # special shapes: those that lie on the figure first (raised hoods last of them), then hanging cloth in draw order, each
     # hanging over everything before it
     fit = Fit(body, out, surface)
@@ -696,7 +700,7 @@ def dress(body, game_file, worn, skin=SKIN, paint=None, features=(), eyes=None, 
     for k, (it, item_id, colors) in enumerate(hats):
         if k > 0: notes.append(f"{item_id}: a second hat made of parts is left out (one is worn at a time)"); continue
         if head is None: notes.append(f"{item_id}: no head to wear it on"); continue
-        made, more = hat.on_head(out, it, colors, head_dz)
+        made, more = hat.on_head(out, it, colors, head_dz) if it.get("helmet") is None else helmet.on_head(out, it, colors, head, head_dz)
         add(made, "hat", item_id); notes += [f"{item_id}: {m}" for m in more]
     symmetry.figure(out, shaped)
     follow_clavicles(out[shaped:], body)                             # the shapes follow the shoulder shrug
