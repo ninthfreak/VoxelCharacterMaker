@@ -123,7 +123,7 @@ CREST_SUNK = 0.4                 # its foot is this far inside the head
 CREST = [(0.0, 38.5, 0.45), (0.0, CROWN_LINE, 0.9), (0.0, hd.RING_Z[0], 1.0), (7.0, hd.TOP, 1.0), (7.0, hd.RING_Z[0], 1.0),
          (7.0, CROWN_LINE, 1.0), (7.0, 37.0, 0.95), (7.0, 34.0, 0.8), (7.0, 31.3, 0.4)]
 # what the back's shapes of their own are built with (drawn.py's settings)
-OWN = {"ponytail": {"height": 1, "length": 3, "thickness": 2, "tie": True}, "bun": {"position": "back", "size": 2}}
+OWN = {"ponytail": {"height": 2, "length": 3, "thickness": 3, "tie": True}, "bun": {"position": "back", "size": 3}}
 
 
 def clean(values, masked=False):

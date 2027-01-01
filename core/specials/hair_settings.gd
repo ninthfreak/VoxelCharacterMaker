@@ -71,7 +71,8 @@ const STYLES := [
 	["Buzz cut", {"cut_top": "buzz", "cut_sides": "buzz", "cut_back": "buzz", "cut_nape": "buzz"}],
 	["Short back and sides", {"cut_top": "medium", "cut_sides": "short", "cut_back": "short", "cut_nape": "buzz"}],
 	["Fade", {"cut_top": "medium", "cut_sides": "stubble", "cut_back": "stubble", "cut_nape": "stubble"}],
-	["Undercut, swept", {"cut_top": "long", "hair_front": "swept"}],
+	["Undercut, swept", {"cut_top": "long", "cut_sides": "stubble", "cut_back": "stubble", "cut_nape": "stubble",
+		"hair_front": "swept"}],
 	["Balding", {"cut_sides": "short", "cut_back": "short", "cut_nape": "short"}],
 	["Spiky", {"cut_top": "medium", "cut_sides": "short", "cut_back": "short", "cut_nape": "buzz", "hair_front": "spiky",
 		"hair_on_top": "spikes"}],
@@ -88,7 +89,7 @@ const STYLES := [
 		"hair_locks": "shoulder", "hair_back": "bun"}],
 ]
 ## What the back's shapes of their own are built with (SpecialItem's settings for a ponytail and a bun).
-const OWN_SHAPES := {"ponytail": {"height": 1, "length": 3, "thickness": 2, "tie": true}, "bun": {"position": "back", "size": 2}}
+const OWN_SHAPES := {"ponytail": {"height": 2, "length": 3, "thickness": 3, "tie": true}, "bun": {"position": "back", "size": 3}}
 
 const LABELS := {"cut_top": "Top", "cut_sides": "Sides", "cut_back": "Back", "cut_nape": "Nape", "hair_front": "Front",
 	"hair_locks": "Face locks", "hair_back": "Behind", "hair_on_top": "On top"}

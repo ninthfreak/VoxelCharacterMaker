@@ -7459,3 +7459,13 @@ behind the head. `hair_locks` on the character: none, chin, shoulder or chest (S
 
 Weak spots: on a slim body the chest length hangs near the inside of the arms (the head is wider than the body); to the chin, in front of
 long hair, they are hard to see from straight ahead; an arm that reaches across the chest goes through them.
+
+## A fuller ponytail, a bigger bun, an undercut with stubble (2026-12-31)
+
+- **Ponytail**: tied higher (on the back of the head, no longer at its foot) and about twice as thick. Every ponytail changes, since its shape
+  is a rule and not in the file. It has the same seven sections, so it swings on the same two bones.
+- **Bun**: bigger, and its base is now in the hair: it stood off the head on a narrow neck.
+- **Undercut, swept** has stubble at the sides, back and nape: it was bare skin from the crown down. A character saved with the old one keeps it
+  and reads "(Custom)".
+
+Weak spot, there before this: a cloak's lowered hood goes out around a ponytail, and looks inflated from the side and behind.
