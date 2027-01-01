@@ -451,8 +451,8 @@ func _key() -> String:
 	var person: Variant = null
 	if w_who.has("character") and w.character(String(w_who["character"])) != null:
 		person = w.character(String(w_who["character"])).to_json()
-	elif w_who.has("archetype") and w.archetype(String(w_who["archetype"])) != null:
-		person = w.archetype(String(w_who["archetype"])).to_json()
+	elif w_who.has("archetype") and w.archetypes.has(String(w_who["archetype"])):
+		person = w.roll(String(w_who["archetype"]), int(w_who["number"])).to_json()
 	return JSON.stringify([w_who, values, person])
 
 
@@ -564,7 +564,7 @@ func refresh() -> void:
 		if archetypes.is_empty() else String(_who[1].get_meta("tip"))
 	var names: Array = []
 	for id in archetypes:
-		names.append(w.archetype(id).name)
+		names.append(String(w.archetype(id)["name"]))
 	Workspace.refill(_archetype, archetypes, names, archetype_id)
 	var rolled := who_kind == "rolled"
 	var rolled_why := "" if rolled else "Choose Rolled person to paint a person of an archetype."

@@ -11,6 +11,26 @@ const FACTS := [
 	{"id": "region", "values": [{"id": "north"}, {"id": "south", "common": 4}]},
 	{"id": "city", "in": "region", "values": [{"id": "frostport", "in": "north"}, {"id": "hillside", "in": "north"}, {"id": "sunvale", "in": "south"}]}]
 
+## How many of 1,200 came out so, by the roll archetypes had before policies (_before).
+const WAS := {
+	"people": {"age elderly": 87, "age middle_aged": 336, "age none": 608, "age senior": 169, "gray false": 966,
+		"gray true": 234, "lashes false": 967, "lashes true": 233, "men": 579, "men bald": 9, "men beard false": 494,
+		"men beard true": 85, "men long": 19, "men medium": 13, "men short": 500, "men tied": 38,
+		"men wears trousers": 403, "men wears tunic": 403, "skin brown": 60, "skin deep": 687, "skin light": 64,
+		"skin medium": 68, "skin pale": 252, "skin tan": 69, "women": 621, "women beard false": 621, "women long": 34,
+		"women medium": 49, "women short": 447, "women tied": 91, "women wears trousers": 410, "women wears tunic": 410},
+	"soldier": {"age elderly": 85, "age middle_aged": 352, "age none": 607, "age senior": 156, "gray false": 986,
+		"gray true": 214, "lashes false": 970, "lashes true": 230, "men": 597, "men bald": 8, "men beard false": 597,
+		"men short": 570, "men tied": 19, "men wears trousers": 597, "men wears tunic": 597, "skin deep": 921,
+		"skin pale": 279, "women": 603, "women beard false": 603, "women short": 525, "women tied": 78,
+		"women wears trousers": 603, "women wears tunic": 603},
+	"villager": {"age elderly": 78, "age middle_aged": 281, "age none": 657, "age senior": 184, "gray false": 971,
+		"gray true": 229, "lashes false": 956, "lashes true": 244, "men": 580, "men bald": 10, "men beard false": 298,
+		"men beard true": 282, "men long": 73, "men medium": 42, "men short": 381, "men tied": 74, "skin brown": 190,
+		"skin deep": 209, "skin light": 202, "skin medium": 223, "skin pale": 185, "skin tan": 191, "women": 620,
+		"women beard false": 620, "women long": 122, "women medium": 145, "women short": 247, "women tied": 106},
+}
+
 
 static func run(t: TestReport) -> void:
 	t.group("policies: the owner's examples")
@@ -52,7 +72,7 @@ static func _town() -> GameFile:
 		"south": {"name": "South", "target": {"facts": {"region": ["south"]}}, "palettes": ["south"]},
 		"short_hair": {"name": "No long hair at work", "target": {"facts": {"job": ["miner", "guard"]}}, "limits": [{"aspect": "hair", "not": ["any:long"]}]},
 	})
-	w.casts = PersonRoll.clean_casts({"town": {"name": "Townsfolk", "links": [{"policy": "frostport"}, {"policy": "north"}, {"policy": "south"},
+	w.archetypes = PersonRoll.clean_archetypes({"town": {"name": "Townsfolk", "links": [{"policy": "frostport"}, {"policy": "north"}, {"policy": "south"},
 		{"policy": "miners"}, {"policy": "guards"}, {"policy": "clerk_men"}, {"policy": "clerk_women"}, {"policy": "short_hair"}, {"policy": "everyone"}]}})
 	return w
 
@@ -136,7 +156,7 @@ static func _wins(t: TestReport, w: GameFile) -> void:
 	t.check(PersonRoll.wrong_facts(w.facts, {"job": "pilot", "rank": "x", "city": "frostport", "region": "south"}).size() == 3 and PersonRoll.wrong_facts(w.facts, {"job": "miner"}).is_empty(),
 		"facts that are none, or do not go together, are said")
 	# off, order, nothing said, and a target that could not see
-	var links: Array = w.casts["town"]["links"]
+	var links: Array = w.archetypes["town"]["links"]
 	links[1]["off"] = true
 	var off := w.roll("town", 5, {"job": "miner", "city": "frostport"}).skin_tone == "tan"
 	links[1].erase("off")
@@ -157,7 +177,7 @@ static func _wins(t: TestReport, w: GameFile) -> void:
 
 static func _file(t: TestReport, w: GameFile) -> void:
 	var back := GameFile.from_json(JSON.parse_string(JSON.stringify(w.to_json())))
-	var same := back.facts == w.facts and back.casts == w.casts
+	var same := back.facts == w.facts and back.archetypes == w.archetypes
 	for number in range(1, 41):
 		same = same and back.roll("town", number).same_as(w.roll("town", number))
 	t.check(same and back.to_json()["policies"] == w.to_json()["policies"], "the file keeps them, and the same people come of it")
@@ -174,40 +194,41 @@ static func _file(t: TestReport, w: GameFile) -> void:
 		"what a file has wrong is left out")
 
 
-## The starters, and a tree with groups under groups, as policies: the same odds.
+## The archetypes files held before policies, as policies: the same odds. What is compared with was counted over 1,200 rolls
+## of each by the roll those had (2026-12-31, commit ecaf9cd, the last with it).
 static func _before(t: TestReport) -> void:
-	var w := GameFile.create_default()
-	w.archetypes = Archetype.all_from_json(Archetype.STARTERS.merged({
+	var kinds := {"people": TestArchetype.OLD_PEOPLE,
 		"soldier": {"name": "Soldier", "parent": "people", "common": 2, "people": {"hair": [["any:short", 16], ["any:tied", 1]]},
 			"kit": [{"slot": "clothes", "choices": [[[{"item": "tunic"}, {"item": "trousers"}], 4]]}]},
 		"soldier_north": {"name": "Northern", "parent": "soldier", "common": 1, "people": {"skin_tone": [["pale", 4]]}},
-		"soldier_south": {"name": "Southern", "parent": "soldier", "common": 3, "people": {"skin_tone": [["deep", 4]]}}}))
-	var now := GameFile.from_json(w.to_json())
-	var made := PersonRoll.from_archetypes(w.archetypes)
-	now.policies = CharacterPolicy.all_from_json(made["policies"])
-	now.casts = PersonRoll.clean_casts(made["casts"])
-	now.facts = PersonRoll.clean_facts(made["facts"])
-	var worst := 0.0
-	var where := ""
-	for id in ["people", "villager", "soldier"]:
-		var counts := [{}, {}]
-		for side in 2:
-			for number in range(1, 2 * MANY + 1):
-				var who: CharacterDef = ([w, now][side] as GameFile).roll(id, number)
-				var body := "men" if who.body_type > 50 else "women"
-				var seen := [body, body + " " + HairSettings.length_of(who.hair_chosen()), "skin " + who.skin_tone, "age " + who.age_lines,
-					"gray %s" % (who.hair_color in ["gray", "white"]), body + " beard %s" % (who.goatee != "none"), "lashes %s" % who.long_lashes]
-				for entry in who.worn:
-					seen.append(body + " wears " + entry["item"])
-				for what in seen:
-					counts[side][what] = int(counts[side].get(what, 0)) + 1
-		for what in counts[0].merged(counts[1]):
-			var off := absf(float(counts[0].get(what, 0)) - float(counts[1].get(what, 0))) / (2 * MANY)
+		"soldier_south": {"name": "Southern", "parent": "soldier", "common": 3, "people": {"skin_tone": [["deep", 4]]}},
+		"villager": {"name": "Villager", "parent": "people", "people": {"facial_hair": [[{}, 4], [{"goatee": "short"}, 4]]}}}
+	var w := TestArchetype._game_with(kinds)
+	var made := PersonRoll.from_archetypes(Archetype.all_from_json(kinds))
+	for id in WAS:
+		var seen := {}
+		for number in range(1, 2 * MANY + 1):
+			for what in _seen(w.roll(id, number)):
+				seen[what] = int(seen.get(what, 0)) + 1
+		var worst := 0.0
+		var where := ""
+		for what in WAS[id]:
+			var off := absf(float(seen.get(what, 0)) - WAS[id][what]) / (2 * MANY)
 			if off > worst:
 				worst = off
-				where = "%s, %s: %d then %d of %d" % [id, what, counts[0].get(what, 0), counts[1].get(what, 0), 2 * MANY]
-	t.check(worst < 0.06, "each has the same odds as policies as it had before", "the furthest off: " + where)
-	print("        the furthest off: %s" % where)
-	t.check(now.casts.has("villager") and made["policies"]["people_rule_1"]["name"] == "People, when body type 0 to 50",
+				where = "%s: %d then %d" % [what, WAS[id][what], seen.get(what, 0)]
+		t.check(worst < 0.06, "%s has the same odds as policies as it had before" % id, where)
+	t.check(w.archetypes.has("villager") and made["policies"]["people_rule_1"]["name"] == "People, when body type 0 to 50",
 		"each keeps its id, and a rule's policy is named for its condition", str(made["policies"].keys()))
 	t.check(made["facts"][0]["values"].map(func(v: Dictionary) -> String: return v["id"]) == ["soldier_north", "soldier_south", "villager"], "the groups are a fact")
+	t.check(PersonRoll.from_archetypes(Archetype.all_from_json({"people": kinds["people"], "villager": kinds["villager"]}))["facts"].is_empty(),
+		"one group under another is no fact: everybody is in it")
+
+
+static func _seen(who: CharacterDef) -> Array:
+	var body := "men" if who.body_type > 50 else "women"
+	var out := [body, body + " " + HairSettings.length_of(who.hair_chosen()), "skin " + who.skin_tone, "age " + who.age_lines,
+		"gray %s" % (who.hair_color in ["gray", "white"]), body + " beard %s" % (who.goatee != "none"), "lashes %s" % who.long_lashes]
+	for entry in who.worn:
+		out.append(body + " wears " + entry["item"])
+	return out

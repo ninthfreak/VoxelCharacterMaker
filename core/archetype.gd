@@ -2,52 +2,32 @@
 class_name Archetype
 extends RefCounted
 
-## A kind of person the game makes many of (owner, 2026-12; SPEC.md section 7.8): a soldier, a farmer. Where a saved
-## character (CharacterDef) is one person, an archetype is a recipe that rolls one: `roll` gives an ordinary
-## CharacterDef, built and shown as any other, and the same number always gives the same person. The game keeps one
-## number for each background character, not the character.
+## The lists a person is rolled from, and how they are read: what each aspect of a person can be, kit slots, and the choices
+## made less common. A policy is made of these (CharacterPolicy), and PersonRoll rolls from them; both use this.
 ##
-## Archetypes are kept in the game file (version 27; GameFile.archetypes, GameFile.roll), and the game builds a
-## person from one (GameCharacter.setup_rolled). They are made on the editor's Archetypes tab.
+## It is also an archetype as files before version 62 held one: a group under a group, with rules. Such a file is read
+## here and made into policies as it opens (PersonRoll.from_archetypes). Nothing makes one any more.
 ##
-## Groups. An archetype can stand under another (`parent`): it takes everything from the group above and says only
-## what differs ("Soldier" > "Northern": this palette, these skin and hair colors). Rolling a group that has groups
-## under it rolls one of them, each as common as it says (`common`).
-##
-## People. `people` says, for each aspect of a person (ASPECTS, in the order they are rolled), what it can be:
+## People. For each aspect of a person (ASPECTS, in the order they are rolled), what it can be:
 ##     {"from": 60, "to": 100}        a number anywhere from one end to the other
 ##     [["pale", 3], ["tan", 1]]      one of these, each as common as its number
 ## A choice is a value of the character's field of that name (a number for NUMBERS, where it can also be a range;
 ## yes or no for SWITCHES; otherwise a word), or a set of the character's fields ({"mustache": "short"}; {} is no
 ## facial hair, which is always a set). A hair choice is a style's name, the hair's values as a set, or every style of
-## a kind ("any:long", "any:fancy": HairSettings.ANY), which share how common it is; a rule may name a kind too. An
+## a kind ("any:long", "any:fancy": HairSettings.ANY), which share how common it is; a limit may name a kind too. An
 ## aspect nobody names keeps the value a new character has; but genitals, which are then the same as the body type
 ## 19 times in 20 and the other kind the 20th (GENITALS_UNSAID).
 ##
-## Kit. `kit` is a list of slots, filled in order: a name, where it goes (`at`: worn, or a hand, a hip, the back) and
-## its choices, each a list of pieces ({"item": id, "palettes": [names]}) and how common; no pieces is nothing. A
-## group's slot of the same name takes the place of the one above. `palettes`, on a group, narrows every piece's
-## palettes to these names wherever the piece has one of them: a region's uniform color.
+## Kit. Slots: a name, where it goes (`at`: worn, or a hand, a hip, the back) and its choices, each a list of pieces
+## ({"item": id, "palettes": [names]}) and how common; no pieces is nothing.
 ##
-## Rules. Things that go together (owner: "prevent things like full beards on feminine bodies, or at least make them
-## rare"). A rule has a `when`: {field: what it came out as} (a range for a number, a list of values, or one value),
-## every one of which must hold for the person so far; it only looks back, at what was rolled before. Then one of:
-##     "is": {aspect: what it can be}       the aspect is one of these instead, whatever any group says
-##                                          (a senior's hair is gray or white)
+## Less common (owner: "prevent things like full beards on feminine bodies, or at least make them rare"):
 ##     "aspect": name, "not": [choices]     these choices of the aspect are never chosen, or with "times" less
-##                                          often (RULE_TIMES: 0.1, a tenth as often, is rare; a buzz cut, rare on
-##                                          a feminine body)
+##                                          often (RULE_TIMES: 0.1, a tenth as often, is rare)
 ##     "aspect": name, "only": [choices]    the same for every choice but these (no facial hair but none)
-##     "items": [ids]                       the same for every kit choice with one of these items (no skirt on a
-##                                          masculine body; no sword at the hip with one in the hand)
-## Never and the less often ones leave a group's own list as it is and only thin it, so a rule said once at the top holds for every
-## group under it. The rules of the groups above come first; of two "is" rules that hold, the later is the one.
+##     "items": [ids]                       the same for every kit choice with one of these items
 ## (Not a check after the roll: that can only throw a person away and roll again, which cannot say "rare" and shifts
 ## everything else the roll decided.)
-##
-## Each aspect and each slot is rolled from the number, the group the person landed in and its own name: adding a
-## hat to a roster changes nobody's face, and a northern soldier is not the southern one of the same number in
-## another color. So "Soldier" number 5, landing in the north, is "Northern soldier" number 5.
 ##
 ## It makes no shape, so it has no twin in lowpoly/ (as the scale has none).
 
@@ -88,66 +68,6 @@ const WORN := "worn"
 const PLACES := {"right_hand": ["right_hand_id", "right_hand_palette"], "left_hand": ["left_hand_id", "left_hand_palette"],
 	"left_hip": ["left_hip_id", "left_hip_palette"], "right_hip": ["right_hip_id", "right_hip_palette"],
 	"back": ["back_id", "back_palette"]}
-
-## The starter game file's: everyone, with the rules for what goes together, and a villager under it in the starter
-## clothes. Examples of what an archetype holds, and something for the game to roll from the first run. How common
-## a choice is, is one of the editor's five steps (HowCommon: 1 rare, 2 less, 4 usual, 8 more, 16 most); a file
-## may hold any number, and the editor shows the nearest step.
-const STARTERS := {
-	"people": {
-		"name": "People",
-		"people": {
-			"body_short": [[false, 16], [true, 1]],
-			"body_type": {"from": 0, "to": 100},
-			"body_build": [[{"from": 30, "to": 70}, 4], [{"from": 0, "to": 30}, 1], [{"from": 70, "to": 100}, 1]],
-			"scale": [[0, 4], [-1, 2], [1, 2], [-2, 1], [2, 1]],
-			"age_lines": [["none", 8], ["middle_aged", 4], ["senior", 2], ["elderly", 1]],
-			"head_shape": [["round", 4], ["boxy", 4], ["diamond", 4], ["strong", 4], ["heart", 4]],
-			"ears": [["usual", 8], ["small", 1], ["large", 1]],
-			"skin_tone": [["pale", 4], ["light", 4], ["tan", 4], ["medium", 4], ["brown", 4], ["deep", 4]],
-			"hair_color": [["black", 4], ["dark brown", 4], ["brown", 4], ["light brown", 2], ["dark blond", 1],
-				["blond", 1], ["red", 1], ["auburn", 1]],
-			"eye_color": [["brown", 4], ["hazel", 2], ["amber", 1], ["green", 1], ["blue", 2], ["gray", 1]],
-			"eye_size": [[0, 4], [-1, 1], [1, 1]],
-			"hair": [["Short back and sides", 4], ["Buzz cut", 1], ["Fade", 1], ["Undercut, swept", 1], ["Spiky", 1],
-				["Curtains", 1], ["Pixie", 1], ["Bob, parted", 1], ["Long with bangs", 1], ["Long, swept back", 1],
-				["Bob with bangs", 2], ["Shoulder length", 2], ["Long, parted", 2], ["Ponytail", 2], ["Bun", 1]],
-			"glasses": [["none", 16], ["round", 1], ["square", 1]],
-		},
-		"rules": [
-			{"when": {"body_type": {"to": 50}}, "aspect": "facial_hair", "only": [{}]},
-			{"when": {"body_type": {"from": 51}}, "items": ["skirt", "bodice"]},
-			{"when": {"body_type": {"to": 40}}, "is": {"long_lashes": [[true, 4], [false, 4]]}},
-			{"when": {"body_type": {"to": 40}}, "aspect": "hair", "times": 0.1, "not": ["any:masculine"]},
-			{"when": {"body_type": {"from": 60}}, "aspect": "hair", "times": 0.1, "not": ["any:feminine"]},
-			{"when": {"age_lines": ["senior", "elderly"]}, "is": {"hair_color": [["gray", 4], ["white", 4], ["dark brown", 1]]}},
-			{"when": {"age_lines": ["elderly"], "body_type": {"from": 60}}, "is": {
-				"hair": [["Balding", 4], ["Bald", 1], ["Short back and sides", 2]]}},
-		],
-	},
-	"villager": {
-		"name": "Villager", "parent": "people",
-		"people": {
-			"facial_hair": [[{}, 8],
-				[{"mustache": "stubble", "sideburns": "stubble", "goatee": "stubble", "cheeks": "stubble"}, 2],
-				[{"mustache": "short", "sideburns": "short", "goatee": "short", "cheeks": "short"}, 2],
-				[{"mustache": "medium"}, 1]],
-		},
-		"kit": [
-			{"slot": "clothes", "choices": [
-				[[{"item": "tunic"}, {"item": "trousers", "palettes": ["default", "charcoal"]}], 4],
-				[[{"item": "shirt", "palettes": ["default"]}, {"item": "trousers", "palettes": ["default", "denim"]},
-					{"item": "suspenders", "palettes": ["default"]}], 2],
-				[[{"item": "shirt"}, {"item": "trousers", "palettes": ["denim"]}, {"item": "bib", "palettes": ["default"]},
-					{"item": "suspenders", "palettes": ["denim"]}], 2],
-				[[{"item": "bodice", "palettes": ["default"]}, {"item": "skirt", "palettes": ["default"]}], 2],
-				[[{"item": "bodice", "palettes": ["moss"]}, {"item": "skirt", "palettes": ["moss"]}], 2],
-				[[{"item": "shirt"}, {"item": "skirt"}], 2]]},
-			{"slot": "feet", "choices": [[[{"item": "boots"}], 4]]},
-			{"slot": "cloak", "choices": [[[], 8], [[{"item": "cloak"}], 1]]},
-		],
-	},
-}
 
 var id: String = ""
 var name: String = ""
@@ -243,12 +163,6 @@ static func mend(all: Dictionary) -> void:
 			at = all[at.parent]
 
 
-func duplicate_as(p_id: String, p_name: String) -> Archetype:
-	var a := Archetype.from_json(p_id, to_json())
-	a.name = p_name
-	return a
-
-
 ## Whether two archetypes are the same, the id aside.
 func same_as(other: Archetype) -> bool:
 	return other != null and to_json() == other.to_json()
@@ -319,23 +233,6 @@ static func under(all: Dictionary, group_id: String) -> Array[Archetype]:
 	return out
 
 
-## The group a roll of `group_id` with this number lands in: itself, or (and so on down) one of the groups under it.
-## Null if there is no such group.
-static func landed(all: Dictionary, group_id: String, number: int) -> Archetype:
-	var at: Archetype = all.get(group_id)
-	var seen := {}
-	while at != null and not seen.has(at.id):
-		seen[at.id] = true
-		var odds: Array = []
-		for below in under(all, at.id):
-			odds.append([below, below.common])
-		var next: Variant = _pick(odds, _rng(number, "group:" + at.id))
-		if next == null:
-			break                                          # none under it, or none of them ever chosen
-		at = next
-	return at
-
-
 ## The group and those above it, the topmost first.
 static func line_of(all: Dictionary, group: Archetype) -> Array[Archetype]:
 	var line: Array[Archetype] = []
@@ -346,130 +243,14 @@ static func line_of(all: Dictionary, group: Archetype) -> Array[Archetype]:
 	return line
 
 
-## What a group's people are for one aspect: [what it can be, the group that says so], from the nearest group in its
-## line that says it; [null, null] if none does (everybody has what a new character has).
-static func said(all: Dictionary, group: Archetype, aspect: String) -> Array:
-	var line := line_of(all, group)
-	for i in range(line.size() - 1, -1, -1):
-		if line[i].people.has(aspect):
-			return [line[i].people[aspect], line[i]]
-	return [null, null]
-
-
 ## What an aspect can be, as the file keeps it (a range, or a list of choices and how common each is); null if it
 ## says nothing. What the editor puts in `people` goes through this.
 static func cleaned_spec(aspect: String, raw: Variant) -> Variant:
 	return _clean_spec(aspect, raw)
 
 
-## The kit slots of a group's people, in the order they are filled, each with the group that says it (the roll
-## fills them the same way: a slot of a group's own replaces the one of that name from above):
-## [[the slot, whose it is], ...].
-static func kit_said(all: Dictionary, group: Archetype) -> Array:
-	var out: Array = []
-	for a in line_of(all, group):
-		for slot in a.kit:
-			var found := -1
-			for i in out.size():
-				if String(((out[i] as Array)[0] as Dictionary)["slot"]) == String((slot as Dictionary)["slot"]):
-					found = i
-			if found < 0:
-				out.append([slot, a])
-			else:
-				out[found] = [slot, a]
-	return out
-
-
-## The palettes a group's kit is narrowed to, and the group that says so: [the names, whose they are], or
-## [[], null] where nobody narrows them.
-static func palettes_said(all: Dictionary, group: Archetype) -> Array:
-	var line := line_of(all, group)
-	for i in range(line.size() - 1, -1, -1):
-		if not line[i].palettes.is_empty():
-			return [line[i].palettes, line[i]]
-	return [[], null]
-
-
-## The rules that hold for a group's people, each with the group that says it: [[the rule, whose it is], ...].
-static func rules_said(all: Dictionary, group: Archetype) -> Array:
-	var out: Array = []
-	for a in line_of(all, group):
-		for rule in a.rules:
-			out.append([rule, a])
-	return out
-
-
-## A kit slot, or a rule, as a file's would be read: {} if it can do nothing.
-static func cleaned_slot(raw: Variant) -> Dictionary:
-	return _clean_slot(raw)
-
-
 static func cleaned_rule(raw: Variant) -> Dictionary:
 	return _clean_rule(raw)
-
-
-## A person of this kind: a character of its own (id `group id`_`number`, named as the group it landed in), not
-## added to the game file. The same number gives the same person. Null if there is no such group.
-static func roll(all: Dictionary, group_id: String, number: int, game_file: GameFile) -> CharacterDef:
-	var leaf := landed(all, group_id, number)
-	if leaf == null:
-		return null
-	var says := {}
-	var rule_list: Array = []
-	var slots: Array = []
-	var only: Array = []
-	for a in line_of(all, leaf):
-		says.merge(a.people, true)
-		rule_list.append_array(a.rules)
-		for slot in a.kit:
-			var found := -1
-			for i in slots.size():
-				if String((slots[i] as Dictionary)["slot"]) == String((slot as Dictionary)["slot"]):
-					found = i
-			if found < 0:
-				slots.append(slot)
-			else:
-				slots[found] = slot
-		if not a.palettes.is_empty():
-			only = a.palettes
-	var own := game_file.hair_styles if game_file != null else {}
-	var c := CharacterDef.create("%s_%d" % [leaf.id, number], leaf.name)
-	for aspect in ASPECTS:
-		if c.body_child and CHILD_HAS_NO.has(aspect):
-			continue                                         # a child has none, whatever a group or a rule says
-		var spec: Variant = says.get(aspect)
-		for rule in rule_list:
-			var instead: Dictionary = (rule as Dictionary).get("is", {})
-			if instead.has(aspect) and _holds((rule as Dictionary)["when"], c):
-				spec = instead[aspect]
-		if spec == null and aspect == GENITALS and not c.body_child:
-			spec = GENITALS_UNSAID.duplicate(true)
-		if spec is Array:
-			if aspect == HAIR:
-				spec = each_style(spec, own)
-			spec = _thinned(spec, rule_list, c, aspect, own)
-		if spec != null:
-			_give(c, aspect, _rolled(spec, _rng(number, leaf.id + "/" + aspect)), own)
-	for slot in slots:
-		var place := String((slot as Dictionary)["at"])
-		var rng := _rng(number, leaf.id + "/kit:" + String((slot as Dictionary)["slot"]))
-		var pieces: Variant = _pick(_thinned((slot as Dictionary)["choices"], rule_list, c, ""), rng)
-		if not pieces is Array:
-			continue
-		for piece in (pieces as Array):
-			var item := game_file.item(String((piece as Dictionary)["item"])) if game_file != null else null
-			if item == null:
-				continue
-			var palette := _palette(item, (piece as Dictionary).get("palettes", []), only, rng)
-			if place == WORN:
-				c.worn.append({"item": item.id, "palette": palette})
-			else:
-				c.set(String(PLACES[place][0]), item.id)
-				c.set(String(PLACES[place][1]), palette)
-	if game_file != null and HeldItemShape.two_handed(game_file.item(c.right_hand_id)):
-		c.left_hand_id = ""                                # what takes both hands leaves the other with nothing
-		c.left_hand_palette = ""
-	return c.duplicate_as(c.id, c.name)                  # as a file's character is read: every number within its ends
 
 
 ## The kind a choice of genitals comes out as on a body type: "body" as the body type has, "other" as it has not,
@@ -542,21 +323,6 @@ static func each_style(odds: Array, own: Dictionary) -> Array:
 				at[name] = [name, share]
 				out.append(at[name])
 	return out
-
-
-## The palette a piece is worn in: one of those the piece names (or, naming none, the item's), narrowed to the
-## group's where it has any of them.
-static func _palette(item: GarmentItem, named: Array, only: Array, rng: RandomNumberGenerator) -> String:
-	var allowed: Array = []
-	for p in (named if not named.is_empty() else item.palettes.keys()):
-		if item.palettes.has(p):
-			allowed.append(String(p))
-	var narrowed: Array = allowed.filter(func(p: String) -> bool: return only.has(p))
-	if not narrowed.is_empty():
-		allowed = narrowed
-	if allowed.is_empty():
-		return ""
-	return String(allowed[rng.randi_range(0, allowed.size() - 1)])
 
 
 ## What a spec comes out as: a number in its range, or one of its choices (itself a range, perhaps).

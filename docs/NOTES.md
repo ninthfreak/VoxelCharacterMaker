@@ -7485,10 +7485,26 @@ Length is not a tag: the hair's values say it, and a tag could say it wrong. Wha
 
 ## Archetypes made of policies, step 1: the rules (2026-12-31)
 
-SPEC.md 7.8b. The rules stand beside the archetypes of before; nothing in the editor makes or shows them yet.
+SPEC.md 7.8b.
 
-- "Casts" is the code's and the file's word for an archetype made of policies, while "archetypes" is still taken by those of before.
 - A rule that said "this instead" is now only a policy higher in the list. Limits are the one thing list order does not decide.
 - Two policies with the same settings and two targets say "or"; a target's facts and conditions are all "and".
 - A limit that leaves nothing of a list leaves the thing as a new character has it (as before); it does not fall through.
 - The job's logo is not in the file yet: it comes with symbols on clothes.
+
+## Archetypes made of policies, step 2: the tab and Claude's connection (2026-12-31)
+
+The Archetypes tab (`editor/workspaces/archetypes_workspace.gd`, with `target_page.gd`, `kit_page.gd`, `limits_page.gd`, `facts_page.gd`,
+`why_page.gd`) and Claude's tools make policies now; the archetypes of before are only read (`Archetype`), and become policies as a
+file is opened. Checked with the pointer, from a new game: the owner's three examples (`tests/test_archetype_editor.gd`, `_examples`).
+
+- A palette was picked in the order the item's file had them, so a person's could change when a file was saved and opened: now by name.
+- A uniform in a slot of a name of its own is worn over the villagers' clothes, not in their place. So "+ Slot" offers the other
+  policies' slots, "in place of" theirs, empty. An item two slots both give is worn once.
+- With no screen, Godot gives a drop in the main window the place of the real mouse; the drag check gives the drop its place.
+
+Weak spots:
+- A portrait of a rolled person cannot be given facts: it rolls them.
+- Policies cannot be brought in from another game's file.
+- A list of more than about ten policies scrolls.
+- The mix a converted file has of its groups may hold steps the tab rounds to the nearest (0.5 shows as Rare).

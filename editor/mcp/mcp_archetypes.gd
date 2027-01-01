@@ -3,22 +3,23 @@ class_name McpArchetypes
 extends RefCounted
 
 ## Archetypes through Claude's connection to the editor (McpTools; SPEC.md sections 7.8 and 8): the kinds of person
-## the game makes many of, read, made, changed, rolled and looked at as the Archetypes tab does it.
+## the game makes many of, with the policies and the facts they are made of, read, made, changed, rolled and looked at as the
+## Archetypes tab does it.
 ##
 ## What Claude writes is what the tab can show and change: how common a choice is, is one of the tab's five steps
-## (HowCommon), a rule is one of the tab's four kinds, and a rule asks only about what it can see. The file's own
-## reading (Archetype.from_json) leaves out what it cannot understand without a word; here every such thing is a
+## (HowCommon), a limit is one of the tab's kinds, and a policy asks only about what it can see. The file's own
+## reading (CharacterPolicy.from_json) leaves out what it cannot understand without a word; here every such thing is a
 ## problem that is said, and nothing changes until there is none.
 
 ## How common, as Claude gives it: the tab's steps (HowCommon.WEIGHTS, without Never: a choice that never happens
 ## is left out).
 const STEPS := {"rare": 1, "less": 2, "usual": 4, "more": 8, "most": 16}
 const STEP_WORDS := "1 (rare), 2 (less), 4 (usual), 8 (more) or 16 (most)"
-## A rule's "times", as Claude gives it: the tab's three steps (Archetype.RULE_TIMES), written short.
+## A limit's "times", as Claude gives it: the tab's three steps (Archetype.RULE_TIMES), written short.
 const TIMES_WORDS := "0.1 (rare), 0.33 (uncommon) or 0.67 (less common)"
 const ROLL_MAX := 500                ## people rolled for a count, at most
 const SAID_MAX := 16                 ## people said one by one, at most
-const VALUE_KEYS: Array[String] = ["name", "parent", "common", "people", "kit", "rules", "palettes"]
+const VALUE_KEYS: Array[String] = ["name", "target", "people", "kit", "palettes", "mix", "limits"]
 
 var tools: McpTools = null
 var editor: CharacterEditor = null
@@ -58,6 +59,10 @@ func _no_such(id: String) -> Dictionary:
 		McpTools._quote(_w().archetype_ids())], true)
 
 
+func _no_such_policy(id: String) -> Dictionary:
+	return McpTools.answer("There is no policy '%s'. The policies are: %s." % [id, McpTools._quote(_w().policy_ids())], true)
+
+
 # ---------------------------------------------------------- what can be ---
 
 ## The fields a choice of this aspect may give as a set ([] where a choice is one word, a number or yes/no).
@@ -74,9 +79,9 @@ static func set_fields(aspect: String) -> Array:
 	return []
 
 
-## What a rule can ask about: the aspects that are one value of the character, and what is held.
+## What a target can ask about: the aspects but facial hair, and what is held.
 static func condition_keys() -> Array[String]:
-	return RulesPage.condition_keys()
+	return TargetPage.condition_keys()
 
 
 ## The words an aspect's choice can be (a stock style, for hair); [] for numbers, switches and facial hair.
@@ -110,7 +115,7 @@ func reference_topic() -> Dictionary:
 				% ", ".join(PackedStringArray(set_fields(aspect)))
 		elif aspect == Archetype.HAIR:
 			entry["is"] = "The hair: a style by name, its values as a set, or every style of a kind ('any:long', 'any:fancy'), which share "\
-				+ "how common it is. A rule can name a kind too. A style's length is worked out; its tags are ticked on the Character tab."
+				+ "how common it is. A limit or a target can name a kind too. A style's length is worked out; its tags are ticked on the Character tab."
 			entry["a_choice_is"] = "one of the words, or a set of: %s" % ", ".join(PackedStringArray(set_fields(aspect)))
 			entry["words"] = _words_of(aspect, fields)
 			var kinds := {}
@@ -126,7 +131,7 @@ func reference_topic() -> Dictionary:
 			if aspect == Archetype.GENITALS:
 				entry["is"] = "The simple shape at the front of the bare body, for the game to blur. 'body' is the same as " \
 					+ "the body type, 'other' the kind the body type has not; a rolled person holds a kind (masculine, " \
-					+ "feminine or none), and that is what a rule's 'when' asks. An archetype that does not say has " \
+					+ "feminine or none), and that is what a target's 'when' asks. Where no policy says, people have " \
 					+ "[[\"body\", 19], [\"other\", 1]]: 19 in 20 the same as the body type. A child has none."
 		if Archetype.CHILD_HAS_NO.has(aspect):               # the roll gives a child none of these
 			entry["is"] = String(entry["is"]) + " A child gets none, whatever is said."
@@ -134,56 +139,68 @@ func reference_topic() -> Dictionary:
 	var places: Array = [Archetype.WORN]
 	places.append_array(Archetype.PLACES.keys())
 	return McpTools.answer(McpTools.as_json({
-		"what": "An archetype is a kind of person the game makes many of (a soldier, a farmer): a recipe that rolls an "
-			+ "ordinary character from a number, the same number always the same person. A saved character is one person.",
-		"values": {
-			"name": "What it is called. Its id is made from its first name and never changes: every roll hangs on it.",
-			"parent": "The id of the group it stands under ('' for none). It takes everything from the groups above "
-				+ "and says only what differs. Rolling a group that has groups under it rolls one of them.",
-			"common": "How common it is among the groups beside it: a step of how_common, or 0 for never.",
+		"what": "An archetype is a kind of person the game makes many of (a villager, a guard): it rolls an ordinary character from a "
+			+ "number. It is an ordered list of policies, as Group Policy objects linked to a unit. Each policy has a target and "
+			+ "sets one thing or many; of the policies in force that set one thing, the one nearest the top of the list wins, for "
+			+ "that thing alone. What a policy does not set is left to the others. A policy is shared: it may be in several "
+			+ "archetypes, and a change to it is a change in all of them.",
+		"facts": "What the game knows of a person before they are rolled: kinds (region, city, job) and their values (list_game has "
+			+ "them; set_facts makes them). A kind can be in another: a city in a region. A fact the game does not give is rolled, as "
+			+ "common as its 'common', or as the 'mix' of a policy. Kinds are settled in order.",
+		"archetype_values": {
+			"name": "What it is called. Its id is made from its first name and never changes: the game's code asks for it.",
+			"links": "The whole list of policies, the one that wins first: [\"id\", ...], or {\"policy\": id, \"off\": true} for one that "
+				+ "stays in the list and does nothing.",
+		},
+		"policy_values": {
+			"name": "What it is called: say whom it is for and what it does.",
+			"target": "Whom it is for, {} for everybody: {\"facts\": {\"job\": [\"miner\", \"guard\"]}, \"when\": {\"body_type\": {\"from\": 51}}}. "
+				+ "All of it must hold; a list is any of them. For 'or' between different things make two policies.",
 			"people": "{aspect: what it can be}. A list of [choice, how common]: [[\"pale\", 4], [\"tan\", 1]]. For "
 				+ "body_type, body_build, scale and eye_size also one range, {\"from\": 60, \"to\": 100}, or ranges as "
-				+ "choices, [[{\"from\": 60, \"to\": 100}, 4], [{\"from\": 0, \"to\": 40}, 1]]. An aspect no group says "
-				+ "stays as a new character has it (but genitals: see the aspect). In set_archetype only the aspects given change; null takes one out, "
-				+ "so that it comes from the group above again.",
-			"kit": "The whole list of slots, filled in order: {\"slot\": a name, \"at\": a place, \"choices\": "
-				+ "[[pieces, how common], ...]}. pieces is a list of {\"item\": id, \"palettes\": [names]}: every piece "
-				+ "of the choice is put on together; [] is nothing. palettes are those of the item the piece may come "
-				+ "in (left out: any of them). A slot with the name of one from a group above takes its place.",
-			"palettes": "The whole list of palette names this group's kit is narrowed to, wherever a piece has one of "
-				+ "them: a region's uniform color. [] for none.",
-			"rules": "The whole list of rules, for things that go together. Each has \"when\": {what to ask about: "
-				+ "what it came out as}, and one of the forms under rule_forms. The rules of the groups above "
-				+ "hold too, and come first.",
+				+ "choices, [[{\"from\": 60, \"to\": 100}, 4], [{\"from\": 0, \"to\": 40}, 1]]. An aspect no policy sets "
+				+ "stays as a new character has it (but genitals: see the aspect). In set_policy only the aspects given change; null takes one out.",
+			"kit": "The whole list of slots: {\"slot\": a name, \"at\": a place, \"choices\": [[pieces, how common], ...]}. pieces is a "
+				+ "list of {\"item\": id, \"palettes\": [names]} or, where worn, a saved outfit, {\"outfit\": name}: all of the choice is put on "
+				+ "together; [] is nothing. palettes are those the piece may come in (left out: any, or what a policy's palettes say). "
+				+ "Slots of one name compete: use the name another policy has to take its place.",
+			"palettes": "Palette names: whatever anybody it is for wears is worn in one of these where the piece has it, whichever policy "
+				+ "put it on: a region's colors. Of several such policies the one nearest the top that the piece has wins. [] for none.",
+			"mix": "{kind of fact: [[value, how common], ...]}: for people the game gives no such fact. Its target may ask only about facts "
+				+ "settled before that kind.",
+			"limits": "The whole list of choices made less common, whichever policy sets them, each of the forms under limit_forms. These do "
+				+ "not compete by the list's order: every one in force counts.",
 		},
 		"how_common": STEPS,
 		"aspects_in_the_order_rolled": aspects,
 		"kit_places": places,
-		"rule_when": {
+		"target_when": {
 			"can_ask_about": condition_keys(),
 			"a_number": "body_type, body_build, scale, eye_size: a range, {\"from\": 0, \"to\": 50} (either end may be left out)",
 			"a_yes_or_no": "true or false",
-			"a_word": "a list of the words it may be: [\"senior\", \"elderly\"]",
-			"what_is_held": "right_hand_id and the like: a list of held item ids. Only a rule about kit items can ask "
-				+ "it, and it sees only the slots filled before.",
-			"order": "A rule sees only what was rolled before the aspect it is about (aspects_in_the_order_rolled; "
-				+ "the kit is rolled last). Hair and facial hair are several values and cannot be asked about.",
+			"a_word": "a list of the words it may be: [\"senior\", \"elderly\"]; of hair, styles and kinds: [\"any:long\"]",
+			"what_is_held": "right_hand_id and the like: a list of held item ids. Only a policy of kit can ask it, and it sees only the "
+				+ "slots filled before.",
+			"order": "A target sees only what is settled before the thing the policy sets: facts, then aspects_in_the_order_rolled, then "
+				+ "the kit.",
 		},
-		"rule_forms": {
-			"never": "{\"when\": ..., \"aspect\": name, \"not\": [choices]}: these choices are never chosen",
+		"limit_forms": {
+			"never": "{\"aspect\": name, \"not\": [choices]}: these choices are never chosen",
 			"rare": "the same with \"times\": 0.1: a tenth as often",
 			"uncommon": "the same with \"times\": 0.33: a third as often",
 			"less_common": "the same with \"times\": 0.67: two thirds as often",
-			"only": "{\"when\": ..., \"aspect\": name, \"only\": [choices]}: no choice but these",
-			"instead": "{\"when\": ..., \"is\": {aspect: what it can be}}: the aspect is this instead, whatever any group says",
-			"kit_items": "{\"when\": ..., \"items\": [item ids]}: no kit choice with one of these items (with "
+			"only": "{\"aspect\": name, \"only\": [choices]}: no choice but these",
+			"kit_items": "{\"items\": [item ids]}: no kit choice with one of these items (with "
 				+ "\"times\": 0.1, 0.33 or 0.67, that much as often)",
 		},
 		"notes": [
-			"Read an archetype there is before making one (list_game, get_archetype): it is the best example.",
-			"Never, rare, uncommon and less common thin a group's own list, so a rule said once at the top holds for "
-				+ "every group under it.",
-			"Each aspect and each slot is rolled on its own: a hat added to a kit changes nobody's face.",
+			"Read an archetype and a policy there is before making one (list_game, get_archetype, get_policy): they are the best example.",
+			"A uniform for a job: a policy with target facts job, and a kit. Three outfits: one policy, three choices in its slot. One for "
+				+ "men and one for women: two policies, each with a body_type in its target's 'when'. A region's colors: a policy with "
+				+ "target facts region, and palettes.",
+			"To see why somebody came out as they did: roll_archetype with count 1 says which policy won each thing.",
+			"Each thing is rolled from the person's number and its own name: a hat added to a kit changes nobody's face, and who is "
+				+ "given another job keeps theirs.",
 			"After a change, look (archetype) for a picture of them (8, 16 or 24), and roll_archetype to count how "
 				+ "often each thing comes up: 'rare' cannot be judged from a picture.",
 			"Items in a kit are ids of the game file's items: clothes and hats for 'worn', held items elsewhere. Make "
@@ -193,48 +210,34 @@ func reference_topic() -> Dictionary:
 
 # ---------------------------------------------------------------- reading ---
 
-## The archetypes for list_game, as a tree reads.
-func listed() -> Array:
-	var out: Array = []
-	for id in _w().archetype_ids():
-		var a := _w().archetype(id)
-		out.append({"id": id, "name": a.name, "under": a.parent, "common": JsonIO.normalize_numbers(a.common)})
-	return out
+## The archetypes, the policies and the facts for list_game.
+func listed() -> Dictionary:
+	var w := _w()
+	var kinds: Array = w.archetype_ids().map(func(id: String) -> Dictionary: return {"id": id, "name": w.archetype(id)["name"],
+		"policies": w.archetype(id)["links"].map(func(l: Dictionary) -> String: return l["policy"] + (" (off)" if l.has("off") else ""))})
+	var policies: Array = w.policy_ids().map(func(id: String) -> Dictionary: return {"id": id, "name": w.policy(id).name,
+		"for": editor.archetypes.target_words(w.policy(id)), "sets": editor.archetypes.sets_words(w.policy(id))})
+	return {"archetypes": kinds, "policies": policies, "facts": w.facts}
 
 
 func get_archetype(args: Dictionary) -> Dictionary:
+	var w := _w()
 	var id := String(args.get("id", ""))
-	var a := _w().archetype(id)
-	if a == null:
+	if not w.archetypes.has(id):
 		return _no_such(id)
-	var all := _w().archetypes
-	var above := {}
-	var people := {}
-	for aspect in Archetype.ASPECTS:
-		var said := Archetype.said(all, a, aspect)
-		if said[1] != null and said[1] != a:
-			people[aspect] = {"by": (said[1] as Archetype).id, "is": said[0]}
-	if not people.is_empty():
-		above["people"] = people
-	var kit: Array = []
-	for entry in Archetype.kit_said(all, a):
-		if (entry as Array)[1] != a:
-			kit.append({"by": ((entry as Array)[1] as Archetype).id, "slot": (entry as Array)[0]})
-	if not kit.is_empty():
-		above["kit"] = kit
-	var rules: Array = []
-	for entry in Archetype.rules_said(all, a):
-		if (entry as Array)[1] != a:
-			rules.append({"by": ((entry as Array)[1] as Archetype).id, "rule": (entry as Array)[0]})
-	if not rules.is_empty():
-		above["rules"] = rules
-	var narrowed := Archetype.palettes_said(all, a)
-	if narrowed[1] != null and narrowed[1] != a:
-		above["palettes"] = {"by": (narrowed[1] as Archetype).id, "names": narrowed[0]}
-	var below: Array = []
-	for other in Archetype.under(all, id):
-		below.append(other.id)
-	return McpTools.answer(as_lines({"id": id, "values": a.to_json(), "groups_under_it": below, "from_above": above}, 3))
+	var policies: Array = w.archetype(id)["links"].filter(func(l: Dictionary) -> bool: return w.policy(l["policy"]) != null).map(
+		func(l: Dictionary) -> Dictionary: return {"id": l["policy"], "name": w.policy(l["policy"]).name,
+			"for": editor.archetypes.target_words(w.policy(l["policy"])), "sets": editor.archetypes.sets_words(w.policy(l["policy"]))})
+	return McpTools.answer(as_lines({"id": id, "values": w.archetype(id), "policies_the_one_that_wins_first": policies}, 2))
+
+
+func get_policy(args: Dictionary) -> Dictionary:
+	var id := String(args.get("id", ""))
+	var p := _w().policy(id)
+	if p == null:
+		return _no_such_policy(id)
+	return McpTools.answer(as_lines({"id": id, "values": p.to_json(), "in_the_archetypes": _w().archetypes_with(id),
+		"problems": editor.archetypes.who_page.problems(p)}, 3))
 
 
 # --------------------------------------------------------------- checking ---
@@ -246,7 +249,7 @@ func _check_step(value: Variant, where: String, out: Array[String]) -> void:
 			JSON.stringify(value)])
 
 
-## A range for a number: both ends (`whole`), or at least one (a rule's `when`).
+## A range for a number: both ends (`whole`), or at least one (a target's `when`).
 func _check_range(aspect: String, value: Dictionary, fields: Dictionary, where: String, out: Array[String],
 		whole: bool = true) -> void:
 	var f: Dictionary = fields.get(aspect, {})
@@ -388,6 +391,12 @@ func _check_kit(kit: Variant, out: Array[String]) -> void:
 			if String(place) != Archetype.WORN and pieces.size() > 1:
 				out.append("%s: %s takes one item, not %d." % [at, String(place).replace("_", " "), pieces.size()])
 			for piece in pieces:
+				if piece is Dictionary and (piece as Dictionary).has("outfit"):
+					if (piece as Dictionary).size() > 1 or not piece["outfit"] is String or not w.outfits.has(piece["outfit"]):
+						out.append("%s: an outfit is {\"outfit\": a saved outfit's name} alone, one of %s." % [at, McpTools._quote(w.outfits.keys())])
+					elif String(place) != Archetype.WORN:
+						out.append("%s: an outfit is worn, not at %s." % [at, place])
+					continue
 				if not (piece is Dictionary) or not ((piece as Dictionary).get("item") is String):
 					out.append("%s: each piece is {\"item\": id, \"palettes\": [names]}, not %s." % [at, JSON.stringify(piece)])
 					continue
@@ -426,145 +435,136 @@ func _check_palettes(palettes: Variant, out: Array[String]) -> void:
 			out.append("palettes: no item in the game file has a palette %s." % JSON.stringify(palette))
 
 
-func _check_rules(rules: Variant, fields: Dictionary, out: Array[String]) -> void:
-	if not (rules is Array):
-		out.append("rules must be a list of rules (reference topic 'archetypes', rule_forms).")
+## A policy's limits; the aspects they are about go into `about`.
+func _check_limits(limits: Variant, fields: Dictionary, about: Array, out: Array[String]) -> void:
+	if not (limits is Array):
+		out.append("limits must be a list (reference topic 'archetypes', limit_forms).")
 		return
-	var w := _w()
-	var can_ask := condition_keys()
-	for i in (rules as Array).size():
-		var where := "rule %d" % (i + 1)
-		var raw: Variant = (rules as Array)[i]
-		if not (raw is Dictionary):
-			out.append("%s: a rule is {\"when\": ..., and what it does}, not %s." % [where, JSON.stringify(raw)])
+	for i in (limits as Array).size():
+		var where := "limit %d" % (i + 1)
+		if not (limits[i] is Dictionary):
+			out.append("%s: a limit is an object of one of the limit_forms, not %s." % [where, JSON.stringify(limits[i])])
 			continue
-		var rule: Dictionary = raw
-		for key in rule.keys():
-			if not (String(key) in ["when", "is", "aspect", "not", "only", "items", "times"]):
-				out.append("%s: a rule holds 'when' and one of 'is', 'aspect' with 'not' or 'only', or 'items'; not '%s'." % [where, key])
-		# what it does: one form
-		var forms := 0
-		for form in ["is", "not", "only", "items"]:
-			forms += 1 if rule.has(form) else 0
-		if forms != 1:
-			out.append("%s: a rule does one thing: 'is', or 'aspect' with 'not', or 'aspect' with 'only', or 'items'." % where)
+		var limit: Dictionary = limits[i]
+		for key in limit:
+			if not (String(key) in ["aspect", "not", "only", "items", "times"]):
+				out.append("%s: a limit holds 'aspect' with 'not' or 'only', or 'items'; not '%s'%s." % [where, key,
+					" (whom it is for is the policy's target)" if key == "when" else ""])
+		var forms := ["not", "only", "items"].filter(func(form: String) -> bool: return limit.has(form))
+		if forms.size() != 1:
+			out.append("%s: a limit does one thing: 'aspect' with 'not', or 'aspect' with 'only', or 'items'." % where)
 			continue
-		var about: Array = []                           # the aspects it changes ([] for the kit's items)
-		if rule.has("is"):
-			if not (rule["is"] is Dictionary) or (rule["is"] as Dictionary).is_empty():
-				out.append("%s: 'is' is {aspect: what it can be}, with at least one aspect." % where)
-			else:
-				for aspect in (rule["is"] as Dictionary).keys():
-					_check_spec(String(aspect), rule["is"][aspect], fields, "%s, is" % where, out)
-					about.append(String(aspect))
-			if rule.has("aspect") or rule.has("times"):
-				out.append("%s: with 'is' there is no 'aspect' and no 'times'." % where)
-		elif rule.has("items"):
-			if not (rule["items"] is Array) or (rule["items"] as Array).is_empty():
-				out.append("%s: 'items' is a list of item ids, with at least one." % where)
-			else:
-				for item_id in (rule["items"] as Array):
-					if not (item_id is String) or w.item(String(item_id)) == null:
-						out.append("%s: '%s' is no item (list_game has them)." % [where, item_id])
-			if rule.has("aspect"):
+		var form: String = forms[0]
+		if not (limit[form] is Array) or (limit[form] as Array).is_empty():
+			out.append("%s: '%s' is a list, with at least one." % [where, form])
+		elif form == "items":
+			if limit.has("aspect"):
 				out.append("%s: with 'items' there is no 'aspect'." % where)
+			for item_id in limit["items"]:
+				if not (item_id is String) or _w().item(String(item_id)) == null:
+					out.append("%s: '%s' is no item (list_game has them)." % [where, item_id])
 		else:
-			var kind := "only" if rule.has("only") else "not"
-			var aspect: Variant = rule.get("aspect")
+			var aspect: Variant = limit.get("aspect")
 			if not (aspect is String) or not Archetype.ASPECTS.has(aspect) or Archetype.NUMBERS.has(aspect):
-				var named: Array = []
-				for other in Archetype.ASPECTS:
-					if not Archetype.NUMBERS.has(other):
-						named.append(other)
-				out.append("%s: '%s' needs 'aspect': one of %s (a number is changed with 'is')." % [where, kind, McpTools._quote(named)])
+				out.append("%s: '%s' needs 'aspect': one of %s (a number is set in people)." % [where, form, McpTools._quote(
+					Archetype.ASPECTS.filter(func(a: String) -> bool: return not Archetype.NUMBERS.has(a)))])
 			else:
-				about.append(String(aspect))
-				if not (rule[kind] is Array) or (rule[kind] as Array).is_empty():
-					out.append("%s: '%s' is a list of choices of %s, with at least one." % [where, kind, aspect])
+				about.append(aspect)
+				for choice in limit[form]:
+					_check_choice(aspect, choice, fields, "%s, %s" % [where, form], out)
+		if form == "only" and limit.has("times"):
+			out.append("%s: 'times' goes with 'not' or 'items' (rare, uncommon, less common), not with 'only'." % where)
+		if limit.has("times") and not (McpTools._is_number(limit["times"])
+				and Archetype.RULE_TIMES.values().has(Archetype.rule_times(float(limit["times"])))):
+			out.append("%s: 'times' is %s, or left out (never); not %s." % [where, TIMES_WORDS, JSON.stringify(limit["times"])])
+
+
+## A policy's target, and whether it can see what it asks for the aspects the policy is `about`.
+func _check_target(target: Variant, fields: Dictionary, about: Array, out: Array[String]) -> void:
+	if not (target is Dictionary):
+		out.append("target must be an object: {\"facts\": ..., \"when\": ...}, or {} for everybody.")
+		return
+	for key in target:
+		if not (String(key) in ["facts", "when"]):
+			out.append("target holds 'facts' and 'when', not '%s'." % key)
+	if target.has("facts"):
+		if target["facts"] is Dictionary:
+			for kind in target["facts"]:
+				if not target["facts"][kind] is Array or (target["facts"][kind] as Array).is_empty():
+					out.append("target, facts %s: a list of its values, with at least one." % kind)
 				else:
-					for choice in (rule[kind] as Array):
-						_check_choice(String(aspect), choice, fields, "%s, %s" % [where, kind], out)
-			if kind == "only" and rule.has("times"):
-				out.append("%s: 'times' goes with 'not' or 'items' (rare, uncommon, less common), not with 'only'." % where)
-		if rule.has("times") and not (McpTools._is_number(rule["times"])
-				and Archetype.RULE_TIMES.values().has(Archetype.rule_times(float(rule["times"])))):
-			out.append("%s: 'times' is %s, or left out (never); not %s." % [where, TIMES_WORDS, JSON.stringify(rule["times"])])
-		# when: what it asks, and whether it can see it
-		var when: Variant = rule.get("when")
-		if not (when is Dictionary) or (when as Dictionary).is_empty():
-			out.append("%s: 'when' is {what to ask about: what it came out as}, with at least one." % where)
+					for value in target["facts"][kind]:
+						_check_fact(String(kind), value, "target", out)
+		else:
+			out.append("target, facts: {kind: [values]}.")
+	if not target.has("when"):
+		return
+	if not target["when"] is Dictionary:
+		out.append("target, when: {what to ask about: what it came out as}.")
+		return
+	for key in target["when"]:
+		var k := String(key)
+		var want: Variant = target["when"][key]
+		var at := "target, when %s" % k
+		if not condition_keys().has(k):
+			out.append("%s: a target can ask about %s." % [at, McpTools._quote(condition_keys())])
 			continue
-		for key in (when as Dictionary).keys():
-			var k := String(key)
-			var want: Variant = when[key]
-			var at := "%s, when %s" % [where, k]
-			if not can_ask.has(k):
-				out.append("%s: a rule can ask about %s; not '%s'%s." % [where, McpTools._quote(can_ask), k,
-					" (hair and facial hair are several values)" if k in [Archetype.HAIR, Archetype.FACIAL_HAIR] else ""])
-				continue
-			if RulesPage.HELD.has(k):
-				if not about.is_empty():
-					out.append("%s: the kit is rolled after %s, so this rule could never see what is held." % [at,
-						", ".join(PackedStringArray(about))])
-				if not (want is Array) or (want as Array).is_empty():
-					out.append("%s: a list of held item ids, with at least one." % at)
-				else:
-					for item_id in (want as Array):
-						if not (item_id is String) or not w.held_ids().has(String(item_id)):
-							out.append("%s: '%s' is no held item (list_game has them)." % [at, item_id])
-				continue
-			for aspect in about:
-				if Archetype.ASPECTS.find(k) >= Archetype.ASPECTS.find(aspect):
-					out.append("%s: %s is rolled before %s, so this rule could never see it (reference topic 'archetypes', "
-						% [at, aspect, k] + "aspects_in_the_order_rolled).")
-			if Archetype.NUMBERS.has(k):
-				if want is Dictionary:
-					_check_range(k, want, fields, at, out, false)
-				else:
-					out.append("%s: a range, {\"from\": 0, \"to\": 50} (either end may be left out), not %s." % [at, JSON.stringify(want)])
-			elif Archetype.SWITCHES.has(k):
-				if not (want is bool):
-					out.append("%s: true or false, not %s." % [at, JSON.stringify(want)])
-			elif not (want is Array) or (want as Array).is_empty():
-				out.append("%s: a list of the words it may be, with at least one, not %s." % [at, JSON.stringify(want)])
+		for aspect in about:
+			if PersonRoll.place_of(k) >= PersonRoll.place_of(aspect):
+				out.append("%s: %s is settled before %s, so this policy could never see it (reference topic 'archetypes', "
+					% [at, aspect, k] + "aspects_in_the_order_rolled).")
+		if Archetype.NUMBERS.has(k):
+			if want is Dictionary:
+				_check_range(k, want, fields, at, out, false)
 			else:
-				for word in (want as Array):
-					if k == Archetype.GENITALS and word is String and not LowpolySkin.GENITALS.has(word):
-						out.append("%s: a rolled person's genitals are one of %s, not %s ('body' and 'other' are settled as "
-							% [at, McpTools._quote(LowpolySkin.GENITALS), JSON.stringify(word)] + "the person is rolled).")
-					elif word is String:
-						_check_choice(k, word, fields, at, out)
-					else:
-						out.append("%s: a list of words, not %s." % [at, JSON.stringify(word)])
+				out.append("%s: a range, {\"from\": 0, \"to\": 50} (either end may be left out), not %s." % [at, JSON.stringify(want)])
+		elif Archetype.SWITCHES.has(k):
+			if not (want is bool):
+				out.append("%s: true or false, not %s." % [at, JSON.stringify(want)])
+		elif not (want is Array) or (want as Array).is_empty():
+			out.append("%s: a list of what it may be, with at least one, not %s." % [at, JSON.stringify(want)])
+		else:
+			for word in want:
+				if TargetPage.HELD.has(k):
+					if not (word is String) or not _w().held_ids().has(String(word)):
+						out.append("%s: '%s' is no held item (list_game has them)." % [at, word])
+				elif k == Archetype.GENITALS and word is String and not LowpolySkin.GENITALS.has(word):
+					out.append("%s: a rolled person's genitals are one of %s, not %s ('body' and 'other' are settled as "
+						% [at, McpTools._quote(LowpolySkin.GENITALS), JSON.stringify(word)] + "the person is rolled).")
+				elif word is String:
+					_check_choice(k, word, fields, at, out)
+				else:
+					out.append("%s: a list of words, not %s." % [at, JSON.stringify(word)])
 
 
-## What is wrong with these values for the archetype `id` ("" for a new one): [] if nothing.
+func _check_fact(kind: String, value: Variant, where: String, out: Array[String]) -> void:
+	var kinds: Array = _w().facts
+	var ids := kinds.map(func(k: Dictionary) -> String: return k["id"])
+	if not ids.has(kind):
+		out.append("%s: there is no kind of fact '%s'. They are: %s." % [where, kind, McpTools._quote(ids)])
+	elif not PersonRoll.values_of(kinds, kind).has(value):
+		out.append("%s: there is no %s %s. They are: %s (set_facts makes them)." % [where, kind, JSON.stringify(value), McpTools._quote(PersonRoll.values_of(kinds, kind))])
+
+
+## The facts given with a roll: [] if they can be.
+func _check_given(args: Dictionary) -> Array[String]:
+	var given: Variant = args.get("facts", {})
+	if not (given is Dictionary):
+		return ["facts must be an object: {kind: value}."] as Array[String]
+	return PersonRoll.wrong_facts(_w().facts, given)
+
+
+## What is wrong with these values for the policy `id` ("" for a new one): [] if nothing.
 func check(id: String, values: Dictionary) -> Array[String]:
 	var out: Array[String] = []
-	var w := _w()
 	var fields := tools.character_fields()
 	for key in values.keys():
 		if not VALUE_KEYS.has(String(key)):
-			out.append("'%s' is not a value of an archetype. They are: %s." % [key, McpTools._quote(VALUE_KEYS)])
+			out.append("'%s' is not a value of a policy. They are: %s." % [key, McpTools._quote(VALUE_KEYS)])
 	if values.has("name") and (not (values["name"] is String) or String(values["name"]).strip_edges().is_empty()):
 		out.append("name must be text, and not empty.")
 	elif id.is_empty() and not values.has("name"):
-		out.append("A new archetype needs a name.")
-	if values.has("parent"):
-		var parent: Variant = values["parent"]
-		if not (parent is String):
-			out.append("parent must be an archetype's id, or '' for none.")
-		elif not String(parent).is_empty():
-			if w.archetype(String(parent)) == null:
-				out.append("parent: there is no archetype '%s'. The archetypes are: %s." % [parent, McpTools._quote(w.archetype_ids())])
-			elif not id.is_empty():
-				for above in Archetype.line_of(w.archetypes, w.archetype(String(parent))):
-					if above.id == id:
-						out.append("parent: '%s' is %s itself or a group under it." % [parent, id])
-	if values.has("common"):
-		var n: Variant = McpTools._int_of(values["common"])
-		if n == null or not (int(n) == 0 or STEPS.values().has(int(n))):
-			out.append("common is %s, or 0 for never; not %s." % [STEP_WORDS, JSON.stringify(values["common"])])
+		out.append("A new policy needs a name.")
 	if values.has("people"):
 		if not (values["people"] is Dictionary):
 			out.append("people must be an object: {aspect: what it can be}.")
@@ -579,8 +579,27 @@ func check(id: String, values: Dictionary) -> Array[String]:
 		_check_kit(values["kit"], out)
 	if values.has("palettes"):
 		_check_palettes(values["palettes"], out)
-	if values.has("rules"):
-		_check_rules(values["rules"], fields, out)
+	if values.has("mix"):
+		if not (values["mix"] is Dictionary):
+			out.append("mix must be an object: {kind of fact: [[value, how common], ...]}.")
+		else:
+			for kind in values["mix"]:
+				if not values["mix"][kind] is Array or (values["mix"][kind] as Array).is_empty():
+					out.append("mix, %s: a list of [value, how common] with at least one." % kind)
+					continue
+				for entry in values["mix"][kind]:
+					if not entry is Array or (entry as Array).size() != 2:
+						out.append("mix, %s: each is [value, how common], not %s." % [kind, JSON.stringify(entry)])
+						continue
+					_check_fact(String(kind), entry[0], "mix", out)
+					_check_step(entry[1], "mix, %s" % kind, out)
+	var about: Array = []
+	if values.has("limits"):
+		_check_limits(values["limits"], fields, about, out)
+	if values.has("target"):
+		if values.get("people") is Dictionary:
+			about.append_array((values["people"] as Dictionary).keys().filter(func(a: String) -> bool: return values["people"][a] != null and Archetype.ASPECTS.has(a)))
+		_check_target(values["target"], fields, about, out)
 	return out
 
 
@@ -589,48 +608,131 @@ func check(id: String, values: Dictionary) -> Array[String]:
 func set_archetype(args: Dictionary) -> Dictionary:
 	var w := _w()
 	if not (args.get("values", null) is Dictionary):
-		return McpTools.answer("values must be an object: {name, parent, common, people, kit, rules, palettes}, any of them.", true)
+		return McpTools.answer("values must be an object: {name, links}, either or both.", true)
 	var values: Dictionary = McpTools._whole(args["values"])
 	var id := String(args.get("id", ""))
-	var before := w.archetype(id) if not id.is_empty() else null
-	if not id.is_empty() and before == null:
-		return McpTools.answer("There is no archetype '%s' (leave out id to make a new one). The archetypes are: %s." \
-			% [id, McpTools._quote(w.archetype_ids())], true)
-	var wrong := check(id, values)
+	var is_new := id.is_empty()
+	if not is_new and not w.archetypes.has(id):
+		return _no_such(id)
+	var wrong: Array[String] = []
+	for key in values:
+		if not (String(key) in ["name", "links"]):
+			wrong.append("'%s' is not a value of an archetype. They are 'name' and 'links'; the rest is set in its policies (set_policy)." % key)
+	if (is_new or values.has("name")) and (not (values.get("name") is String) or String(values["name"]).strip_edges().is_empty()):
+		wrong.append("An archetype needs a name.")
+	var links: Array = []
+	if values.has("links") and not (values["links"] is Array):
+		wrong.append("links must be the whole list of policies, the one that wins first.")
+	else:
+		for raw in values.get("links", []):
+			var link: Dictionary = {"policy": raw} if raw is String else (raw if raw is Dictionary else {})
+			if w.policy(String(link.get("policy", ""))) == null:
+				wrong.append("links: %s is no policy. The policies are: %s." % [JSON.stringify(raw), McpTools._quote(w.policy_ids())])
+			elif links.any(func(l: Dictionary) -> bool: return l["policy"] == link["policy"]):
+				wrong.append("links: '%s' is in the list twice." % link["policy"])
+			links.append(link)
 	if not wrong.is_empty():
 		return McpTools.problems(wrong)
-	if before == null:
+	if is_new:
 		id = w.unique_archetype_id(String(values["name"]))
+	var was := w.archetype(id)
+	w.add_archetype(id, values.get("name", was.get("name", "")), links if values.has("links") else was.get("links", []))
+	var name: String = w.archetype(id)["name"]
+	editor.commit(McpTools.LABEL + "%s the archetype %s" % ["make" if is_new else "change", name])
+	_show(id, 1)
+	editor.set_status_hint("Claude %s the archetype %s" % ["made" if is_new else "changed", name])
+	return McpTools.answer("%s the archetype %s (id '%s'). Shown on the Archetypes tab. Eight of its people:\n%s%s" % [
+		"Made" if is_new else "Changed", name, id, _said(id, 1, ArchetypesWorkspace.CROWD), _warnings()])
+
+
+func set_policy(args: Dictionary) -> Dictionary:
+	var w := _w()
+	if not (args.get("values", null) is Dictionary):
+		return McpTools.answer("values must be an object: {%s}, any of them." % ", ".join(VALUE_KEYS), true)
+	var values: Dictionary = McpTools._whole(args["values"])
+	var id := String(args.get("id", ""))
+	var before := w.policy(id)
+	if not id.is_empty() and before == null:
+		return _no_such_policy(id)
 	var data := before.to_json() if before != null else {}
-	for key in values.keys():
-		if String(key) == "people":
+	for key in values:
+		if String(key) == "people" and values["people"] is Dictionary:
 			var people: Dictionary = (data.get("people", {}) as Dictionary).duplicate(true)
-			for aspect in (values["people"] as Dictionary).keys():
-				if values["people"][aspect] == null:
-					people.erase(aspect)
-				else:
-					people[aspect] = values["people"][aspect]
+			people.merge(values["people"], true)
 			data["people"] = people
 		else:
 			data[String(key)] = values[key]
-	var after := Archetype.from_json(id, data)
-	w.add_archetype(after)
-	var changed: Array[String] = []
-	for key in values.keys():
-		changed.append(String(key))
-	editor.commit(McpTools.LABEL + ("make the archetype %s" % after.name if before == null
-		else "change the archetype %s (%s)" % [after.name, ", ".join(changed)]))
-	_show(id, 1)
-	editor.set_status_hint("Claude %s the archetype %s" % ["made" if before == null else "changed", after.name])
-	return McpTools.answer("%s the archetype %s (id '%s'). Shown on the Archetypes tab. Eight of its people:\n%s%s" % [
-		"Made" if before == null else "Changed", after.name, id, _said(id, 1, ArchetypesWorkspace.CROWD), _warnings()])
+	var wrong := check(id, data)                         # as it would be: a target given must fit what was there
+	var into := String(args.get("link_to", ""))
+	if not into.is_empty() and not w.archetypes.has(into):
+		wrong.append("link_to: there is no archetype '%s'. The archetypes are: %s." % [into, McpTools._quote(w.archetype_ids())])
+	if not wrong.is_empty():
+		return McpTools.problems(wrong)
+	if data.has("people"):
+		for aspect in data["people"].keys():
+			if data["people"][aspect] == null:
+				data["people"].erase(aspect)
+	if before == null:
+		id = w.unique_policy_id(String(values["name"]))
+	var after := CharacterPolicy.from_json(id, data)
+	w.add_policy(after)
+	if not into.is_empty() and not w.archetype(into)["links"].any(func(l: Dictionary) -> bool: return l["policy"] == id):
+		w.archetype(into)["links"].push_front({"policy": id})
+	editor.commit(McpTools.LABEL + ("make the policy %s" % after.name if before == null
+		else "change the policy %s (%s)" % [after.name, ", ".join(PackedStringArray(values.keys()))]))
+	var linked := w.archetypes_with(id)
+	var shown := into
+	for other in w.archetype_ids():
+		if shown.is_empty() and w.archetype(other)["links"].any(func(l: Dictionary) -> bool: return l["policy"] == id):
+			shown = other
+	if not shown.is_empty():
+		editor.archetypes.policy_id = id
+		_show(shown, 1)
+	editor.set_status_hint("Claude %s the policy %s" % ["made" if before == null else "changed", after.name])
+	return McpTools.answer("%s the policy %s (id '%s'), for %s; it sets %s. %s" % ["Made" if before == null else "Changed", after.name, id,
+		editor.archetypes.target_words(after), editor.archetypes.sets_words(after),
+		"It is in no archetype yet: give link_to, or the links of set_archetype." if linked.is_empty()
+		else "It is in: %s. Shown on the Archetypes tab. Eight people of %s:\n%s%s" % [", ".join(linked), w.archetype(shown)["name"],
+			_said(shown, 1, ArchetypesWorkspace.CROWD), _warnings()]])
+
+
+func set_facts(args: Dictionary) -> Dictionary:
+	var w := _w()
+	var raw: Variant = McpTools._whole(args.get("facts", null))
+	var clean := PersonRoll.clean_facts(raw)
+	if not raw is Array or JSON.stringify(_counted(clean)) != JSON.stringify(_counted(raw)):
+		return McpTools.answer("Nothing was changed. facts must be the whole list of kinds, in the order they are settled: [{\"id\", \"name\", "
+			+ "\"in\": a kind before it (may be left out), \"values\": [{\"id\", \"name\", \"in\": a value of that kind, \"common\": %s}]}]. " % STEP_WORDS
+			+ "Every id is its own, and a value of a kind that is in another says which one it is in. What could be read: %s" % JSON.stringify(clean), true)
+	w.facts = clean
+	editor.commit(McpTools.LABEL + "change the facts")
+	editor.show_tab("Archetypes")
+	editor.archetypes.refresh()
+	editor.archetypes.show_section(ArchetypesWorkspace.FACTS)
+	var lost: Array[String] = []
+	for id in w.policy_ids():
+		for problem in editor.archetypes.who_page.problems(w.policy(id)):
+			lost.append("%s: %s" % [id, problem])
+	return McpTools.answer("The facts are: %s%s" % [as_lines(clean, 3), "" if lost.is_empty() else "\nPolicies to put right:\n- " + "\n- ".join(lost)])
+
+
+## The ids of kinds and of their values, to see whether any was left out.
+static func _counted(facts: Variant) -> Array:
+	var out: Array = []
+	for kind in (facts if facts is Array else []):
+		if not kind is Dictionary or (kind.has("values") and not kind["values"] is Array):
+			return [null]
+		out.append([kind.get("id"), kind.get("in"), (kind.get("values", []) as Array).map(
+			func(v: Variant) -> Variant: return [v.get("id"), v.get("in")] if v is Dictionary else null)])
+	return out
 
 
 ## Show an archetype on its tab: the eight people from `number`.
-func _show(id: String, number: int) -> void:
+func _show(id: String, number: int, facts: Dictionary = {}) -> void:
 	editor.show_tab("Archetypes")
 	var ws := editor.archetypes
 	ws.archetype_id = id
+	ws.given = facts.duplicate()
 	ws.chosen = -1
 	ws.first_number = maxi(1, number)
 	ws.refresh()
@@ -649,25 +751,37 @@ func _warnings() -> String:
 
 func delete(id: String) -> Dictionary:
 	var w := _w()
-	var a := w.archetype(id)
-	if a == null:
+	if not w.archetypes.has(id):
 		return _no_such(id)
-	var all := w.archetype_ids(id).size()
+	var name: String = w.archetype(id)["name"]
 	w.remove_archetype(id)
-	editor.commit(McpTools.LABEL + "delete the archetype %s" % a.name)
+	return _deleted("archetype", name, "Its policies stay.")
+
+
+func delete_policy(id: String) -> Dictionary:
+	var w := _w()
+	if w.policy(id) == null:
+		return _no_such_policy(id)
+	var name := w.policy(id).name
+	var was_in := w.archetypes_with(id)
+	w.remove_policy(id)
+	return _deleted("policy", name, "It was in no archetype." if was_in.is_empty() else "It is out of %s." % ", ".join(was_in))
+
+
+func _deleted(what: String, name: String, more: String) -> Dictionary:
+	editor.commit(McpTools.LABEL + "delete the %s %s" % [what, name])
 	editor.archetypes.refresh()
 	editor.archetypes.rebuild()
-	editor.set_status_hint("Claude deleted the archetype %s" % a.name)
-	return McpTools.answer("Deleted the archetype %s%s. Undo brings %s back." % [a.name,
-		"" if all == 0 else ", and the %d under it" % all, "it" if all == 0 else "them"])
+	editor.set_status_hint("Claude deleted the %s %s" % [what, name])
+	return McpTools.answer("Deleted the %s %s. %s Undo brings it back." % [what, name, more])
 
 
 # ----------------------------------------------------------------- rolling ---
 
 ## One rolled person in words: who, their body and face, what they wear and hold.
-func person_words(who: CharacterDef, number: int) -> String:
+func person_words(who: CharacterDef, number: int, facts: Dictionary = {}) -> String:
 	var w := _w()
-	var said: Array[String] = [editor.archetypes.describe(who, number)]
+	var said: Array[String] = [editor.archetypes.describe(who, number, facts)]
 	for extra in [["glasses", GlassesSettings.NONE, "%s glasses"], ["mask", MaskSettings.NONE, "a %s mask"]]:
 		if String(who.get(String(extra[0]))) != String(extra[1]):
 			said.append(String(extra[2]) % String(who.get(String(extra[0]))).replace("_", " "))
@@ -684,12 +798,26 @@ func person_words(who: CharacterDef, number: int) -> String:
 	return "; ".join(said)
 
 
-func _said(id: String, number: int, count: int) -> String:
+func _said(id: String, number: int, count: int, facts: Dictionary = {}) -> String:
 	var lines: Array[String] = []
 	for i in count:
-		var who := _w().roll(id, number + i)
-		if who != null:
-			lines.append("- " + person_words(who, number + i))
+		var rolled := PersonRoll.roll(_w(), id, number + i, facts)
+		if not rolled.is_empty():
+			lines.append("- " + person_words(rolled["who"], number + i, rolled["facts"]))
+	return "\n".join(lines)
+
+
+## Why a person came out as they did: which policy won each thing, what it beat, what limited it.
+func _why(id: String, number: int, facts: Dictionary) -> String:
+	var lines: Array[String] = []
+	var ws := editor.archetypes
+	var why: Dictionary = PersonRoll.roll(_w(), id, number, facts)["why"]
+	for thing in why:
+		var one: Dictionary = why[thing]
+		lines.append("- %s: %s, %s%s%s" % [ws.thing_words(thing), ws.came_words(thing, one["came"]),
+			"given" if one["by"] == "given" else ("no policy says" if one["by"] == "" else "by the policy '%s'" % one["by"]),
+			"" if one["beat"].is_empty() else ", over %s" % McpTools._quote(one["beat"]),
+			"" if one["limits"].is_empty() else ", limited by %s" % McpTools._quote(one["limits"])])
 	return "\n".join(lines)
 
 
@@ -707,7 +835,7 @@ static func _count(tally: Dictionary, what: String, value: String) -> void:
 func roll_archetype(args: Dictionary) -> Dictionary:
 	var w := _w()
 	var id := String(args.get("id", ""))
-	if w.archetype(id) == null:
+	if not w.archetypes.has(id):
 		return _no_such(id)
 	var number: Variant = McpTools._int_of(args.get("number", 1))
 	var count: Variant = McpTools._int_of(args.get("count", ArchetypesWorkspace.CROWD))
@@ -715,10 +843,16 @@ func roll_archetype(args: Dictionary) -> Dictionary:
 		return McpTools.answer("number must be a whole number, 1 or more.", true)
 	if count == null or int(count) < 1 or int(count) > ROLL_MAX:
 		return McpTools.answer("count must be a whole number from 1 to %d." % ROLL_MAX, true)
+	var wrong := _check_given(args)
+	if not wrong.is_empty():
+		return McpTools.problems(wrong)
+	var given: Dictionary = args.get("facts", {})
 	var tally := {}
 	for i in int(count):
-		var who := w.roll(id, int(number) + i)
-		_count(tally, "landed_in", who.name)
+		var rolled := PersonRoll.roll(w, id, int(number) + i, given)
+		var who: CharacterDef = rolled["who"]
+		for kind in rolled["facts"]:
+			_count(tally, kind, rolled["facts"][kind])
 		if who.body_child:
 			_count(tally, "body", "child")
 		elif who.body_short:
@@ -741,7 +875,7 @@ func roll_archetype(args: Dictionary) -> Dictionary:
 			var item_id := String(who.get(String(Archetype.PLACES[place][0])))
 			_count(tally, String(place), item_id if w.item(item_id) != null else "nothing")
 	var lines: Array[String] = ["%s, numbers %d to %d. Of these %d, how many have each (the commonest first):" % [
-		w.archetype(id).name, int(number), int(number) + int(count) - 1, int(count)]]
+		w.archetype(id)["name"], int(number), int(number) + int(count) - 1, int(count)]]
 	for what in tally.keys():
 		var counts: Dictionary = tally[what]
 		var values: Array = counts.keys()
@@ -755,19 +889,24 @@ func roll_archetype(args: Dictionary) -> Dictionary:
 		lines.append("With so few, a share can be well off what the lists say: roll a few hundred to judge one.")
 	var text := "\n".join(lines)
 	if int(count) <= SAID_MAX:
-		text += "\n\nOne by one:\n" + _said(id, int(number), int(count))
+		text += "\n\nOne by one:\n" + _said(id, int(number), int(count), given)
+	if int(count) == 1:
+		text += "\n\nWhy:\n" + _why(id, int(number), given)
 	return McpTools.answer(text)
 
 
 func keep_rolled(args: Dictionary) -> Dictionary:
 	var w := _w()
 	var id := String(args.get("id", ""))
-	if w.archetype(id) == null:
+	if not w.archetypes.has(id):
 		return _no_such(id)
 	var number: Variant = McpTools._int_of(args.get("number", null))
 	if number == null or int(number) < 1:
 		return McpTools.answer("number must be a whole number, 1 or more: which of the archetype's people to keep.", true)
-	var who := w.roll(id, int(number))
+	var wrong := _check_given(args)
+	if not wrong.is_empty():
+		return McpTools.problems(wrong)
+	var who := w.roll(id, int(number), args.get("facts", {}))
 	var name := "%s %d" % [who.name, int(number)]
 	var kept := who.duplicate_as(w.unique_character_id(name), name)
 	w.add_character(kept)
@@ -781,16 +920,16 @@ func keep_rolled(args: Dictionary) -> Dictionary:
 
 ## What to draw for look: the people from `number`, on the Archetypes tab; `count` of them (one of the tab's sizes),
 ## or as many as the tab shows (0).
-func look(id: String, number: int, view: String, count: int = 0) -> Dictionary:
-	if _w().archetype(id) == null:
+func look(id: String, number: int, view: String, count: int = 0, facts: Dictionary = {}) -> Dictionary:
+	if not _w().archetypes.has(id):
 		return _no_such(id)
 	var ws := editor.archetypes
 	if count > 0:
 		ws.crowd_size = count
-	_show(id, number)
+	_show(id, number, facts)
 	var rows := ws.crowd_size / ArchetypesWorkspace.CROWD
 	return {"picture": {"workspace": ws, "view": view, "close_up": false},
-		"caption": "%s, numbers %d to %d, %s, each with their number above them%s:\n%s%s" % [_w().archetype(id).name,
+		"caption": "%s, numbers %d to %d, %s, each with their number above them%s:\n%s%s" % [_w().archetype(id)["name"],
 			ws.first_number, ws.first_number + ws.crowd_size - 1, McpTools.VIEW_WORDS[view],
 			"" if rows == 1 else " (%d rows of %d, the first row at the top)" % [rows, ArchetypesWorkspace.CROWD],
-			_said(id, ws.first_number, ws.crowd_size), _warnings()]}
+			_said(id, ws.first_number, ws.crowd_size, facts), _warnings()]}

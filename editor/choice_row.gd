@@ -2,7 +2,7 @@
 class_name ChoiceRow
 extends HBoxContainer
 
-## One aspect of an archetype's people, on the Archetypes tab: a tick for whether this group says it, and what it
+## One aspect of an archetype's people, on the Archetypes tab: a tick for whether this policy sets it, and what it
 ## can be.
 ##
 ##   [x] Skin     Pale 17%   Light 17%   Tan 17%   Medium 17%   Brown 17%   Deep 17%
@@ -14,10 +14,10 @@ extends HBoxContainer
 ## A body type or a build is ranges instead (`ranged`): each a line with a RangeBar and a chip for how common that
 ## range is; "+ Range" adds one (mostly masculine, some feminine).
 ##
-## Unticked, the row shows what the group above says, or what everybody has when no group says: grayed out where it
+## Unticked, the row shows what another policy of the list sets, or what everybody has when none does: grayed out where it
 ## stands, saying where it comes from.
 
-## The tick was pressed: this group says the aspect itself (on), or takes it from above again (off).
+## The tick was pressed: this policy sets the aspect (on), or leaves it to the others (off).
 signal said_here(on: bool)
 ## A step was chosen for a choice (`value`), or for a range (its place in the list).
 signal level_chosen(value: Variant, level: int)
@@ -108,8 +108,8 @@ func setup(label: String, tip: String, p_ranged: bool = false, ends: Array = [],
 
 
 ## Show the choices: `options` are [{"value", "label", "icon"}], in the order they stand; `spec` is what the
-## aspect can be ([[choice, how common], ...]); `own`, whether this group says it (the tick). `why`: what the row
-## says while it is not this group's own, or (`usable` false) why it cannot be set at all.
+## aspect can be ([[choice, how common], ...]); `own`, whether this policy sets it (the tick). `why`: what the row
+## says while this policy does not set it, or (`usable` false) why it cannot be set at all.
 func show_choices(options: Array, spec: Array, own: bool, why: String, usable: bool = true) -> void:
 	_show_tick(own, why, usable)
 	var total := 0.0

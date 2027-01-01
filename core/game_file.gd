@@ -177,9 +177,11 @@ extends RefCounted
 ##      (HairSettings). Nothing to change in an older file: its characters have none.
 ##  60  "hair_styles": the game's own hair styles, name -> {"values", "tags"}; under a stock style's name, its tags alone, where
 ##      they were changed (HairSettings). An archetype's hair choice may be "any:" and a kind. Nothing to change in an older file.
-##  61  archetypes made of policies (owner, 2026-12-31; CharacterPolicy, PersonRoll): "policies", id -> what it sets and its target;
-##      "casts", id -> an archetype, {"name", "links": [{"policy", "off"}]}; "facts", the kinds of thing the game knows of a
-##      person (job, region, city). Nothing to change in an older file: its "archetypes" still roll as they did.
+##  61  (nothing opened with it but tests) policies beside the archetypes.
+##  62  archetypes made of policies (owner, 2026-12-31; CharacterPolicy, PersonRoll): "policies", id -> what it sets and its
+##      target; "archetypes", id -> {"name", "links": [{"policy", "off"}]}, the top first; "facts", the kinds of thing the
+##      game knows of a person (region, city, job). An older file's archetypes, groups under groups with rules, become
+##      policies as it opens: the same ids and the same odds, but the person of a number is another person, once.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -187,7 +189,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 61                 ## 61: policies; 60: hair styles of its own; 59: locks beside the face; 58: things bolted on vehicles; 57: vehicles; 56: what a mount needs in power; 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
+const VERSION := 62                 ## 62: archetypes of policies; 60: hair styles of its own; 59: locks beside the face; 58: things bolted on vehicles; 57: vehicles; 56: what a mount needs in power; 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -220,14 +222,11 @@ var hair_styles: Dictionary = {}
 ## character id -> CharacterDef: saved characters, made in the Preview tab and built by the game (GameCharacter)
 var characters: Dictionary = {}
 
-## archetype id -> Archetype: kinds of person the game makes many of, each a recipe that rolls a character from a
-## number (`roll`; GameCharacter.setup_rolled). One can stand under another.
+## archetype id -> {"name", "links": [{"policy": id, "off": true}]}, the top of the list first: kinds of person the game makes
+## many of (PersonRoll). Policy id -> CharacterPolicy: one is kept once, and may be linked in several archetypes. And the
+## kinds of fact the game may know of a person, in order (PersonRoll.clean_facts).
 var archetypes: Dictionary = {}
-
-## Archetypes made of policies (PersonRoll), beside the ones above until the Archetypes tab makes these: policy id ->
-## CharacterPolicy; archetype id -> {"name", "links"}, the top first; and the kinds of fact, in order.
 var policies: Dictionary = {}
-var casts: Dictionary = {}
 var facts: Array = []
 
 ## The gas mask's palettes, made on the Misc tab: name -> {part: color name} (MaskSettings.GAS_ROLES). A character
@@ -294,7 +293,9 @@ static func create_default() -> GameFile:
 	w.eye_sets[standard.id] = standard
 	w._add_starter_characters()
 	w._add_starter_masks()
-	w.archetypes = Archetype.all_from_json(Archetype.STARTERS)
+	w.policies = CharacterPolicy.all_from_json(CharacterPolicy.STARTERS)
+	w.archetypes = PersonRoll.clean_archetypes(CharacterPolicy.STARTER_ARCHETYPES)
+	w.facts = PersonRoll.clean_facts(PersonRoll.STARTER_FACTS)
 	w.clips = starter_clips()
 	w._add_starter_blocks()
 	w._add_starter_materials()
@@ -811,8 +812,6 @@ func remove_item(item_id: String) -> void:
 				worn.remove_at(i)
 	for character_id in characters.keys():
 		(characters[character_id] as CharacterDef).drop_item(item_id)
-	for archetype_id in archetypes.keys():
-		(archetypes[archetype_id] as Archetype).drop_item(item_id)
 	for policy in policies.values():
 		(policy as CharacterPolicy).drop_item(item_id)
 	mark_dirty()
@@ -978,8 +977,6 @@ func rename_palette(item_id: String, old_name: String, new_name: String) -> bool
 				e["palette"] = new_name
 	for character_id in characters.keys():
 		(characters[character_id] as CharacterDef).rename_palette(item_id, old_name, new_name, was_first)
-	for archetype_id in archetypes.keys():
-		(archetypes[archetype_id] as Archetype).rename_palette(item_id, old_name, new_name)
 	for policy in policies.values():
 		(policy as CharacterPolicy).rename_palette(item_id, old_name, new_name)
 	for object_id in objects_with(item_id):
@@ -1046,8 +1043,6 @@ func save_hair_style(name: String, values: Dictionary, tags: Array) -> void:
 ## Take out a style of the game's own, from the archetypes' lists and rules too. Characters keep their hair: it is theirs.
 func remove_hair_style(name: String) -> void:
 	hair_styles.erase(name)
-	for kind in archetypes.values():
-		(kind as Archetype).drop_hair_style(name)
 	for policy in policies.values():
 		(policy as CharacterPolicy).drop_hair_style(name)
 	mark_dirty()
@@ -1128,67 +1123,107 @@ func _add_starter_characters() -> void:
 
 # --------------------------------------------------------------- archetypes --
 
-## Add an archetype, or put one in the place of the one with its id. The group it stands under is added first: an
-## archetype under a group that is not there, or under itself, stands under none (Archetype.mend).
-func add_archetype(kind: Archetype) -> void:
-	archetypes[kind.id] = kind
-	Archetype.mend(archetypes)
+## Add an archetype, or put one in the place of the one with its id. `links` as PersonRoll.clean_archetypes reads them.
+func add_archetype(id: String, name: String, links: Array = []) -> void:
+	archetypes.merge(PersonRoll.clean_archetypes({id: {"name": name, "links": links}}), true)
 	mark_dirty()
 
 
-## Take an archetype out, and with it every group under it.
+## Take an archetype out. Its policies stay: another may link them.
 func remove_archetype(archetype_id: String) -> void:
-	if not archetypes.has(archetype_id):
-		return
-	archetypes.erase(archetype_id)
-	for below in Archetype.under(archetypes, archetype_id):
-		remove_archetype(below.id)
-	mark_dirty()
+	if archetypes.erase(archetype_id):
+		mark_dirty()
 
 
-func archetype(archetype_id: String) -> Archetype:
-	return archetypes.get(archetype_id, null) as Archetype
+## {"name", "links"}, or {} if there is none.
+func archetype(archetype_id: String) -> Dictionary:
+	return archetypes.get(archetype_id, {})
 
 
-## Ids of the archetypes as a tree reads: each group, then those under it, every level by name.
-func archetype_ids(under: String = "") -> Array[String]:
-	var level: Array[Archetype] = Archetype.under(archetypes, under)
-	level.sort_custom(func(a: Archetype, b: Archetype) -> bool: return a.name.naturalnocasecmp_to(b.name) < 0)
-	var out: Array[String] = []
-	for kind in level:
-		out.append(kind.id)
-		out.append_array(archetype_ids(kind.id))
-	return out
+## Ids of the archetypes, by name.
+func archetype_ids() -> Array[String]:
+	return _by_name(archetypes, func(id: String) -> String: return archetypes[id]["name"])
 
 
 func unique_archetype_id(base: String) -> String:
 	return _unique(base, archetypes, "archetype")
 
 
-## Give an archetype another id, and the groups under it their parent by it. Returns the id it has afterwards (the
-## old one, if the new one is taken or there is no such archetype). Its people are other people from then on: the
-## id is in everybody's dice (Archetype.roll), so this is for an archetype nobody has used yet (the editor: one
-## whose id was made for a name nobody chose).
+## Give an archetype another id. Returns the id it has afterwards (the old one, if the new one is taken or there is no such
+## archetype). For one nobody uses yet: the game's code asks for it by this.
 func reid_archetype(old_id: String, new_id: String) -> String:
-	var kind := archetype(old_id)
-	if kind == null or new_id.is_empty() or new_id == old_id or archetypes.has(new_id):
+	if not archetypes.has(old_id) or new_id.is_empty() or archetypes.has(new_id):
 		return old_id
+	archetypes[new_id] = archetypes[old_id]
 	archetypes.erase(old_id)
-	kind.id = new_id
-	archetypes[new_id] = kind
-	for other in archetypes.values():
-		if (other as Archetype).parent == old_id:
-			(other as Archetype).parent = new_id
 	mark_dirty()
 	return new_id
 
 
-## A person of an archetype: a character of its own, not added to the game file; the same number gives the same
-## person (Archetype.roll). Null if there is no such archetype.
+## A person of an archetype: a character of its own, not added to the game file; the same number and the same `known`
+## facts give the same person (PersonRoll.roll). Null if there is no such archetype.
 func roll(archetype_id: String, number: int, known: Dictionary = {}) -> CharacterDef:
-	if casts.has(archetype_id):
-		return PersonRoll.roll(self, archetype_id, number, known)["who"]
-	return Archetype.roll(archetypes, archetype_id, number, self)
+	return PersonRoll.roll(self, archetype_id, number, known).get("who")
+
+
+# ---------------------------------------------------------------- policies --
+
+func policy(policy_id: String) -> CharacterPolicy:
+	return policies.get(policy_id) as CharacterPolicy
+
+
+func policy_ids() -> Array[String]:
+	return _by_name(policies, func(id: String) -> String: return policies[id].name)
+
+
+func add_policy(p: CharacterPolicy) -> void:
+	policies[p.id] = p
+	mark_dirty()
+
+
+func unique_policy_id(base: String) -> String:
+	return _unique(base, policies, "policy")
+
+
+## The names of the archetypes a policy is linked in.
+func archetypes_with(policy_id: String) -> Array[String]:
+	var out: Array[String] = []
+	for id in archetype_ids():
+		if archetypes[id]["links"].any(func(link: Dictionary) -> bool: return link["policy"] == policy_id):
+			out.append(archetypes[id]["name"])
+	return out
+
+
+## Take a policy out, and out of every archetype that links it.
+func remove_policy(policy_id: String) -> void:
+	policies.erase(policy_id)
+	for kind in archetypes.values():
+		kind["links"] = (kind["links"] as Array).filter(func(link: Dictionary) -> bool: return link["policy"] != policy_id)
+	mark_dirty()
+
+
+## Give a policy another id, in the archetypes that link it too. Returns the id it has afterwards.
+func reid_policy(old_id: String, new_id: String) -> String:
+	if not policies.has(old_id) or new_id.is_empty() or policies.has(new_id):
+		return old_id
+	policies[new_id] = policies[old_id]
+	policies[new_id].id = new_id
+	policies.erase(old_id)
+	for kind in archetypes.values():
+		for link in kind["links"]:
+			if link["policy"] == old_id:
+				link["policy"] = new_id
+	mark_dirty()
+	return new_id
+
+
+static func _by_name(of: Dictionary, name_of: Callable) -> Array[String]:
+	var out: Array[String] = []
+	out.assign(of.keys())
+	out.sort_custom(func(a: String, b: String) -> bool:
+		var by := String(name_of.call(a)).naturalnocasecmp_to(name_of.call(b))
+		return by < 0 or (by == 0 and a < b))
+	return out
 
 
 # ------------------------------------------------------------- masks (Misc) --
@@ -1299,9 +1334,6 @@ func to_json() -> Dictionary:
 	for character_id in characters.keys():
 		characters_out[String(character_id)] = (characters[character_id] as CharacterDef).to_json()
 
-	var archetypes_out := {}
-	for archetype_id in archetypes.keys():
-		archetypes_out[String(archetype_id)] = (archetypes[archetype_id] as Archetype).to_json()
 
 	var policies_out := {}
 	for policy_id in policies:
@@ -1331,9 +1363,8 @@ func to_json() -> Dictionary:
 		"outfits": outfits_out,
 		"hair_styles": hair_styles.duplicate(true),
 		"characters": characters_out,
-		"archetypes": archetypes_out,
+		"archetypes": archetypes.duplicate(true),
 		"policies": policies_out,
-		"casts": casts.duplicate(true),
 		"facts": facts.duplicate(true),
 		"gas_mask_palettes": gas_out,
 		"mask_textures": textures_out,
@@ -1533,10 +1564,15 @@ static func from_json(data: Dictionary) -> GameFile:
 	for archetype_id in raw_archetypes.keys():
 		if not raw_archetypes[archetype_id] is Dictionary:      # all_from_json passes it by
 			bad.append("archetypes/%s" % archetype_id)
-	w.archetypes = Archetype.all_from_json(raw_archetypes)
-	w.policies = CharacterPolicy.all_from_json(_table(data, "policies", bad))      # version 61
-	w.casts = PersonRoll.clean_casts(_table(data, "casts", bad))
+	w.policies = CharacterPolicy.all_from_json(_table(data, "policies", bad))
 	w.facts = PersonRoll.clean_facts(data.get("facts", []))
+	if int(data.get("version", 0)) >= 62:
+		w.archetypes = PersonRoll.clean_archetypes(raw_archetypes)
+	else:                                                # groups under groups, with rules
+		var made := PersonRoll.from_archetypes(Archetype.all_from_json(raw_archetypes))
+		w.policies = CharacterPolicy.all_from_json(made["policies"])
+		w.archetypes = PersonRoll.clean_archetypes(made["archetypes"])
+		w.facts = PersonRoll.clean_facts(made["facts"] + PersonRoll.STARTER_FACTS)
 
 	# Version 13. An older file has neither: it opens with the starters (as one with either of the wrong kind does).
 	var has_palettes := _has_table(data, "gas_mask_palettes", bad)

@@ -60,7 +60,7 @@ against the Python corner by corner.
 | Tables: a 75 cm table block that joins its neighbors into one table, a leg at each outside corner (4 on any rectangle); a material each for top, frame and legs; tried on the Misc tab, its materials in the game file and exported | built (`runtime/block_table.gd`; SPEC.md 7.14; the Misc tab's Table page, `editor/workspaces/table_page.gd`; `table.json` from File > Export blocks and objects) |
 | Lights: any held item or object can give light (all around or a beam, a color, a reach, a flicker), with parts that glow or are see-through; a held item can be placed in the world (standing, on a wall, hanging) and held up in front; a torch, a kerosene lamp and a mantle torch to start with | built (`core/light_settings.gd`, `core/placed_item.gd`, `runtime/item_light.gd`; SPEC.md 7.15; the Items and Objects tabs' Light page; `placed/` from File > Export blocks and objects) |
 | Portraits: a painted portrait of a saved character or a rolled person, in a pose a few values set (framing, turn, head, eyes, hands, seated, expression, light, frame, background, variation; stock Formal, Seated, Commander), one 256 pixel picture kept as a picture panel block's material, and painted two tall and two by two for placed portraits joined into one (`runtime/portrait_board.gd`); a board can be haunted, its eyes following the player (painted ahead at 13 places) | built (`runtime/portrait.gd`, `runtime/portrait_paint.gdshader`; SPEC.md 7.13; `docs/NOTES.md` 4zzzzzzzzzzz; the Character tab's Portrait page, `editor/workspaces/portrait_page.gd`; Claude's `portrait` tool; exported with the blocks and materials) |
-| Archetypes: a kind of person (soldier, farmer) that rolls a character from a number; made on the Archetypes tab | done (`core/archetype.gd`) |
+| Archetypes: a kind of person (soldier, farmer) that rolls a character from a number: an ordered list of shared policies; made on the Archetypes tab | done (`core/person_roll.gd`) |
 | A clip on the upper body or one arm over a walk, a run or a pose (`play_over`), and a gun's kick | done (`runtime/rig_animator.gd`; `SPEC.md` section 9) |
 | Moments in a clip the game hears: footsteps, worked out from the feet, and moments a clip names, placed by hand on the Animations tab (`GameCharacter.moment`) | done (`runtime/clip_baker.gd`, `runtime/rig_animator.gd`, `editor/moment_timeline.gd`; `SPEC.md` section 9) |
 | Clips played by Godot's own `AnimationTree`: worked out ahead as Godot animations, no script while a character moves | done (`runtime/clip_baker.gd`, `runtime/rig_animator.gd`; `SPEC.md` 9.1) |
@@ -187,18 +187,19 @@ items.)
   rolled from the archetype chosen; **Roll again** shows the next eight. The
   menu beside it makes that 16 or 24, in rows of eight. Click
   one and press **Keep as a character** to make them a saved character.
-  The archetypes are a tree: a group under another takes everything from it
-  and says only what differs (New, New under, Copy, Delete; the name box).
-  Pages: *Body* and *Face & hair* (a row for each thing about a person: tick
-  it to say it here, then press a choice to set how common it is: Never, Rare,
-  Less, Usual, More or Most, each twice the one before; body type and build
-  are ranges, dragged by their two handles), *Kit* (slots such as Clothes,
-  Hat, Right hand; each a list of choices, a choice being nothing or one or
-  more items from the game_file, each with its palettes ticked) and *Rules*
-  (what goes with what: "When body type is 0 to 50, facial hair is never full
-  beard"; a rule says never, rare, uncommon, less common, only, or what it
-  is instead: rare is a tenth as often, uncommon a third, less common two
-  thirds).
+  An archetype is an ordered list of policies, as Group Policy has them: each
+  is for somebody (a job, a region, a body type) and sets one thing or many;
+  of two that set one thing, the one nearer the top wins. Drag to reorder. A
+  policy is shared: **Link...** puts one in another archetype too.
+  Pages: *Who* (whom the policy is for), *Body* and *Face & hair* (a row for
+  each thing about a person: tick it to set it here, then press a choice to
+  set how common it is: Never, Rare, Less, Usual, More or Most, each twice the
+  one before; body type and build are ranges, dragged by their two handles),
+  *Kit* (slots such as Clothes, Hat, Right hand, each a list of choices of
+  items or saved outfits; and palettes, for a region's colors), *Limits*
+  (facial hair is only None), *Facts* (the jobs, regions and cities there are)
+  and *Why*. **As**, over the view, shows the people of a job or a city; a
+  click on one shows which policy set each thing about them.
 - **Animations** -- the clips the game plays by name. The six built-in ones
   (idle, walk, run, jump, fall, land) are keyed in code and only watched here.
   **Bring in motion files...** takes one or more Mixamo motion files (COLLADA,

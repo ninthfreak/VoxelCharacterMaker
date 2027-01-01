@@ -10,7 +10,7 @@ extends RefCounted
 ##      {"id": "city", "name": "City", "in": "region", "values": [{"id": "frostport", "name": "Frostport", "in": "north"}]}]
 ## A kind may be "in" one before it, each value in one of that one's: a city given gives its region.
 ##
-## An archetype is {"name", "links": [{"policy": id, "off": true}]}, the top of the list first. Each thing about a person
+## An archetype (GameFile.archetypes) is {"name", "links": [{"policy": id, "off": true}]}, the top of the list first. Each thing about a person
 ## is settled on its own, in order (facts, Archetype.ASPECTS, kit slots): of the policies in force that say it, the one
 ## nearest the top wins. What none says is as a new character has it.
 ##
@@ -19,6 +19,9 @@ extends RefCounted
 ##
 ## It makes no shape, so it has no twin in lowpoly/.
 
+## The kinds of fact a game starts with, none with a value yet. Region before job, so that a region can have a mix of jobs.
+const STARTER_FACTS := [{"id": "region", "name": "Region", "values": []}, {"id": "city", "name": "City", "in": "region", "values": []},
+	{"id": "job", "name": "Job", "values": []}]
 const KIT := 1000                    ## the kit's place in the order things are settled: after every aspect
 
 
@@ -55,6 +58,14 @@ static func clean_facts(raw: Variant) -> Array:
 
 static func _name(entry: Dictionary) -> String:
 	return String(entry["name"]) if entry.get("name") is String and not String(entry["name"]).is_empty() else String(entry["id"])
+
+
+## The ids of a kind's values: [] if there is no such kind.
+static func values_of(kinds: Array, id: String) -> Array:
+	for kind in kinds:
+		if kind["id"] == id:
+			return (kind["values"] as Array).map(func(v: Dictionary) -> String: return v["id"])
+	return []
 
 
 static func _value(kind: Dictionary, id: String) -> Dictionary:
@@ -98,7 +109,7 @@ static func _given(kinds: Array, given: Dictionary) -> Dictionary:
 
 # --------------------------------------------------------------- archetypes --
 
-static func clean_casts(data: Dictionary) -> Dictionary:
+static func clean_archetypes(data: Dictionary) -> Dictionary:
 	var out := {}
 	for key in data:
 		if not data[key] is Dictionary:
@@ -116,7 +127,7 @@ static func clean_casts(data: Dictionary) -> Dictionary:
 # ----------------------------------------------------------------- the roll --
 
 ## Where a thing a target asks about stands in the order; past the kit for what is never settled.
-static func _place(key: String) -> int:
+static func place_of(key: String) -> int:
 	if Archetype.ASPECTS.has(key):
 		return Archetype.ASPECTS.find(key)
 	if HairSettings.KEYS.has(key):
@@ -136,7 +147,7 @@ static func _in_force(p: CharacterPolicy, at: int, known: Dictionary, c: Charact
 			return false
 	var when: Dictionary = p.target["when"].duplicate()
 	for key in when:
-		if _place(key) >= at:
+		if place_of(key) >= at:
 			return false
 	if when.has(Archetype.HAIR):
 		var hair := c.hair_chosen()
@@ -160,13 +171,13 @@ static func _in_force_for_fact(p: CharacterPolicy, known: Dictionary, settled: D
 ## A person: {"who": the character, "facts": {kind: value}, "why": {thing: {"by": the policy that won ("" for none),
 ## "beat": those in force that said it too, "limits": those that thinned it, "came": what it came out as}}}. The things are
 ## "fact:job", an aspect, "kit:hat". A fact's "by" may also be "given". {} if there is no such archetype.
-static func roll(w: GameFile, cast_id: String, number: int, given: Dictionary = {}) -> Dictionary:
-	if not w.casts.has(cast_id):
+static func roll(w: GameFile, archetype_id: String, number: int, given: Dictionary = {}) -> Dictionary:
+	if not w.archetypes.has(archetype_id):
 		return {}
 	for problem in wrong_facts(w.facts, given):
-		push_warning("rolling %s: %s" % [cast_id, problem])
+		push_warning("rolling %s: %s" % [archetype_id, problem])
 	var policies: Array[CharacterPolicy] = []               # in force or not, the top of the list first
-	for link in w.casts[cast_id]["links"]:
+	for link in w.archetypes[archetype_id]["links"]:
 		if not link.has("off") and w.policies.has(link["policy"]):
 			policies.append(w.policies[link["policy"]])
 	var own := w.hair_styles
@@ -190,7 +201,7 @@ static func roll(w: GameFile, cast_id: String, number: int, given: Dictionary = 
 			why["fact:" + id] = _reason(said, [], came)
 		settled[id] = true
 
-	var c := CharacterDef.create("%s_%d" % [cast_id, number], w.casts[cast_id]["name"])
+	var c := CharacterDef.create("%s_%d" % [archetype_id, number], w.archetypes[archetype_id]["name"])
 	for at in Archetype.ASPECTS.size():
 		var aspect: String = Archetype.ASPECTS[at]
 		if c.body_child and Archetype.CHILD_HAS_NO.has(aspect):
@@ -234,6 +245,8 @@ static func roll(w: GameFile, cast_id: String, number: int, given: Dictionary = 
 				continue
 			var chose := _palette(item, piece, now, rng)
 			if slot["at"] == Archetype.WORN:
+				if c.worn.any(func(e: Dictionary) -> bool: return e["item"] == item.id):
+					continue                             # boots of a uniform, and boots for everybody: one pair
 				c.worn.append({"item": item.id, "palette": chose[0]})
 			else:
 				c.set(Archetype.PLACES[slot["at"]][0], item.id)
@@ -284,7 +297,7 @@ static func _pieces(w: GameFile, pieces: Array) -> Array:
 static func _palette(item: GarmentItem, piece: Dictionary, in_force: Array, rng: RandomNumberGenerator) -> Array:
 	var allowed: Array = (piece.get("palettes", []) as Array).filter(item.has_palette)
 	if allowed.is_empty():
-		allowed = item.palettes.keys()
+		allowed = item.palette_names()               # (by name: a file read back has them in another order)
 	for p in in_force:
 		var narrowed := allowed.filter(func(name: String) -> bool: return p.palettes.has(name))
 		if not narrowed.is_empty():
@@ -298,7 +311,7 @@ static func _palette(item: GarmentItem, piece: Dictionary, in_force: Array, rng:
 
 const GROUP := "group"               ## the fact that stands for the group a person landed in
 
-## The archetypes of before (Archetype: groups under groups, with rules) as policies: {"policies", "casts", "facts"}, as a
+## The archetypes of before (Archetype: groups under groups, with rules) as policies: {"policies", "archetypes", "facts"}, as a
 ## file holds them. An archetype keeps its id, which the game asks for. A group is a policy; each condition its rules
 ## have is a policy of its own; the group a roll landed in is a fact, with the same odds.
 static func from_archetypes(all: Dictionary) -> Dictionary:
@@ -307,13 +320,15 @@ static func from_archetypes(all: Dictionary) -> Dictionary:
 	var policies := {}
 	var made := {}                                         # group -> its policies, the one that wins first
 	var leaves := {}                                       # group -> {group a roll of it may land in: how often}
-	var tree := false
+	var ends := {}                                         # the groups a roll can land in: with one, there is no fact to tell
 	for id in ids:
 		leaves[id] = _leaves(all, all[id])
-		tree = tree or not (all[id] as Archetype).parent.is_empty()
+		if not (all[id] as Archetype).parent.is_empty():
+			ends.merge(leaves[id])
+	var tree := ends.size() > 1
 	for id in ids:
 		var a: Archetype = all[id]
-		var facts := {} if a.parent.is_empty() else {GROUP: leaves[id].keys()}
+		var facts := {} if a.parent.is_empty() or not tree else {GROUP: leaves[id].keys()}
 		made[id] = {"instead": [], "base": id, "limits": []}
 		policies[id] = {"name": a.name, "target": {"facts": facts}, "people": a.people, "kit": a.kit, "palettes": a.palettes}
 		for i in a.rules.size():
@@ -336,7 +351,7 @@ static func from_archetypes(all: Dictionary) -> Dictionary:
 				limit.erase("when")
 				policies[into]["limits"].append(limit)
 			policies[into]["name"] = "%s, when %s" % [a.name, when_words(rule["when"])]
-	var casts := {}
+	var archetypes := {}
 	for id in ids:
 		var a: Archetype = all[id]
 		var near: Array = []                                  # the groups it takes from and those under it, the deepest first
@@ -356,12 +371,12 @@ static func from_archetypes(all: Dictionary) -> Dictionary:
 			for entry in near:
 				var of: Variant = made[entry[1]][part]
 				order.append_array(of if of is Array else [of])
-		casts[id] = {"name": a.name, "links": order.map(func(p: String) -> Dictionary: return {"policy": p})}
+		archetypes[id] = {"name": a.name, "links": order.map(func(p: String) -> Dictionary: return {"policy": p})}
 	var groups: Array = []                                  # those a roll can land in
 	for id in ids:
 		if leaves[id].has(id):
 			groups.append({"id": id, "name": all[id].name, "common": 4})
-	return {"policies": policies, "casts": casts, "facts": [{"id": GROUP, "name": "Group", "values": groups}] if tree else []}
+	return {"policies": policies, "archetypes": archetypes, "facts": [{"id": GROUP, "name": "Group", "values": groups}] if tree else []}
 
 
 static func _leaves(all: Dictionary, group: Archetype) -> Dictionary:

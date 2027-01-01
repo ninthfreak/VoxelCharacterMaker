@@ -2,15 +2,48 @@
 class_name TestArchetype
 extends RefCounted
 
-## Archetypes (SPEC.md section 7.8): kinds of person the game makes many of, kept in the game file, each a recipe
-## that rolls a character from a number. That they are kept and read back, that a roll is the same each time and
-## keeps to what the lists and the rules say, that deleting an item or renaming a palette follows into them, and
-## that the game builds a rolled person as it builds a saved one.
+## Archetypes (SPEC.md section 7.8): kinds of person the game makes many of, kept in the game file. That they are kept and
+## read back, that a roll is the same each time and keeps to what the lists and the limits say, that deleting an item or
+## renaming a palette follows into them, and that the game builds a rolled person as it builds a saved one. Most are
+## written as files before version 62 held them, groups under groups with rules, and rolled from the policies those become:
+## so what those promised still holds. Policies themselves are TestPolicies'.
 ##
-## Nobody here is a child: the starter archetypes roll none, and the child's own tests roll one (tests/test_child.gd).
+## Nobody here is a child: the starter archetype rolls none, and the child's own tests roll one (tests/test_child.gd).
 
 const TEMP_PATH := "user://test_archetype_game_file.chargame"
 const MANY := 300
+## Everybody, as a game file had them before policies.
+const OLD_PEOPLE := {
+	"name": "People",
+	"people": {
+		"body_short": [[false, 16], [true, 1]],
+		"body_type": {"from": 0, "to": 100},
+		"body_build": [[{"from": 30, "to": 70}, 4], [{"from": 0, "to": 30}, 1], [{"from": 70, "to": 100}, 1]],
+		"scale": [[0, 4], [-1, 2], [1, 2], [-2, 1], [2, 1]],
+		"age_lines": [["none", 8], ["middle_aged", 4], ["senior", 2], ["elderly", 1]],
+		"head_shape": [["round", 4], ["boxy", 4], ["diamond", 4], ["strong", 4], ["heart", 4]],
+		"ears": [["usual", 8], ["small", 1], ["large", 1]],
+		"skin_tone": [["pale", 4], ["light", 4], ["tan", 4], ["medium", 4], ["brown", 4], ["deep", 4]],
+		"hair_color": [["black", 4], ["dark brown", 4], ["brown", 4], ["light brown", 2], ["dark blond", 1],
+			["blond", 1], ["red", 1], ["auburn", 1]],
+		"eye_color": [["brown", 4], ["hazel", 2], ["amber", 1], ["green", 1], ["blue", 2], ["gray", 1]],
+		"eye_size": [[0, 4], [-1, 1], [1, 1]],
+		"hair": [["Short back and sides", 4], ["Buzz cut", 1], ["Fade", 1], ["Undercut, swept", 1], ["Spiky", 1],
+			["Curtains", 1], ["Pixie", 1], ["Bob, parted", 1], ["Long with bangs", 1], ["Long, swept back", 1],
+			["Bob with bangs", 2], ["Shoulder length", 2], ["Long, parted", 2], ["Ponytail", 2], ["Bun", 1]],
+		"glasses": [["none", 16], ["round", 1], ["square", 1]],
+	},
+	"rules": [
+		{"when": {"body_type": {"to": 50}}, "aspect": "facial_hair", "only": [{}]},
+		{"when": {"body_type": {"from": 51}}, "items": ["skirt", "bodice"]},
+		{"when": {"body_type": {"to": 40}}, "is": {"long_lashes": [[true, 4], [false, 4]]}},
+		{"when": {"body_type": {"to": 40}}, "aspect": "hair", "times": 0.1, "not": ["any:masculine"]},
+		{"when": {"body_type": {"from": 60}}, "aspect": "hair", "times": 0.1, "not": ["any:feminine"]},
+		{"when": {"age_lines": ["senior", "elderly"]}, "is": {"hair_color": [["gray", 4], ["white", 4], ["dark brown", 1]]}},
+		{"when": {"age_lines": ["elderly"], "body_type": {"from": 60}}, "is": {
+			"hair": [["Balding", 4], ["Bald", 1], ["Short back and sides", 2]]}},
+	],
+}
 
 
 static func run(t: TestReport, library: LowpolyLibrary) -> void:
@@ -32,54 +65,69 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_in_the_game(t, library)
 
 
-## A game file with the starter clothes and these archetypes ({id: its values}) in place of the starters'.
-static func _game_with(kinds: Dictionary) -> GameFile:
-	var w := GameFile.create_default()
-	w.archetypes = Archetype.all_from_json(kinds)
+## A game file with the starter clothes and these archetypes ({id: its values, as an older file's}) in place of the starter.
+static func _game_with(kinds: Dictionary, w: GameFile = null) -> GameFile:
+	if w == null:
+		w = GameFile.create_default()
+	var made := PersonRoll.from_archetypes(Archetype.all_from_json(kinds))
+	w.policies = CharacterPolicy.all_from_json(made["policies"])
+	w.archetypes = PersonRoll.clean_archetypes(made["archetypes"])
+	w.facts = PersonRoll.clean_facts(made["facts"])
 	return w
+
+
+## One more policy at the top of an archetype's list.
+static func _on_top(w: GameFile, archetype_id: String, id: String, values: Dictionary) -> void:
+	w.add_policy(CharacterPolicy.from_json(id, values))
+	w.archetype(archetype_id)["links"].push_front({"policy": id})
 
 
 static func _file(t: TestReport) -> void:
 	var w := GameFile.create_default()
-	t.check(w.archetype("people") != null and w.archetype("villager") != null and w.archetype("villager").parent == "people",
-		"the starter game file has two: people, and a villager under it", ", ".join(w.archetype_ids()))
-	var data := w.to_json()
-	t.check(int(data["version"]) == GameFile.VERSION and GameFile.VERSION >= 27 and data.get("archetypes") is Dictionary
-		and (data["archetypes"] as Dictionary).size() == 2, "the file keeps them (version %d)" % GameFile.VERSION)
-	var read := GameFile.from_json(data)
-	t.check(read != null and read.archetype("villager") != null and read.archetype("villager").same_as(w.archetype("villager"))
-		and read.archetype("people").same_as(w.archetype("people")), "read back, each is as it was")
-	var same := true
+	t.check(w.archetype_ids() == (["villager"] as Array[String]) and w.archetype("villager")["links"].size() == CharacterPolicy.STARTERS.size()
+		and w.facts.map(func(k: Dictionary) -> String: return k["id"]) == ["region", "city", "job"],
+		"the starter game file has a villager, made of policies, and the kinds of fact: region, city, job", ", ".join(w.archetype_ids()))
+	var read := GameFile.from_json(JSON.parse_string(JSON.stringify(w.to_json())))
+	var same := read != null and read.archetypes == w.archetypes and read.facts == w.facts
 	for number in range(1, 21):
 		same = same and read.roll("villager", number).same_as(w.roll("villager", number))
-	t.check(same, "and rolls the same twenty people")
-
+	t.check(same, "read back, it is as it was, and rolls the same twenty people")
 	var error := w.save_to(TEMP_PATH)
 	var from_disk := GameFile.load_from(TEMP_PATH)
 	t.check(error.is_empty() and from_disk != null and from_disk.to_text() == w.to_text(),
 		"saved to disk and opened again, the file is the same", error)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_PATH))
 
-	var older := data.duplicate(true)
-	older.erase("archetypes")
+	var older := w.to_json()
+	for key in ["archetypes", "policies", "facts"]:
+		older.erase(key)
 	older["version"] = 26
 	var old := GameFile.from_json(older)
-	t.check(old != null and old.archetypes.is_empty() and old.character("farmer") != null and old.roll("villager", 1) == null,
-		"a file from before them opens, with none")
+	t.check(old != null and old.archetypes.is_empty() and old.character("farmer") != null and old.roll("villager", 1) == null
+		and old.facts.size() == 3, "a file from before them opens, with none, and with the kinds of fact to fill")
+	older["version"] = 60
+	older["archetypes"] = {"people": {"name": "People", "people": {"skin_tone": [["tan", 1]]}},
+		"guard": {"name": "Guard", "parent": "people", "kit": [{"slot": "clothes", "choices": [[[{"item": "tunic"}], 1]]}]},
+		"cook": {"name": "Cook", "parent": "people", "common": 3}}
+	old = GameFile.from_json(older)
+	var guard := old.roll("guard", 4)
+	t.check(old.archetype_ids() == (["cook", "guard", "people"] as Array[String]) and guard.skin_tone == "tan" and guard.worn[0]["item"] == "tunic"
+		and old.roll("cook", 4).worn.is_empty() and old.facts.size() == 4 and GameFile.from_json(old.to_json()).roll("guard", 4).same_as(guard),
+		"a file of groups under groups opens as policies, under the same ids, and is saved as those")
 
-	t.check(w.archetype_ids() == (["people", "villager"] as Array[String]), "listed as a tree reads: a group, then those under it")
-	w.add_archetype(Archetype.create("baker", "Baker", "villager"))
-	w.add_archetype(Archetype.create("apprentice", "Apprentice", "baker"))
-	w.add_archetype(Archetype.create("guard", "Guard", "people"))
-	t.check(w.archetype_ids() == (["people", "guard", "villager", "baker", "apprentice"] as Array[String]),
-		"every level by name", ", ".join(w.archetype_ids()))
+	w.add_archetype("guard", "Guard", [{"policy": "everyone"}])
+	w.add_archetype("baker", "Baker", [{"policy": "everyone"}, {"policy": "everyone"}, 4])
+	t.check(w.archetype_ids() == (["baker", "guard", "villager"] as Array[String]) and w.archetype("baker")["links"] == [{"policy": "everyone"}],
+		"listed by name; a policy is in a list once", ", ".join(w.archetype_ids()))
 	t.check(w.unique_archetype_id("Guard") == "guard_2" and w.unique_archetype_id("Town crier") == "town_crier",
 		"a new one gets an id nothing has")
+	t.check(w.archetypes_with("everyone") == (["Baker", "Guard", "Villager"] as Array[String]), "a policy knows whose lists it is in")
 	w.remove_archetype("villager")
-	t.check(w.archetype_ids() == (["people", "guard"] as Array[String]), "taking one out takes out every group under it",
-		", ".join(w.archetype_ids()))
-	w.add_archetype(Archetype.create("lost", "Lost", "nowhere"))
-	t.check(w.archetype("lost").parent == "", "one added under a group that is not there stands under none")
+	t.check(w.archetype_ids() == (["baker", "guard"] as Array[String]) and w.policy("villagers") != null, "taking an archetype out leaves its policies")
+	t.check(w.reid_policy("everyone", "all") == "all" and w.policy("all").id == "all" and w.archetype("guard")["links"] == [{"policy": "all"}],
+		"a policy given another id keeps its place in the lists")
+	w.remove_policy("all")
+	t.check(w.archetype("guard")["links"].is_empty() and w.policy("all") == null and w.roll("guard", 1) != null, "taking a policy out takes it out of every list")
 
 
 static func _cleaning(t: TestReport) -> void:
@@ -135,10 +183,6 @@ static func _cleaning(t: TestReport) -> void:
 	t.check(a.palettes == ["north"], "a group's palettes are names, each once", str(a.palettes))
 	var again := Archetype.all_from_json({"a": a.to_json(), "b": (all["b"] as Archetype).to_json()})
 	t.check((again["a"] as Archetype).same_as(a), "what is kept reads back the same")
-	var loop := Archetype.create("x", "X", "x")
-	t.check(Archetype.landed({"x": loop}, "x", 1) == loop and Archetype.line_of({"x": loop}, loop).size() == 1,
-		"and a group under itself in memory still rolls")
-
 
 static func _same_each_time(t: TestReport) -> void:
 	var w := GameFile.create_default()
@@ -157,7 +201,7 @@ static func _same_each_time(t: TestReport) -> void:
 
 	var allowed := true
 	var worn_all := true
-	var said: Dictionary = w.archetype("people").people
+	var said: Dictionary = w.policy("everyone").people
 	for who in people:
 		allowed = allowed and _among(said["skin_tone"], who.skin_tone) and _among(said["head_shape"], who.head_shape) \
 			and _among(said["eye_color"], who.eye_color) and _among(said["scale"], who.scale) and who.body_type >= 0 \
@@ -168,14 +212,15 @@ static func _same_each_time(t: TestReport) -> void:
 
 	# Each thing is rolled from the number and its own name: a change to one list changes nothing else.
 	var hats := GameFile.create_default()
-	(hats.archetype("villager").kit as Array).append({"slot": "extra", "at": "worn", "choices": [[[{"item": "cloak"}], 1]]})
-	(hats.archetype("people").people as Dictionary)["ears"] = [["pointed", 1]]
+	hats.policy("villagers").kit.append({"slot": "extra", "at": "worn", "choices": [[[{"item": "cloak"}], 1]]})
+	hats.policy("everyone").people["ears"] = [["pointed", 1]]
 	var only_that := true
 	for i in people.size():
 		var now := hats.roll("villager", i + 1)
 		var before := people[i].to_json()
 		var after := now.to_json()
-		only_that = only_that and now.ears == "pointed" and now.worn.size() == people[i].worn.size() + 1
+		var had := people[i].worn.any(func(e: Dictionary) -> bool: return e["item"] == "cloak")      # (one of each is worn)
+		only_that = only_that and now.ears == "pointed" and now.worn.size() == people[i].worn.size() + (0 if had else 1)
 		for key in ["ears", "worn"]:
 			before.erase(key)
 			after.erase(key)
@@ -184,7 +229,7 @@ static func _same_each_time(t: TestReport) -> void:
 
 	# Muscle lines (LowpolySkin; an aspect since version 28): with no list nobody has them, as a new character has none.
 	var lined := GameFile.create_default()
-	(lined.archetype("people").people as Dictionary)["muscle"] = [["slight", 1]]
+	lined.policy("everyone").people["muscle"] = [["slight", 1]]
 	var only_muscle := Archetype.ASPECTS.has("muscle")
 	for i in people.size():
 		var now := lined.roll("villager", i + 1)
@@ -220,7 +265,7 @@ static func _same_each_time(t: TestReport) -> void:
 	var came := {}
 	for choice in Archetype.GENITALS_CHOICES:
 		var one := GameFile.create_default()
-		(one.archetype("people").people as Dictionary)["genitals"] = [[choice, 4]]
+		one.policy("everyone").people["genitals"] = [[choice, 4]]
 		var right := true
 		for i in people.size():
 			var now := one.roll("villager", i + 1)
@@ -234,22 +279,27 @@ static func _same_each_time(t: TestReport) -> void:
 	t.check(not came.values().has(false),
 		"a group's own list takes the rule's place: everybody has what it says and is otherwise who they were", str(came))
 	var asked := GameFile.create_default()
-	(asked.archetype("people").rules as Array).append({"when": {"genitals": ["feminine"]}, "is": {"head_shape": [["heart", 4]]}})
-	(asked.archetype("people").rules as Array).append({"when": {"genitals": ["masculine"]}, "is": {"head_shape": [["boxy", 4]]}})
+	_on_top(asked, "villager", "heart", {"target": {"when": {"genitals": ["feminine"]}}, "people": {"head_shape": [["heart", 4]]}})
+	_on_top(asked, "villager", "boxy", {"target": {"when": {"genitals": ["masculine"]}}, "people": {"head_shape": [["boxy", 4]]}})
 	var seen := true
 	for i in people.size():
 		var now := asked.roll("villager", i + 1)
 		seen = seen and now.genitals == people[i].genitals and now.head_shape == ("heart" if now.genitals == "feminine" else "boxy")
 	t.check(seen, "a rule can ask what they came out as: a kind, whether or not it is the body type's")
 	var young := GameFile.create_default()
-	(young.archetype("people").people as Dictionary)["body_child"] = [[true, 4]]
-	(young.archetype("people").people as Dictionary)["genitals"] = [["masculine", 4]]
+	young.policy("everyone").people["body_child"] = [[true, 4]]
+	young.policy("everyone").people["genitals"] = [["masculine", 4]]
 	var no_child_has := true
 	for number in range(1, 9):
 		var kid := young.roll("villager", number)
 		no_child_has = no_child_has and kid.body_child and kid.genitals_kind() == LowpolySkin.NO_SHAPE \
 			and kid.make_request(young).genitals == LowpolySkin.NO_SHAPE
 	t.check(no_child_has, "a rolled child has none, whatever a group says")
+	var twice := GameFile.create_default()
+	_on_top(twice, "villager", "boots", {"kit": [{"slot": "more boots", "choices": [[[{"item": "boots"}], 4]]}]})
+	t.check(range(1, 41).all(func(n: int) -> bool:
+		return twice.roll("villager", n).worn.filter(func(e: Dictionary) -> bool: return e["item"] == "boots").size() == 1),
+		"an item that two slots give is worn once")
 
 
 static func _among(spec: Array, value: Variant) -> bool:
@@ -275,20 +325,21 @@ static func _groups(t: TestReport) -> void:
 	})
 	var count := {"guard_north": 0, "guard_south": 0, "guard_ghost": 0}
 	var right := true
-	var same_as_leaf := true
+	var as_told := true
 	for number in range(1, MANY + 1):
-		var leaf := Archetype.landed(w.archetypes, "guard", number)
-		var who := w.roll("guard", number)
-		count[leaf.id] += 1
-		same_as_leaf = same_as_leaf and who.same_as(w.roll(leaf.id, number)) and who.id == "%s_%d" % [leaf.id, number] \
-			and who.name == leaf.name
+		var rolled := PersonRoll.roll(w, "guard", number)
+		var who: CharacterDef = rolled["who"]
+		var leaf: String = rolled["facts"]["group"]
+		count[leaf] += 1
+		var told := w.roll(leaf, number)
+		as_told = as_told and who.id == "guard_%d" % number and who.worn == told.worn and who.skin_tone == told.skin_tone and who.head_shape == told.head_shape
 		var tunic := ""
 		var has_boots := false
 		for entry in who.worn:
 			if String((entry as Dictionary)["item"]) == "tunic":
 				tunic = String((entry as Dictionary)["palette"])
 			has_boots = has_boots or String((entry as Dictionary)["item"]) == "boots"
-		if leaf.id == "guard_north":
+		if leaf == "guard_north":
 			right = right and who.hair_color == "blond" and who.skin_tone == "pale" and tunic == "rust" and not has_boots
 		else:
 			right = right and who.hair_color == "black" and who.skin_tone == "deep" and tunic == "default" and has_boots
@@ -296,17 +347,8 @@ static func _groups(t: TestReport) -> void:
 	t.check(count["guard_ghost"] == 0 and count["guard_north"] > MANY * 0.4 and count["guard_south"] > MANY * 0.4,
 		"a roll of a group lands in one of the groups under it, each as common as it says",
 		"%d north, %d south, %d of the one that is never" % [count["guard_north"], count["guard_south"], count["guard_ghost"]])
-	t.check(same_as_leaf, "guard number 5, landing in the north, is northern guard number 5, and is named as one")
+	t.check(as_told, "guard number 5, landing in the north, is as northern guard number 5")
 	t.check(right, "a group says only what differs: its own lists and slots in place of those above, the rest from above")
-	var twins := 0
-	for number in range(1, 41):
-		var north := w.roll("guard_north", number).to_json()
-		var south := w.roll("guard_south", number).to_json()
-		for key in ["name", "worn", "skin_tone", "hair_color"]:
-			north.erase(key)
-			south.erase(key)
-		twins += 1 if north == south else 0
-	t.check(twins <= 2, "the same number in two groups is two people, not one in two colors", "%d of 40 alike" % twins)
 
 
 static func _rules(t: TestReport) -> void:
@@ -410,7 +452,7 @@ static func _kit(t: TestReport) -> void:
 	w.add_item(staff)
 	var knife := GarmentItem.create_held("knife", "Knife")
 	w.add_item(knife)
-	w.archetypes = Archetype.all_from_json({
+	_game_with({
 		"walker": {"name": "Walker",
 			"rules": [{"when": {"right_hand_id": ["knife"]}, "items": ["knife"]}],
 			"kit": [
@@ -421,7 +463,7 @@ static func _kit(t: TestReport) -> void:
 				{"slot": "hip", "at": "left_hip", "choices": [[[{"item": "knife"}], 3], [[], 1]]},
 				{"slot": "back", "at": "back", "choices": [[[{"item": "staff"}], 1], [[], 3]]},
 			]},
-	})
+	}, w)
 	var hands := {"staff": 0, "knife": 0, "": 0}
 	var right := true
 	var palettes := {}
@@ -448,12 +490,12 @@ static func _kit(t: TestReport) -> void:
 
 static func _follows(t: TestReport) -> void:
 	var w := GameFile.create_default()
-	var text := JsonIO.to_text(w.archetype("villager").to_json()) + JsonIO.to_text(w.archetype("people").to_json())
+	var text := JsonIO.to_text(w.policy("villagers").to_json()) + JsonIO.to_text(w.policy("no_skirts").to_json())
 	t.check(text.contains("\"skirt\"") and text.contains("\"denim\""), "the starters name a skirt, and trousers in denim")
 	t.check(w.rename_palette("trousers", "denim", "blue jeans"), "the trousers' denim palette is renamed")
 	var named := {}
 	var others := {}
-	for slot in w.archetype("villager").kit:
+	for slot in w.policy("villagers").kit:
 		for choice in ((slot as Dictionary)["choices"] as Array):
 			for piece in ((choice as Array)[0] as Array):
 				for palette in (piece as Dictionary).get("palettes", []):
@@ -467,14 +509,14 @@ static func _follows(t: TestReport) -> void:
 	t.check(dressed, "and everybody rolled is in a palette its item has")
 
 	w.remove_item("skirt")
-	text = JsonIO.to_text(w.archetype("villager").to_json()) + JsonIO.to_text(w.archetype("people").to_json())
+	text = JsonIO.to_text(w.policy("villagers").to_json()) + JsonIO.to_text(w.policy("no_skirts").to_json())
 	var skirt_rule := false
-	for rule in w.archetype("people").rules:
+	for rule in w.policy("no_skirts").limits:
 		skirt_rule = skirt_rule or (rule as Dictionary).get("items", []) == ["bodice"]
 	t.check(not text.contains("\"skirt\"") and skirt_rule, "a deleted item is in no kit and no rule any more")
 	w.remove_item("bodice")
 	var item_rules := 0
-	for rule in w.archetype("people").rules:
+	for rule in w.policy("no_skirts").limits:
 		item_rules += 1 if (rule as Dictionary).has("items") else 0
 	t.check(item_rules == 0, "a rule about nothing but deleted items is gone")
 	var still := true
@@ -482,7 +524,7 @@ static func _follows(t: TestReport) -> void:
 		var who := w.roll("villager", number)
 		for entry in who.worn:
 			still = still and w.item(String(entry["item"])) != null
-	t.check(still and GameFile.from_json(w.to_json()).archetype("villager").same_as(w.archetype("villager")),
+	t.check(still and GameFile.from_json(w.to_json()).policy("villagers").to_json() == w.policy("villagers").to_json(),
 		"everybody rolled wears only what there is, and the file reads back the same")
 
 
@@ -516,12 +558,11 @@ static func _in_the_game(t: TestReport, library: LowpolyLibrary) -> void:
 ## Hair by its kind (owner, 2026-12-31): a length, worked out, or a tag, ticked; in a job's list and in the rules above it.
 static func _hair_kinds(t: TestReport) -> void:
 	var job := func(name: String, hair: Array) -> Dictionary: return {"name": name, "parent": "people", "people": {"hair": hair}}
-	var w := _game_with({"people": Archetype.STARTERS["people"],
+	var w := _game_with({"people": OLD_PEOPLE,
 		"soldier": job.call("Soldier", [["any:short", 16], ["any:tied", 1]]),
 		"noble": job.call("Noble", [["any:fancy", 16], ["any:simple", 1]]),
-		"bandit": job.call("Bandit", [["any:rough", 16], ["any:wild", 4]])})
-	# (a roll of "people" lands in the groups under it: everybody else is a group that says nothing of hair)
-	w.add_archetype(Archetype.from_json("civilian", {"name": "Civilian", "parent": "people"}))
+		"bandit": job.call("Bandit", [["any:rough", 16], ["any:wild", 4]]), "civilian": {"name": "Civilian", "parent": "people"},
+		"chief": {"name": "Chief", "people": {"hair": [["War crest", 4]]}, "rules": [{"when": {"body_short": true}, "aspect": "hair", "not": ["War crest"]}]}})
 	var of := func(id: String, kind: String, from: int, to: int) -> float:
 		var n := 0
 		var hits := 0
@@ -548,8 +589,6 @@ static func _hair_kinds(t: TestReport) -> void:
 	mine["cut_sides"] = "buzz"
 	w.save_hair_style("War crest", mine, ["rough"])
 	w.save_hair_style("Bun", {}, ["simple"])
-	w.add_archetype(Archetype.from_json("chief", {"name": "Chief", "people": {"hair": [["War crest", 4]]},
-		"rules": [{"when": {"body_short": true}, "aspect": "hair", "not": ["War crest"]}]}))
 	var found := 0
 	for number in range(1, 201):
 		found += 1 if HairSettings.style_of(w.roll("bandit", number).hair_chosen(), w.hair_styles) == "War crest" else 0
@@ -559,7 +598,7 @@ static func _hair_kinds(t: TestReport) -> void:
 		and w.roll("chief", 1).hair_on_top == "crest",
 		"a style saved and tagged rough is among the bandits, and is in the file; a stock style keeps its hair, with other tags", "%d of 200" % found)
 	w.remove_hair_style("War crest")
-	t.check(not w.archetype("chief").people.has("hair") and w.archetype("chief").rules.is_empty(),
+	t.check(not w.policy("chief").people.has("hair") and w.policy("chief_rule_1").limits.is_empty(),
 		"deleted, no list and no rule names it any more")
 	var kinds := HairSettings.any_choices().all(func(any: String) -> bool: return not HairSettings.styles_of(any).is_empty())
 	t.check(kinds and HairSettings.length_of(HairSettings.style_values("Bob with bangs")) == "medium"

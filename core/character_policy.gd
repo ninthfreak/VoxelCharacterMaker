@@ -4,7 +4,7 @@ extends RefCounted
 
 ## A policy: one thing that is so of some people (owner, 2026-12-31, a sysadmin: "something almost like Group Policy
 ## objects in Active Directory"; SPEC.md section 7.8). It has a target and sets one thing or many. An archetype is an
-## ordered list of links to policies (GameFile.casts); a policy is kept once and may be linked in several. What a list
+## ordered list of links to policies (GameFile.archetypes); a policy is kept once and may be linked in several. What a list
 ## makes of a person is PersonRoll's.
 ##
 ##   target    {"facts": {"job": ["miner", "guard"]}, "when": {"body_type": {"from": 51}}}: everything named must hold.
@@ -18,6 +18,61 @@ extends RefCounted
 ##   mix       {fact: [[value, how common], ...]}: the facts the game did not give
 ##   limits    choices made less common, whichever policy sets them: {"aspect", "not" or "only", "times"} or {"items",
 ##             "times"} (Archetype.RULE_TIMES; no times is never). These do not compete: every one in force counts
+
+## A new game's: a villager, in the starter clothes, made of policies that another archetype can link too. How common a
+## choice is, is one of the editor's five steps (HowCommon: 1 rare, 2 less, 4 usual, 8 more, 16 most).
+const STARTER_ARCHETYPES := {"villager": {"name": "Villager", "links": [{"policy": "old_gray"}, {"policy": "old_men"}, {"policy": "lashes"},
+	{"policy": "no_beards"}, {"policy": "no_skirts"}, {"policy": "women_hair"}, {"policy": "men_hair"}, {"policy": "villagers"}, {"policy": "everyone"}]}}
+const STARTERS := {
+	"old_gray": {"name": "Gray hair when old", "target": {"when": {"age_lines": ["senior", "elderly"]}},
+		"people": {"hair_color": [["gray", 4], ["white", 4], ["dark brown", 1]]}},
+	"old_men": {"name": "Thin hair on old men", "target": {"when": {"age_lines": ["elderly"], "body_type": {"from": 60, "to": 100}}},
+		"people": {"hair": [["Balding", 4], ["Bald", 1], ["Short back and sides", 2]]}},
+	"lashes": {"name": "Long lashes on women", "target": {"when": {"body_type": {"from": 0, "to": 40}}},
+		"people": {"long_lashes": [[true, 4], [false, 4]]}},
+	"no_beards": {"name": "No beards on women", "target": {"when": {"body_type": {"from": 0, "to": 50}}},
+		"limits": [{"aspect": "facial_hair", "only": [{}]}]},
+	"no_skirts": {"name": "No skirts on men", "target": {"when": {"body_type": {"from": 51, "to": 100}}},
+		"limits": [{"items": ["skirt", "bodice"]}]},
+	"women_hair": {"name": "Women's hair", "target": {"when": {"body_type": {"from": 0, "to": 40}}},
+		"limits": [{"aspect": "hair", "times": 0.1, "not": ["any:masculine"]}]},
+	"men_hair": {"name": "Men's hair", "target": {"when": {"body_type": {"from": 60, "to": 100}}},
+		"limits": [{"aspect": "hair", "times": 0.1, "not": ["any:feminine"]}]},
+	"villagers": {"name": "Villager clothes",
+		"people": {"facial_hair": [[{}, 8],
+			[{"mustache": "stubble", "sideburns": "stubble", "goatee": "stubble", "cheeks": "stubble"}, 2],
+			[{"mustache": "short", "sideburns": "short", "goatee": "short", "cheeks": "short"}, 2],
+			[{"mustache": "medium"}, 1]]},
+		"kit": [
+			{"slot": "clothes", "choices": [
+				[[{"item": "tunic"}, {"item": "trousers", "palettes": ["default", "charcoal"]}], 4],
+				[[{"item": "shirt", "palettes": ["default"]}, {"item": "trousers", "palettes": ["default", "denim"]},
+					{"item": "suspenders", "palettes": ["default"]}], 2],
+				[[{"item": "shirt"}, {"item": "trousers", "palettes": ["denim"]}, {"item": "bib", "palettes": ["default"]},
+					{"item": "suspenders", "palettes": ["denim"]}], 2],
+				[[{"item": "bodice", "palettes": ["default"]}, {"item": "skirt", "palettes": ["default"]}], 2],
+				[[{"item": "bodice", "palettes": ["moss"]}, {"item": "skirt", "palettes": ["moss"]}], 2],
+				[[{"item": "shirt"}, {"item": "skirt"}], 2]]},
+			{"slot": "feet", "choices": [[[{"item": "boots"}], 4]]},
+			{"slot": "cloak", "choices": [[[], 8], [[{"item": "cloak"}], 1]]}]},
+	"everyone": {"name": "Everyone", "people": {
+		"body_short": [[false, 16], [true, 1]],
+		"body_type": [[{"from": 0, "to": 100}, 4]],
+		"body_build": [[{"from": 30, "to": 70}, 4], [{"from": 0, "to": 30}, 1], [{"from": 70, "to": 100}, 1]],
+		"scale": [[0, 4], [-1, 2], [1, 2], [-2, 1], [2, 1]],
+		"age_lines": [["none", 8], ["middle_aged", 4], ["senior", 2], ["elderly", 1]],
+		"head_shape": [["round", 4], ["boxy", 4], ["diamond", 4], ["strong", 4], ["heart", 4]],
+		"ears": [["usual", 8], ["small", 1], ["large", 1]],
+		"skin_tone": [["pale", 4], ["light", 4], ["tan", 4], ["medium", 4], ["brown", 4], ["deep", 4]],
+		"hair_color": [["black", 4], ["dark brown", 4], ["brown", 4], ["light brown", 2], ["dark blond", 1],
+			["blond", 1], ["red", 1], ["auburn", 1]],
+		"eye_color": [["brown", 4], ["hazel", 2], ["amber", 1], ["green", 1], ["blue", 2], ["gray", 1]],
+		"eye_size": [[0, 4], [-1, 1], [1, 1]],
+		"hair": [["Short back and sides", 4], ["Buzz cut", 1], ["Fade", 1], ["Undercut, swept", 1], ["Spiky", 1],
+			["Curtains", 1], ["Pixie", 1], ["Bob, parted", 1], ["Long with bangs", 1], ["Long, swept back", 1],
+			["Bob with bangs", 2], ["Shoulder length", 2], ["Long, parted", 2], ["Ponytail", 2], ["Bun", 1]],
+		"glasses": [["none", 16], ["round", 1], ["square", 1]]}},
+}
 
 var id := ""
 var name := ""
@@ -76,6 +131,12 @@ func to_json() -> Dictionary:
 		if not entry[1].is_empty():
 			out[entry[0]] = entry[1].duplicate(true)
 	return out
+
+
+func duplicate_as(p_id: String, p_name: String) -> CharacterPolicy:
+	var p := CharacterPolicy.from_json(p_id, to_json())
+	p.name = p_name
+	return p
 
 
 static func all_from_json(data: Dictionary) -> Dictionary:
