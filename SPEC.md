@@ -1538,6 +1538,8 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   z from -0.5 to 0.5 and y from 0 to 1 in Godot's axes, one mesh with flat normals, no colors, materials or UVs, at
   most 500 triangles. A block with a part outside its cell, or that breaks the contract, is not written, and says
   why.
+- **One closed shape** (the game's request, 2027-01): a block's parts are joined as it is exported, by Godot's CSG, so nothing is hidden
+  inside and no faces lie together where parts meet (`BlockShape.joined_faces`). In the editor the parts stay apart, to be changed.
 - **No Python twin**: a block is not a character, and the rules are the parts' own (`HeldItemShape`), already shared.
 - **Materials are the editor's too** (owner, 2026-12: "Materials are built into the editor so we can test and see
   how it looks, but it ultimately it defines shapes and materials as separate things. In the game we place shapes
@@ -2634,6 +2636,9 @@ concerned about security for it right now, so let the connections be simple."; d
 - **Blocks** (7.9; owner, 2027-01): `set_item` of kind `block` takes a name and parts, and nothing else. Refused, every problem said: a
   part outside the cell, a role or a `when`, or what the export would refuse. A block a map uses is not deleted without `anyway`. Objects are
   read only.
+- **Materials** (7.9; owner, 2027-01): `set_material` (`McpMaterials`, `editor/mcp/mcp_materials.gd`) makes one from a PNG on the computer or one of the 64
+  colors, or changes the values given, as the Materials page does; a new one's Repeat makes it 128 pixels to a meter if nothing is said. `look` with
+  `material` draws it on a block, `delete` takes it away as it does a block. A portrait's picture is left to `portrait`.
 - **`look`** draws the character, the item as its tab shows it, or the people of an archetype, from a view (front, three quarters, its left or
   right, the back, above; or the head close up), 640 pixels square, from a camera of its own in the same world as
   the tab's view, so the person's own view is left as it is. With no screen (the tests) it says it cannot draw.

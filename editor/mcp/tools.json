@@ -22,7 +22,7 @@
     {
       "name": "list_game",
       "title": "What the game file has",
-      "description": "Everything in the open game file by id and name: the characters, the archetypes (each with its policies, the one that wins first), the policies (whom each is for and what it sets), the facts there are (regions, cities, jobs), the clothing items (with category, layer and palettes), the hats, the held items, the blocks, the face accessories, the saved outfits (each a list of worn items), the eye sets, the gas mask palettes and the mask textures. Also the file it is in, whether there are unsaved changes, which character is current and which tab is showing.",
+      "description": "Everything in the open game file by id and name: the characters, the archetypes (each with its policies, the one that wins first), the policies (whom each is for and what it sets), the facts there are (regions, cities, jobs), the clothing items (with category, layer and palettes), the hats, the held items, the blocks, the blocks' materials, the face accessories, the saved outfits (each a list of worn items), the eye sets, the gas mask palettes and the mask textures. Also the file it is in, whether there are unsaved changes, which character is current and which tab is showing.",
       "inputSchema": {
         "type": "object",
         "properties": {}
@@ -76,6 +76,32 @@
           "item": {"type": "object", "description": "The item's fields (get_item, reference)."}
         },
         "required": ["kind", "item"]
+      }
+    },
+    {
+      "name": "set_material",
+      "title": "Make or change a block material",
+      "description": "Make a material for the game's blocks, or change one: a picture that tiles, or a flat color. Only the values given change. Leave out id to make a new one (its id comes from its name, and the game's maps keep it). Pictures are square PNGs, 1024 pixels at most, drawn at 128 pixels to a meter at real-world size, with no light or shadow painted in: 512 pixels cover 4 m. Everything is checked first; if anything is wrong nothing changes. Shown on a block on the Blocks tab. One undo step. look with material draws it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "The material to change (list_game). Leave out to make a new one."},
+          "material": {
+            "type": "object",
+            "description": "Its values.",
+            "properties": {
+              "name": {"type": "string"},
+              "picture": {"type": "string", "description": "The full path of a PNG on this computer. Or give color."},
+              "color": {"type": "string", "description": "One of the 64 colors by name, for a flat color."},
+              "repeat": {"type": "integer", "enum": [1, 2, 4, 8, 16], "description": "How many meters the picture covers before it repeats. A new one's, left out: what makes it 128 pixels to a meter."},
+              "with_block": {"type": "boolean", "description": "true: laid on with the block and turned with it. false (usual): across blocks, without a break."},
+              "kind": {"type": "string", "enum": ["opaque", "cutout", "transparent"], "description": "opaque (usual), cutout (holes), transparent (see-through)."},
+              "variation": {"type": "string", "enum": ["none", "little", "more"], "description": "How much each block's shade differs (little is usual)."},
+              "collides": {"type": "boolean", "description": "false: people walk through it (water)."}
+            }
+          }
+        },
+        "required": ["material"]
       }
     },
     {
@@ -173,12 +199,12 @@
     },
     {
       "name": "delete",
-      "title": "Delete a character, an item, an archetype or a policy",
-      "description": "Delete a character, or an item (it comes off every character that wore or held it, out of every outfit and out of every policy's kit), or an archetype (its policies stay), or a policy (out of every archetype). What the game's maps use is not deleted unless anyway says so. One undo step.",
+      "title": "Delete a character, an item, a material, an archetype or a policy",
+      "description": "Delete a character, or an item (it comes off every character that wore or held it, out of every outfit and out of every policy's kit), or a block material, or an archetype (its policies stay), or a policy (out of every archetype). What the game's maps use is not deleted unless anyway says so. One undo step.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "what": {"type": "string", "enum": ["character", "item", "archetype", "policy"]},
+          "what": {"type": "string", "enum": ["character", "item", "archetype", "policy", "material"]},
           "id": {"type": "string"},
           "anyway": {"type": "boolean", "description": "Delete it though the game's maps use it. Only after the person was told which maps, and said yes."}
         },
@@ -188,11 +214,12 @@
     {
       "name": "look",
       "title": "Look at it",
-      "description": "A picture of a character, of an item on the current character, or of people rolled from an archetype, as the editor draws it, and the editor shows the same. Give character (an id) to look at that character as it is (it becomes the current one); give item to look at that item, a block too, as its tab in the editor shows it (the caption says whether it is on the current character or on its own); give archetype to look at its people standing in rows of eight, each with their number above them (number is the first of them: 1 if left out; count is how many, 8, 16 or 24: as many as the editor shows if left out; the caption says who each is). Give none of them to look at the current character. view: front (the default), three_quarter (between the front and the figure's left), left and right (the figure's own left and right sides), back, top (from above). close_up: the head only (not with archetype). Look after every change.",
+      "description": "A picture of a character, of an item on the current character, or of people rolled from an archetype, as the editor draws it, and the editor shows the same. Give character (an id) to look at that character as it is (it becomes the current one); give item to look at that item, a block too, as its tab in the editor shows it (the caption says whether it is on the current character or on its own); give archetype to look at its people standing in rows of eight, each with their number above them (number is the first of them: 1 if left out; count is how many, 8, 16 or 24: as many as the editor shows if left out; the caption says who each is). give material to look at a block material on a block. Give none of them to look at the current character. view: front (the default), three_quarter (between the front and the figure's left), left and right (the figure's own left and right sides), back, top (from above). close_up: the head only (not with archetype). Look after every change.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "character": {"type": "string", "description": "A character's id."},
+          "material": {"type": "string", "description": "A block material's id: drawn on the block given as item, or on a cube."},
           "item": {"type": "string", "description": "An item's id."},
           "archetype": {"type": "string", "description": "An archetype's id: its people, eight in a row."},
           "number": {"type": "integer", "description": "With archetype: the number of the first of the people shown (1 if left out)."},

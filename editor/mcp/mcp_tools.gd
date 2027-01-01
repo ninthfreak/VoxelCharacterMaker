@@ -27,12 +27,15 @@ const HAT_REACH := 3.0
 var editor: CharacterEditor = null
 ## The archetypes' tools: what they read, check and change (McpArchetypes).
 var archetypes: McpArchetypes = null
+## The blocks' materials' (McpMaterials).
+var materials: McpMaterials = null
 
 
 static func make(p_editor: CharacterEditor) -> McpTools:
 	var t := McpTools.new()
 	t.editor = p_editor
 	t.archetypes = McpArchetypes.make(t)
+	t.materials = McpMaterials.make(t)
 	return t
 
 
@@ -73,6 +76,7 @@ func call_tool(name: String, args: Dictionary) -> Dictionary:
 		"set_character": return _set_character(args)
 		"get_item": return _get_item(args)
 		"set_item": return _set_item(args)
+		"set_material": return materials.set_material(args)
 		"get_archetype": return archetypes.get_archetype(args)
 		"set_archetype": return archetypes.set_archetype(args)
 		"get_policy": return archetypes.get_policy(args)
@@ -422,7 +426,7 @@ func _list_game() -> Dictionary:
 		"current_character": editor.character_id,
 		"tab_showing": editor.current_tab_title(),
 		"characters": characters, "archetypes": kinds["archetypes"], "policies": kinds["policies"], "facts": kinds["facts"],
-		"clothing": clothing, "hats": hats, "held_items": held, "blocks": blocks, "face_accessories": features,
+		"clothing": clothing, "hats": hats, "held_items": held, "blocks": blocks, "materials": materials.listed(), "face_accessories": features,
 		"outfits": outfits, "eye_sets": eyes, "gas_mask_palettes": w.gas_palette_names(), "mask_textures": w.mask_texture_names(),
 		"portraits": w.portrait_ids(),
 	}))
@@ -1116,7 +1120,9 @@ func _delete(args: Dictionary) -> Dictionary:
 			return answer(used, true) if not used.is_empty() and w.archetypes.has(id) else archetypes.delete(id)
 		"policy":
 			return archetypes.delete_policy(id)
-	return answer("what must be 'character', 'item', 'archetype' or 'policy'.", true)
+		"material":
+			return materials.delete(id, used)
+	return answer("what must be 'character', 'item', 'material', 'archetype' or 'policy'.", true)
 
 
 # --------------------------------------------------------- looking, undo, save --
@@ -1293,6 +1299,16 @@ func _look(args: Dictionary) -> Dictionary:
 		return archetypes.look(kind_id, int(number), view, int(count), args.get("facts", {}))
 	if not who_id.is_empty() and w.character(who_id) == null:
 		return answer("There is no character '%s'." % who_id, true)
+	var material_id := String(args.get("material", ""))
+	if not material_id.is_empty():
+		if w.material(material_id) == null:
+			return answer("There is no material '%s' (list_game has them)." % material_id, true)
+		if not who_id.is_empty():
+			return answer("A material is looked at on a block, not on a character.", true)
+		if item_id.is_empty():
+			item_id = "cube" if w.item("cube") != null else editor.blocks.held.item_id
+		if w.item(item_id) == null or not w.item(item_id).is_block():
+			return answer("A material is looked at on a block: '%s' is not one." % item_id, true)
 	var it := w.item(item_id) if not item_id.is_empty() else null
 	if not item_id.is_empty() and (it == null or _kind_of(it) == "face_accessory" or _kind_of(it) in NOT_MINE):
 		return answer("There is no clothing item, hat, held item or block '%s'." % item_id, true)
@@ -1309,6 +1325,8 @@ func _look(args: Dictionary) -> Dictionary:
 		ws = editor.blocks
 		editor.show_tab("Blocks")
 		editor.blocks.held.select(item_id)
+		if not material_id.is_empty():
+			editor.blocks.show_material(material_id)
 	elif it != null:
 		ws = editor.items
 		editor.show_tab("Items")
@@ -1321,6 +1339,8 @@ func _look(args: Dictionary) -> Dictionary:
 	if it != null:
 		what = "%s on the %s tab, %s" % [it.name, ws.title(), "on %s" % who.name if who != null and ws.uses_character()
 			else "on its own"]
+		if not material_id.is_empty():
+			what += ", in %s %s" % [w.material(material_id).name, as_json(materials.values_of(w.material(material_id)))]
 	else:
 		what = who.name if who != null else "the plain figure (there is no character)"
 	var close := bool(args.get("close_up", false)) if args.get("close_up", false) is bool and ws != editor.blocks else false

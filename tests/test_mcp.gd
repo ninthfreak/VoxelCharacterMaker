@@ -33,6 +33,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_items(t, ed)
 	_sewn(t, ed)
 	_blocks(t, ed)
+	_materials(t, ed)
 	_look_undo_save(t, ed)
 	_archetypes(t, ed)
 	_socket(t, ed)
@@ -44,9 +45,9 @@ static func _tool_list(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("Claude in the editor: the tools and the connection")
 	var spec := McpTools.spec()
 	var names := McpTools.tool_names()
-	t.check_equal(names, ["reference", "list_game", "get_character", "set_character", "get_item", "set_item",
+	t.check_equal(names, ["reference", "list_game", "get_character", "set_character", "get_item", "set_item", "set_material",
 		"get_archetype", "set_archetype", "get_policy", "set_policy", "set_facts", "roll_archetype", "keep_rolled", "delete", "look", "portrait", "undo", "save"] as Array[String],
-		"tools.json lists the eighteen tools, the one list the bridge reads too")
+		"tools.json lists the nineteen tools, the one list the bridge reads too")
 	var described := true
 	for entry in (spec["tools"] as Array):
 		var e: Dictionary = entry
@@ -296,6 +297,43 @@ static func _sewn(t: TestReport, ed: CharacterEditor) -> void:
 	var refused := _text(_call(ed, "set_item", {"kind": "clothing", "item": data}))
 	t.check(refused.contains("zip") and refused.contains("chest"), "others are refused, and it says which there are", refused)
 	ed.undo()
+
+
+static func _materials(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("Claude in the editor: materials")
+	TestEditor._fresh(ed)
+	var png := ProjectSettings.globalize_path("user://test_mcp_material.png")
+	var img := Image.create(512, 512, false, Image.FORMAT_RGB8)
+	img.fill(Color.TAN)
+	img.save_png(png)
+	var at := ed.history._at
+	var made := _call(ed, "set_material", {"material": {"name": "Test rope", "picture": png}})
+	var m := ed.game_file.material("test-rope")
+	t.check(not bool(made["isError"]) and m != null and m.is_texture() and m.image(ed.game_file) != null and m.world_size == 4 and m.kind == "opaque"
+		and ed.history._at == at + 1 and ed.current_tab_title() == "Blocks" and ed.blocks.shown_material == "test-rope",
+		"a PNG becomes a material, 128 pixels to a meter, one undo step, shown on the Blocks tab", _text(made))
+	t.check((_json(_call(ed, "list_game")).get("materials", []) as Array).has({"id": "test-rope", "name": "Test rope"}), "list_game has it")
+	var texture := m.texture
+	_call(ed, "set_material", {"id": "test-rope", "material": {"repeat": 2, "variation": "none", "collides": false, "kind": "cutout", "with_block": true}})
+	m = ed.game_file.material("test-rope")
+	t.check(m.world_size == 2 and m.variation == 0.0 and not m.collides and m.kind == "cutout" and m.by_block and m.texture == texture
+		and m.name == "Test rope", "only the values given change")
+	_call(ed, "set_material", {"id": "test-rope", "material": {"color": "blue 1"}})
+	t.check(ed.game_file.material("test-rope").color == "blue 1" and not ed.game_file.material("test-rope").is_texture(), "or it is a flat color")
+	var before := ed.game_file.to_json()
+	var bad := _call(ed, "set_material", {"material": {"name": "test rope", "picture": "/no/such.png", "repeat": 3, "kind": "odd", "variation": 0.2, "collides": 1, "shine": 2}})
+	for said in ["named test rope already", "picture:", "repeat must", "kind must", "variation must", "collides must", "'shine' is not"]:
+		t.check(bool(bad["isError"]) and _text(bad).contains(said), "said with the rest: %s" % said, _text(bad))
+	t.check(bool(_call(ed, "set_material", {"material": {"name": "Plain"}})["isError"]) and bool(_call(ed, "set_material", {"id": "none", "material": {}})["isError"])
+		and bool(_call(ed, "set_material", {})["isError"]) and ed.game_file.to_json() == before, "nothing to draw, no such material, no values: refused, nothing changed")
+	ed.show_tab("Character")
+	var job := ed.mcp.tools.call_tool("look", {"material": "test-rope"})
+	t.check(job.has("picture") and job["picture"]["workspace"] == ed.blocks and ed.blocks.shown_material == "test-rope" and ed.blocks.held.item_id == "cube",
+		"look at a material: on a cube", str(job.get("caption", _text(job))))
+	t.check(bool(_call(ed, "look", {"material": "test-rope", "item": "tunic"})["isError"]), "never on clothes")
+	var gone := _call(ed, "delete", {"what": "material", "id": "test-rope"})
+	t.check(not bool(gone["isError"]) and ed.game_file.material("test-rope") == null and ed.blocks.shown_material.is_empty(), "delete takes it away", _text(gone))
+	DirAccess.remove_absolute(png)
 
 
 static func _blocks(t: TestReport, ed: CharacterEditor) -> void:

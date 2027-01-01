@@ -117,6 +117,20 @@ static func _export(t: TestReport) -> void:
 	var read_back := doc.append_from_file(ProjectSettings.globalize_path(OUT.path_join("stairs-4.glb")), state) == OK
 	t.check(read_back and state.get_meshes().size() == 1, "Godot's own glTF reader reads it back: one mesh")
 
+	# Parts are joined into one closed shape, with nothing hidden inside.
+	var tee := BlockShape.make("tee", "Tee", [{"kind": "box", "position": [0, 0, 11], "rotation": [0, 0, 0], "size": [2, 2, 22]},
+		{"kind": "box", "position": [0, 0, 23], "rotation": [0, 0, 0], "size": [24, 2, 2]}])
+	t.check_equal([BlockShape.triangle_count(tee), _inside(tee)], [28, 0], "a tee of two parts is one shape: 28 triangles, no face where they meet")
+	var bend := BlockShape.make("bend", "Bend", [{"kind": "cylinder", "sides": 6, "position": [-5.75, 0, 12], "rotation": [0, 90, 0], "size": [1, 1, 12.5]},
+		{"kind": "cylinder", "sides": 6, "position": [0, -5.75, 12], "rotation": [90, 0, 0], "size": [1, 1, 12.5]}])
+	t.check(bool(BlockGlb.validate_bytes(BlockGlb.bytes_of(bend))["ok"]) and _inside(bend) == 0, "nor inside two round parts meeting at a corner")
+	var open_: Array[String] = []
+	for b in BlockShape.starters() + ([tee, bend] as Array[GarmentItem]):
+		if not BlockShape.is_closed(_triangles(b)):
+			open_.append(b.id)
+	t.check(open_.is_empty(), "every block is closed: each edge is met by one other", ", ".join(open_))
+	t.check_equal(BlockShape.joined_faces(BlockShape.starter("octagon_full")), BlockShape.faces(BlockShape.starter("octagon_full")), "a block of one part is as it was")
+
 	var reaching := BlockShape.starter("cube")
 	reaching.parts[0]["position"] = [3.0, 0.0, 12.0]
 	DirAccess.remove_absolute(OUT.path_join("cube.glb"))
@@ -129,6 +143,31 @@ static func _export(t: TestReport) -> void:
 	bad[bad.size() - 1] = 0                           # an index pointing nowhere in particular is still caught
 	var tampered := BlockGlb.validate_bytes(bad.slice(0, 40))
 	t.check(not bool(tampered["ok"]), "the checks refuse bytes that are not a whole file")
+
+
+static func _triangles(it: GarmentItem) -> Array:
+	var out: Array = []
+	for f in BlockShape.joined_faces(it):
+		var pts: PackedVector3Array = f["pts"]
+		for k in range(1, pts.size() - 1):
+			out.append([pts[0].snapped(Vector3.ONE / 4096.0), pts[k].snapped(Vector3.ONE / 4096.0), pts[k + 1].snapped(Vector3.ONE / 4096.0)])
+	return out
+
+
+## How many of a block's triangles are inside it: just in front of one's middle is still in the block (a straight line from there,
+## off to one side, goes through it an odd number of times).
+static func _inside(it: GarmentItem) -> int:
+	var tris := _triangles(it)
+	var n := 0
+	for tri in tris:
+		var out_: Vector3 = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalized()
+		var from: Vector3 = (tri[0] + tri[1] + tri[2]) / 3.0 + out_ * 0.0005
+		var crossed := 0
+		for other in tris:
+			if Geometry3D.ray_intersects_triangle(from, Vector3(0.5377, 0.6131, 0.5788), other[0], other[1], other[2]) != null:
+				crossed += 1
+		n += crossed % 2
+	return n
 
 
 static func _turning(t: TestReport) -> void:

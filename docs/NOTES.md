@@ -7611,3 +7611,14 @@ SPEC.md section 8. `editor/worn_panel.gd`. No change to the file or to how anyth
   press itself (`ItemListPanel._pressed_x`).
 - A hat made of parts can be put on from the list; its making pages are grayed out (it is made on the Items tab).
 - Left: on the Item, Regions, Shapes and Colors pages a worn garment is shown as made, not as open as its wearer has it.
+
+## Blocks exported as one shape, and materials through Claude's connection (2027-01-01)
+
+The game asked for a tee that is "one closed shape with no faces hidden inside". SPEC.md 7.9 and section 8. No change to the file.
+
+- The joining is Godot's own CSG (`BlockShape.joined_faces`), about 1 ms a block. Measured on Diesel_world's 32 blocks: 20 are the same file as before,
+  12 are joined, and look the same from outside. Joined, the round bends have more triangles (48 to 74), the gable and the ramp fewer.
+- Godot works CSG out at the end of a frame; `_update_shape`, which it calls then, is called at once. It is not in Godot's documentation, so a later
+  Godot could change it: the blocks would then export as before, parts overlapping, and `tests/test_blocks.gd` says so.
+- CSG leaves pairs of triangles of no area, back to back, where round parts meet: taken out in pairs, which leaves the shape closed.
+- Blocks only: objects and held items still overlap.
