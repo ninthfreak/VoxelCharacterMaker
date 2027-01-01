@@ -31,6 +31,7 @@ const CATEGORY_DRAW_ORDER := {
 	"belt": 50,
 	"other": 45,
 	"hands": 40,
+	"full body": 35,                 ## one piece over both halves: coveralls, a unitard (owner, 2027-01); over a shirt and trousers, under gloves
 	"top": 30,
 	"feet": 20,
 	"bottom": 10,
@@ -39,7 +40,7 @@ const CATEGORY_DRAW_ORDER := {
 ## Listed top-down, matching draw order, so the editor's category menu reads
 ## the same way the figure stacks.
 const CATEGORIES: Array[String] = [
-	"hat", "back", "accessory", "belt", "other", "hands", "top", "feet", "bottom",
+	"hat", "back", "accessory", "belt", "other", "hands", "full body", "top", "feet", "bottom",
 ]
 
 ## Feature slots and their draw order. A character's hair (which is no item: HairSettings.DRAW_ORDER, 70) sits under

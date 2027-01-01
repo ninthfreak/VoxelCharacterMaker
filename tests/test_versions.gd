@@ -51,6 +51,15 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	w.item("shirt").remove_version("old")
 	t.check(not c.live_worn(w)[0].has("version") and LowpolyAssembler.assemble(library, c.make_request(w)).details[0]["closing"] == 1, "one that is gone: its first")
 
+	# the category for one piece over both halves
+	w = _game()
+	var suit := GarmentItem.create("suit", "Suit", "full body")
+	w.add_item(suit)
+	var order := w.item_ids_by_draw_order()
+	t.check(GarmentItem.CATEGORIES.size() == GarmentItem.CATEGORY_DRAW_ORDER.size() and GarmentItem.CATEGORIES.all(func(name: String) -> bool: return GarmentItem.CATEGORY_DRAW_ORDER.has(name))
+		and suit.layer == "clothes" and suit.draw_order == 35 and order.find("suit") > order.find("shirt") and order.find("suit") > order.find("boots")
+		and GarmentItem.from_json("suit", suit.to_json()).category == "full body", "a full body garment: over a shirt, trousers and boots, kept in the file")
+
 	# in policies
 	w = _game()
 	w.policies = CharacterPolicy.all_from_json({"north": {"name": "North", "versions": ["buttons"]},
@@ -109,6 +118,9 @@ static func run_editor(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(tab.view.lowpoly_rig.figure.details[0]["closing"] == 2 if tab.view.lowpoly_rig.figure != null else false, "the view shows that version")
 	TestClothSymbols._click(ed, tab, d._pockets["chest"])
 	t.check(it.pockets.is_empty() and it.in_version("buttons").pockets.size() == 1, "a pocket ticked is that version's alone")
+	Workspace.select_value(d._category, "full body")
+	d._category.item_selected.emit(d._category.selected)
+	t.check(it.category == "full body" and it.draw_order == 35, "the Category list has full body")
 	d._version_name.text = "old"
 	d._version_name.text_submitted.emit("old")
 	t.check(it.has_version("old") and tab.clothes.version == "old", "renamed")

@@ -1007,7 +1007,8 @@ before it saves over what another editor saved, and before it deletes what a map
   - *Over everything* is for what is strapped on last and must never be hidden: belts, sashes, baldrics, pouches.
   - A file from before layers opens with everything in Clothes, which is exactly how it was drawn before.
 - **Category and draw order** (higher draws on top; defaults): hat 80, hair 70, back/cape 60, accessory 55, belt 50,
-  other 45, hands 40, top 30, feet 20, bottom 10. Draw order only settles a tie between two items in the same layer
+  other 45, hands 40, full body 35, top 30, feet 20, bottom 10. *Full body* (owner, 2027-01) is one piece over both
+  halves: coveralls, a one-piece dress, or in Underclothes a unitard. Draw order only settles a tie between two items in the same layer
   with the same bulk; it is kept in the file and comes from the category, and the editor no longer offers it (the
   Layer menu took its place).
 - **Color roles and palettes** (owner, 2026-12: "clothes should work on a palette system... Each clothing item will

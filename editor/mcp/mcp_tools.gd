@@ -277,7 +277,7 @@ func _clothes_reference() -> Dictionary:
 	return {
 		"fields": {
 			"name": "What it is called.",
-			"category": "One of 'categories': what it is, and its draw order.",
+			"category": "One of 'categories': what it is, and its draw order. 'full body' is one piece over both halves: coveralls, or in the layer 'under' a unitard.",
 			"layer": "One of 'layers', innermost first: where several worn items cover the same place, the highest layer shows.",
 			"draw_order": "Optional: where it draws among items of the same layer (higher on top). Leave it out for the category's.",
 			"mirror": "true: made on the figure's left side (keys with .L) and mirrored to the right. false: both sides given.",
