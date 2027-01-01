@@ -118,13 +118,15 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   own checks run only when asked for. A change elsewhere that breaks the child is accepted; most children in the
   game are background characters.
 - A character is defined one of two ways (SPEC.md section 7.8): a saved character (`CharacterDef`), one person; or
-  an archetype (`core/archetype.gd`), a kind of person, which rolls a character from a number, the same number the
-  same person. Both are in the game file. The roll makes no shape, so it has no Python twin. Archetypes are made
+  an archetype, a kind of person, which rolls a character from a number, the same number the same person: an ordered
+  list of shared **policies** (`core/character_policy.gd`, `core/person_roll.gd`; SPEC.md 7.8b), as Group Policy has them (owner,
+  2026-12-31), each for somebody (facts such as a job, a region, a city; a body type), the top one winning. `core/archetype.gd` has the
+  lists both share, and reads files from before. Both are in the game file. The roll makes no shape, so it has no Python twin. Archetypes are made
   on the editor's Archetypes tab; how common a choice is, is one of five steps to click (rare, less, usual, more,
-  most: 1, 2, 4, 8, 16 in the file), never a number to type. A rule that makes choices come up less often says
+  most: 1, 2, 4, 8, 16 in the file), never a number to type. A limit that makes choices come up less often says
   never, rare, uncommon or less common (not at all, a tenth, a third, two thirds as often:
-  `Archetype.RULE_TIMES`). An archetype's id is made from its first name and never changes after: everybody's
-  roll hangs on it. Claude's connection to the editor writes only what the tab can show
+  `Archetype.RULE_TIMES`). An archetype's or a policy's id is made from its first name and never changes after:
+  the game asks for it. Claude's connection to the editor writes only what the tab can show
   (`editor/mcp/mcp_archetypes.gd`): what is added to archetypes is added to the tab and to it together.
 - A character also has a scale, a step from -2 to 2, 4% a step (`LowpolyAssembler.scale_of`). The rig draws the whole
   figure that much bigger or smaller; nothing is built differently, so it is not a rule and has no Python twin.
@@ -256,6 +258,8 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   File > Bring in items copies items from another game's file and never replaces one that is here. The twelve held guns
   and the eight large ones are in `examples/Guns.chargame`: after a change to `guns.py`, `mounted.gd` or `cannons.gd` in
   `tools/guns/`, make it again (`tools/guns/make_game.gd`).
+- **The file is shared with the game** (owner, 2026-12-31): `world/` in a `.chargame` is the game's (its maps). A save copies it byte for byte from
+  disk, and refuses rather than lose it (`GameFile.save_to`; `docs/SHARED_FILE.md`). Maps point at ids: an id never changes once used.
 - `lowpoly/` reads the game's game file, poses, settings, eyes and colors from Godot each time (`lowpoly/game.py`);
   do not copy those tables into Python.
 - Before showing any generated mesh, run its geometry check and look at every part of it at full size.

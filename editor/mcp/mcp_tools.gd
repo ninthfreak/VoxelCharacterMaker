@@ -75,6 +75,9 @@ func call_tool(name: String, args: Dictionary) -> Dictionary:
 		"set_item": return _set_item(args)
 		"get_archetype": return archetypes.get_archetype(args)
 		"set_archetype": return archetypes.set_archetype(args)
+		"get_policy": return archetypes.get_policy(args)
+		"set_policy": return archetypes.set_policy(args)
+		"set_facts": return archetypes.set_facts(args)
 		"roll_archetype": return archetypes.roll_archetype(args)
 		"keep_rolled": return archetypes.keep_rolled(args)
 		"delete": return _delete(args)
@@ -218,7 +221,7 @@ func character_fields() -> Dictionary:
 	f["mask_palette"] = {"is": "A gas mask's palette ('' for the first).", "values": gas}
 	f["worn"] = {"is": "The clothes worn (hats made of parts too), in the order put on: a list of {\"item\": id, \"palette\": name}. "
 		+ "Where two cover the same place, the higher layer shows.", "type": "list", "values": w.clothing_ids()}
-	f["hair_style"] = {"is": "A shortcut, not kept: sets every hair value to a stock style.", "values": HairSettings.style_names()}
+	f["hair_style"] = {"is": "A shortcut, not kept: sets every hair value to a style.", "values": HairSettings.style_names(w.hair_styles)}
 	f["outfit"] = {"is": "A shortcut, not kept: sets 'worn' to a saved outfit.", "values": w.outfit_names()}
 	return f
 
@@ -227,8 +230,8 @@ func _reference(args: Dictionary) -> Dictionary:
 	match String(args.get("topic", "")):
 		"characters":
 			var styles := {}
-			for style in HairSettings.style_names():
-				styles[style] = HairSettings.style_values(style)
+			for style in HairSettings.style_names(editor.game_file.hair_styles):
+				styles[style] = HairSettings.style_values(style, editor.game_file.hair_styles)
 			return answer(as_json({"values": character_fields(), "hair_styles": styles, "notes": [
 				"A character is values only: its hair, facial hair, glasses and mask are values, not items.",
 				"set_character changes only the values given. 'hair_style' and 'outfit' are shortcuts that set several.",
@@ -396,12 +399,13 @@ func _list_game() -> Dictionary:
 	for id in w.eye_set_ids():
 		var e := w.eye_set(id)
 		eyes.append({"id": id, "name": e.name, "palettes": e.palettes.keys()})
+	var kinds := archetypes.listed()
 	return answer(as_json({
 		"file": w.path if not w.path.is_empty() else "(not saved yet)",
 		"unsaved_changes": w.dirty,
 		"current_character": editor.character_id,
 		"tab_showing": editor.current_tab_title(),
-		"characters": characters, "archetypes": archetypes.listed(),
+		"characters": characters, "archetypes": kinds["archetypes"], "policies": kinds["policies"], "facts": kinds["facts"],
 		"clothing": clothing, "hats": hats, "held_items": held, "face_accessories": features,
 		"outfits": outfits, "eye_sets": eyes, "gas_mask_palettes": w.gas_palette_names(), "mask_textures": w.mask_texture_names(),
 		"portraits": w.portrait_ids(),
@@ -518,7 +522,7 @@ func _set_character(args: Dictionary) -> Dictionary:
 	var data := now.duplicate(true)
 	if values.has("hair_style"):
 		var styled := CharacterDef.from_json(id, data)
-		styled.set_hair(HairSettings.style_values(String(values["hair_style"])))
+		styled.set_hair(HairSettings.style_values(String(values["hair_style"]), w.hair_styles))
 		data = styled.to_json()
 	if values.has("outfit"):
 		data["worn"] = w.outfit(String(values["outfit"]))
@@ -985,11 +989,13 @@ func _delete(args: Dictionary) -> Dictionary:
 			w.remove_item(id)
 			editor.commit(LABEL + "delete %s" % it.name)
 			editor.set_status_hint("Claude deleted %s" % it.name)
-			return answer("Deleted %s; it is off every character, out of every outfit and out of every archetype's kit. "
+			return answer("Deleted %s; it is off every character, out of every outfit and out of every policy's kit. "
 				% it.name + "Undo brings it back.")
 		"archetype":
 			return archetypes.delete(id)
-	return answer("what must be 'character', 'item' or 'archetype'.", true)
+		"policy":
+			return archetypes.delete_policy(id)
+	return answer("what must be 'character', 'item', 'archetype' or 'policy'.", true)
 
 
 # --------------------------------------------------------- looking, undo, save --
@@ -1160,7 +1166,10 @@ func _look(args: Dictionary) -> Dictionary:
 			return answer("count must be one of %s: how many people stand in the picture, in rows of %d." % [
 				", ".join(PackedStringArray(ArchetypesWorkspace.SIZES.map(func(n: int) -> String: return str(n)))),
 				ArchetypesWorkspace.CROWD], true)
-		return archetypes.look(kind_id, int(number), view, int(count))
+		var wrong_facts := archetypes._check_given(args)
+		if not wrong_facts.is_empty():
+			return problems(wrong_facts)
+		return archetypes.look(kind_id, int(number), view, int(count), args.get("facts", {}))
 	if not who_id.is_empty() and w.character(who_id) == null:
 		return answer("There is no character '%s'." % who_id, true)
 	var it := w.item(item_id) if not item_id.is_empty() else null

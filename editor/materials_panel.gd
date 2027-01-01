@@ -13,8 +13,10 @@ extends EditorPanel
 ## (BlockMaterial.add_starters).
 
 const NEW_TIP := "A new material, a flat color to start (choose its color or bring in a texture below)"
-const NAME_TIP := "Its name in the game, and its picture's (stone.png): lowercase letters, digits and hyphens. " \
-	+ "The game's saved maps keep this name, so rename a material before maps use it."
+const NAME_TIP := "Its name here, and its picture's (Blue Tile is blue-tile.png). Rename it at any time: the game and its maps " \
+	+ "know it as %s, which stays."
+const NAME_TIP_NEW := "Its name here, and its picture's (Blue Tile is blue-tile.png). The game will know it by this name too; " \
+	+ "once the game file is saved or exported, that stays as it is."
 const COLOR_TIP := "Make it a flat color: one of the game's 64"
 const TEXTURE_TIP := "Make it a texture: a square PNG that tiles (the starters are 512 by 512 over 4 m). Keep it low " \
 	+ "in contrast, with no light or shadow drawn in: the game lights it."
@@ -86,8 +88,8 @@ func _build() -> void:
 	_name.tooltip_text = NAME_TIP
 	_name.text_submitted.connect(func(text: String) -> void: rename(text))
 	_name.focus_exited.connect(func() -> void:
-		if not is_guarded():
-			rename(_name.text))
+		if not is_guarded() and chosen() != null and _name.text.strip_edges() != chosen().name:
+			rename.call_deferred(_name.text, chosen().id))      # after the click that left the box: the list it may be on is made anew
 	_color = labeled(look, "Color", Button.new()) as Button
 	_color.tooltip_text = COLOR_TIP
 	_color.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -199,7 +201,7 @@ func _on_files_dropped(paths: PackedStringArray) -> void:
 	_report(import_pngs(paths))
 
 
-## Each PNG by its file's name (BlockMaterial.clean_id): a material of that name has its picture replaced, any other
+## Each PNG by its file's name (GameFile.material_named): a material of that name has its picture replaced, any other
 ## name is added as a material. Of two whose names come to one id, the first is taken. One step for Ctrl+Z. Returns {"added", "replaced", "refused"} (refused: "file: why").
 func import_pngs(paths: PackedStringArray) -> Dictionary:
 	var w := game_file()
@@ -207,20 +209,21 @@ func import_pngs(paths: PackedStringArray) -> Dictionary:
 	var replaced: Array[String] = []
 	var refused: Array[String] = []
 	var last := ""
-	var took := {}                                   # id -> the file it was taken from
+	var took := {}                                   # name -> the file it was taken from
 	for path in paths:
-		var id := BlockMaterial.clean_id(path.get_file().get_basename())
+		var name := BlockMaterial.clean_id(path.get_file().get_basename())
+		var id := w.material_named(name)
 		var png := FileAccess.get_file_as_bytes(path)
 		var img := Image.new()
 		var why := ""
 		if path.get_extension().to_lower() != "png":
 			why = "it is not a PNG"
-		elif id.is_empty():
+		elif name.is_empty():
 			why = "its name has no letters or digits to name a material by"
 		elif w.portraits.has(id):
 			why = "that is a portrait's picture (change it on the Character tab's Portrait page)"
-		elif took.has(id):
-			why = "its name comes to %s, as %s's does: rename one" % [id, took[id]]
+		elif took.has(name):
+			why = "its name comes to %s, as %s's does: rename one" % [name, took[name]]
 		elif png.is_empty() or img.load_png_from_buffer(png) != OK:
 			why = "it is not a PNG this can read"
 		else:
@@ -228,27 +231,29 @@ func import_pngs(paths: PackedStringArray) -> Dictionary:
 		if not why.is_empty():
 			refused.append("%s: %s" % [path.get_file(), why])
 			continue
-		took[id] = path.get_file()
+		took[name] = path.get_file()
 		var key := BlockMaterial.key_of(png)
 		w.textures[key] = png
 		var m := w.material(id)
 		if m == null:
+			id = w.unique_material_id(name)
 			m = BlockMaterial.make(id, "")
+			m.name = name
 			w.materials[id] = m
-			added.append(id)
+			added.append(m.name)
 		else:
-			replaced.append(id)
+			replaced.append(m.name)
 		m.texture = key
 		m.color = ""
 		last = id
 	var count := added.size() + replaced.size()
 	if count > 0:
 		blocks.shown_material = last
-		commit(("Import texture %s" % blocks.shown_material) if count == 1 else ("Import %d textures" % count))
+		commit(("Import texture %s" % w.material(last).name) if count == 1 else ("Import %d textures" % count))
 	return {"added": added, "replaced": replaced, "refused": refused}
 
 
-## Every material's picture (not portraits': the Portrait page's) into `folder` as <name>.png: a texture as it was
+## Every material's picture (not portraits': the Portrait page's) into `folder` as <name>.png (blue-tile.png), which import_pngs reads back: a texture as it was
 ## brought in, a flat color as a plain PLAIN_SIDE square of it. Returns {"written", "refused"}.
 func export_pngs(folder: String) -> Dictionary:
 	var w := game_file()
@@ -260,7 +265,7 @@ func export_pngs(folder: String) -> Dictionary:
 		var m := w.material(id)
 		var png: PackedByteArray = w.textures.get(m.texture, PackedByteArray()) if m.is_texture() \
 			else m.image(w, PLAIN_SIDE).save_png_to_buffer()
-		var file := id + ".png"
+		var file := BlockMaterial.clean_id(m.name) + ".png"
 		var out := FileAccess.open(folder.path_join(file), FileAccess.WRITE)
 		if png.is_empty() or out == null:
 			refused.append("%s: %s" % [file, "its picture is missing" if png.is_empty() else "could not be written"])
@@ -323,7 +328,7 @@ func _change(label: String, edit: Callable) -> void:
 	if m == null:
 		return
 	edit.call(m)
-	commit("%s of %s" % [label, m.id])
+	commit("%s of %s" % [label, m.name])
 
 
 func add_material() -> void:
@@ -331,17 +336,17 @@ func add_material() -> void:
 	var m := BlockMaterial.make(w.unique_material_id("material"), GameColors.DEFAULT)
 	w.materials[m.id] = m
 	blocks.shown_material = m.id
-	commit("New material %s" % m.id)
+	commit("New material %s" % m.name)
 
 
 func duplicate_material() -> void:
 	var m := chosen()
 	if m == null:
 		return
-	var copy := m.duplicate_as(game_file().unique_material_id(m.id))
+	var copy := m.duplicate_as(game_file().unique_material_id(m.name))
 	game_file().materials[copy.id] = copy
 	blocks.shown_material = copy.id
-	commit("Duplicate %s" % m.id)
+	commit("Duplicate %s" % m.name)
 
 
 func delete_material() -> void:
@@ -350,27 +355,26 @@ func delete_material() -> void:
 		return
 	game_file().materials.erase(m.id)
 	blocks.shown_material = ""
-	commit("Delete %s" % m.id)
+	commit("Delete %s" % m.name)
 
 
-## Rename the material chosen. A name taken, or with nothing usable in it, is not used: the box shows the name again.
-func rename(text: String) -> void:
-	var m := _changeable()
-	if m == null:
-		return
-	var clean := BlockMaterial.clean_id(text)
-	if clean.is_empty() or clean == m.id or game_file().materials.has(clean):
+## Rename the material chosen, or the one of this id (GameFile.rename_material). A name that will not do is not used: the box shows the name
+## again, and the status line says why.
+func rename(text: String, id: String = "") -> void:
+	var m := _changeable() if id.is_empty() or id == blocks.shown_material else game_file().material(id)
+	if m == null or text.strip_edges() == m.name:
 		refresh()
 		return
-	var old := m.id
-	game_file().materials.erase(old)
-	m.id = clean
-	game_file().materials[clean] = m
-	for piece in game_file().table:                              # a table made of it follows
-		if game_file().table[piece] == old:
-			game_file().table[piece] = clean
-	blocks.shown_material = clean
-	commit("Rename %s to %s" % [old, clean])
+	var old := m.name
+	var was_shown := blocks.shown_material == m.id
+	var wrong := game_file().rename_material(m.id, text)
+	if not wrong.is_empty():
+		refresh()
+		editor.set_status_hint("Not renamed: %s." % wrong)
+		return
+	if was_shown:
+		blocks.shown_material = m.id
+	commit("Rename %s to %s" % [old, m.name])
 
 
 func set_color(name: String) -> void:
@@ -379,7 +383,7 @@ func set_color(name: String) -> void:
 		return
 	m.color = name
 	m.texture = ""
-	commit("Color of %s" % m.id)
+	commit("Color of %s" % m.name)
 
 
 ## Make the material chosen a texture of a PNG on disk. Returns "" or what is wrong.
@@ -398,7 +402,7 @@ func bring_in(path: String) -> String:
 	game_file().textures[key] = png
 	m.texture = key
 	m.color = ""
-	commit("Texture of %s" % m.id)
+	commit("Texture of %s" % m.name)
 	return ""
 
 
@@ -407,19 +411,19 @@ func refresh() -> void:
 	if w == null or blocks == null:
 		return
 	begin_guard()
-	_ids = w.material_ids()
+	_ids = w.material_ids_by_name()
 	_list.clear()
 	for id in _ids:
 		var m: BlockMaterial = w.materials[id]
 		var icon: Texture2D = null
-		var text := id                                   # a texture is its picture beside its name
+		var text := m.name                               # a texture is its picture beside its name
 		if m.is_texture():
 			icon = _picture(m).get("icon") as Texture2D
 			if icon == null:
-				text = "%s (picture missing)" % id
+				text = "%s (picture missing)" % m.name
 		else:
 			icon = swatch(GameColors.color(m.color)) if GameColors.has(m.color) else null
-			text = "%s (%s)" % [id, m.color]
+			text = "%s (%s)" % [m.name, m.color]
 		_list.add_item(text, icon)
 		_list.set_item_tooltip(_list.item_count - 1, text)
 		if id == blocks.shown_material:
@@ -435,8 +439,8 @@ func refresh() -> void:
 		(c as Button).disabled = none
 	_collides.disabled = none
 	_name.editable = not none
-	_name.text = m.id if m != null else ""
-	_name.tooltip_text = NONE_CHOSEN if none else NAME_TIP
+	_name.text = m.name if m != null else ""
+	_name.tooltip_text = NONE_CHOSEN if none else NAME_TIP % m.id if w.settled_materials.has(m.id) else NAME_TIP_NEW
 	if none:
 		_color.icon = null
 		_color.text = "(none)"

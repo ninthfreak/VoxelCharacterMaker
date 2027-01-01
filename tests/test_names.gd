@@ -23,9 +23,11 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_one(t, ed, "a held item", (TestEditor._panel(ed.items, ItemDetailsPanel) as ItemDetailsPanel)._name,
 		func() -> String: return ed.items.held.item().name)
 	ed.show_tab("Archetypes")
-	if ed.archetypes.archetype() == null:
+	if ed.archetypes.archetype_id.is_empty():
 		TestArchetypeEditor._press(ed, ed.archetypes._buttons["New"])
-	_one(t, ed, "an archetype", ed.archetypes._name, func() -> String: return ed.archetypes.archetype().name)
+	_one(t, ed, "an archetype", ed.archetypes._name, func() -> String: return ed.game_file.archetype(ed.archetypes.archetype_id)["name"])
+	TestArchetypeEditor._click(ed, ed.archetypes._buttons["New policy"])
+	_one(t, ed, "a policy", ed.archetypes._policy_name, func() -> String: return ed.archetypes.policy().name)
 	ed.show_tab("Objects")
 	var tab := ed.objects
 	tab.held.select("car")

@@ -11,7 +11,8 @@ extends Node3D
 ##                                    second): `built` is sent when they are there, `waiting` is true till then.
 ##                                    setup_rolled_later, wear_later and wear_outfit_later are the same for theirs
 ##   setup_rolled(game file, "villager", 7)   build villager number 7: the same number is the same person, so the
-##                                    game keeps the number, not the character (or set archetype_id and number)
+##                                    game keeps the number, not the character (or set archetype_id and number).
+##                                    What the game knows of them goes last: {"job": "miner", "city": "frostport"}
 ##   set_expression("angry", "frown") eyelids and mouth; the clothes are not dressed again
 ##   prepare_faces(["blink"])         a face made ready, so that the first time waits for nothing
 ##   blinks = false                   no more blinking by itself (it does, every 2 to 6 seconds)
@@ -76,6 +77,8 @@ signal moment(what: String, clip_name: String)
 ## With no character_id: an archetype's id in that game file, and which of its people this is.
 @export var archetype_id: String = ""
 @export var number: int = 0
+## What the game knows of that person: {"job": "miner", "city": "frostport"} (PersonRoll). What is left out is rolled.
+@export var facts: Dictionary = {}
 @export var pose: String = Poses.REST
 ## An animation to play from the start ("" = none: hold the pose). Cleared when it stops: stop(), set_pose, or the
 ## end of a clip that does not loop.
@@ -193,7 +196,7 @@ func _ready() -> void:
 	if definition == null and not character_id.is_empty():
 		setup(load_game(game_path), character_id)
 	elif definition == null and not archetype_id.is_empty():
-		setup_rolled(load_game(game_path), archetype_id, number)
+		setup_rolled(load_game(game_path), archetype_id, number, facts)
 
 
 ## Build a saved character. Returns false, and builds nothing, if the game file or the character is missing or its
@@ -204,8 +207,8 @@ func setup(p_game_file: GameFile, p_character_id: String) -> bool:
 
 ## Build a person of an archetype: the one of this number, the same each time (GameFile.roll). Returns false, and
 ## builds nothing, if the game file or the archetype is missing.
-func setup_rolled(p_game_file: GameFile, p_archetype_id: String, p_number: int) -> bool:
-	return _be_rolled(p_game_file, p_archetype_id, p_number) and _dress()
+func setup_rolled(p_game_file: GameFile, p_archetype_id: String, p_number: int, p_facts: Dictionary = {}) -> bool:
+	return _be_rolled(p_game_file, p_archetype_id, p_number, p_facts) and _dress()
 
 
 ## setup, without the wait: the figure is worked out on another thread (FigureBuilder) and is there a few frames later,
@@ -217,8 +220,8 @@ func setup_later(p_game_file: GameFile, p_character_id: String) -> bool:
 
 
 ## setup_rolled, without the wait (setup_later).
-func setup_rolled_later(p_game_file: GameFile, p_archetype_id: String, p_number: int) -> bool:
-	return _be_rolled(p_game_file, p_archetype_id, p_number) and _dress_later(true)
+func setup_rolled_later(p_game_file: GameFile, p_archetype_id: String, p_number: int, p_facts: Dictionary = {}) -> bool:
+	return _be_rolled(p_game_file, p_archetype_id, p_number, p_facts) and _dress_later(true)
 
 
 func _be_saved(p_game_file: GameFile, p_character_id: String) -> bool:
@@ -232,8 +235,8 @@ func _be_saved(p_game_file: GameFile, p_character_id: String) -> bool:
 	return true
 
 
-func _be_rolled(p_game_file: GameFile, p_archetype_id: String, p_number: int) -> bool:
-	var who := p_game_file.roll(p_archetype_id, p_number) if p_game_file != null else null
+func _be_rolled(p_game_file: GameFile, p_archetype_id: String, p_number: int, p_facts: Dictionary) -> bool:
+	var who := p_game_file.roll(p_archetype_id, p_number, p_facts) if p_game_file != null else null
 	if who == null:
 		push_error("no archetype '%s' in the game file" % p_archetype_id)
 		return false
@@ -241,6 +244,7 @@ func _be_rolled(p_game_file: GameFile, p_archetype_id: String, p_number: int) ->
 	character_id = ""
 	archetype_id = p_archetype_id
 	number = p_number
+	facts = p_facts.duplicate()
 	return true
 
 
@@ -1044,7 +1048,7 @@ func _over_face_changed(was: CharacterRequest, later: bool) -> bool:
 ## game file was changed).
 func reload() -> bool:
 	if character_id.is_empty() and not archetype_id.is_empty():
-		return setup_rolled(game_file, archetype_id, number)
+		return setup_rolled(game_file, archetype_id, number, facts)
 	return setup(game_file, character_id)
 
 

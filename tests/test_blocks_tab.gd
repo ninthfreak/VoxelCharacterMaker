@@ -201,7 +201,9 @@ static func _materials(t: TestReport, ed: CharacterEditor) -> void:
 	page.rename("Blue Tile")
 	t.check(tab.shown_material == "blue-tile" and ed.game_file.material("blue-tile") != null
 		and ed.game_file.material("material") == null,
-		"renamed, its name is made one the game can use")
+		"renamed before the game can have seen it: its id follows, as the game can use it")
+	_renaming(t, ed, page)
+	tab.show_material("blue-tile")
 
 	# a texture brought in
 	var png_path := ProjectSettings.globalize_path("user://test_blocks_tab_texture.png")
@@ -351,3 +353,75 @@ static func _portrait_material(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(not page._delete.disabled and page._delete.tooltip_text != MaterialsPanel.PORTRAIT_TIP,
 		"another material's are not")
 	ed.undo()
+
+
+## A material renamed keeps the id that maps point at (owner, 2026-12-31: "Fix material renaming").
+static func _renaming(t: TestReport, ed: CharacterEditor, page: MaterialsPanel) -> void:
+	var tab := ed.blocks
+	t.check(page._name.text == "Blue Tile" and page._name.tooltip_text == MaterialsPanel.NAME_TIP_NEW, "its name is as it was typed", page._name.text)
+	var was := ed.game_file.settled_materials
+	ed.game_file.settled_materials = {}
+	ed.game_file.settle_materials()                      # as a save, an open and an export do
+	var steps: int = ed.history._entries.size()
+	ed.game_file.table["top"] = "stone"
+	tab.show_material("stone")
+	page.rename("Old Granite")
+	var m := ed.game_file.material("stone")
+	t.check(m != null and m.id == "stone" and m.name == "Old Granite" and ed.game_file.material("old-granite") == null
+		and tab.shown_material == "stone" and ed.game_file.table["top"] == "stone" and ed.history._entries.size() == steps + 1,
+		"one the game can have is renamed: its id, and the table made of it, stay; one undo step")
+	t.check(page._name.text == "Old Granite" and page._name.tooltip_text.contains("know it as stone") and page._list.get_item_text(page._ids.find("stone")) == "Old Granite"
+		and tab._show_on.get_item_text(tab._show_on.selected) == "Old Granite", "the page, its list and Show on have the new name; the tip says what the game calls it")
+	var names: Array = page._ids.map(func(id: String) -> String: return ed.game_file.material(id).name.to_lower())
+	t.check(names.find("old granite") < names.find("water") and names.find("old granite") > names.find("grass"), "the list goes by the names shown", str(names))
+	page.rename("blue tile")
+	t.check(ed.game_file.material("stone").name == "Old Granite" and ed._hint.text.contains("Blue Tile already") and page._name.text == "Old Granite",
+		"another's name is not taken, and the status line says so", ed._hint.text)
+	page.rename("  ")
+	t.check(ed.game_file.material("stone").name == "Old Granite" and ed._hint.text.contains("needs a letter"), "nor is an empty one", ed._hint.text)
+
+	# out as PNGs and back: by the name shown, the id as it was
+	var dir := ProjectSettings.globalize_path("user://test_renaming")
+	DirAccess.make_dir_recursive_absolute(dir)
+	page.export_pngs(dir)
+	var back := page.import_pngs(PackedStringArray([dir.path_join("old-granite.png")]))
+	t.check(back["replaced"] == ["Old Granite"] and not FileAccess.file_exists(dir.path_join("stone.png")), "its picture goes out as old-granite.png, and comes back to it", str(back))
+	DirAccess.copy_absolute(dir.path_join("old-granite.png"), dir.path_join("stone.png"))
+	back = page.import_pngs(PackedStringArray([dir.path_join("stone.png")]))
+	t.check(back["added"] == ["stone"] and ed.game_file.material("stone-2") != null and ed.game_file.material("stone-2").name == "stone"
+		and ed.game_file.material("stone").name == "Old Granite", "a stone.png is now another material, with an id of its own", str(back))
+	ed.undo()
+	ed.undo()
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(f))
+
+	# in the game's folder, and through a save: the id
+	BlockMaterial.export_all(ed.game_file, dir)
+	var listed: Array = (JsonIO.read_dict(dir.path_join("materials/materials.json"))["materials"] as Array).map(func(e: Dictionary) -> String: return e["name"])
+	t.check(listed.has("stone") and not listed.has("old-granite") and FileAccess.file_exists(dir.path_join("materials/stone.png")), "the game's materials.json and picture still call it stone")
+	_clear(dir)
+	var path := "user://test_renaming.chargame"
+	var copy := GameFile.from_json(ed.game_file.to_json())
+	copy.textures = ed.game_file.textures
+	copy.save_to(path)
+	var opened := GameFile.load_from(path)
+	DirAccess.remove_absolute(path)
+	t.check(opened.material("stone").name == "Old Granite" and opened.rename_material("stone", "Slab") == "" and opened.material("stone").name == "Slab"
+		and copy.settled_materials.has("stone"), "saved and opened it has its name, and another rename leaves the id again")
+	var older: Dictionary = GameFile.create_default().to_json()
+	for id in older["materials"]:
+		older["materials"][id].erase("name")
+	older["version"] = 62
+	t.check(GameFile.from_json(older).material("steel-rusted").name == "steel-rusted", "an older file's materials are named as they were")
+	ed.undo()
+	t.check(ed.game_file.material("stone").name == "stone" and ed.game_file.settled_materials.has("stone"), "Ctrl+Z gives the name back")
+	ed.game_file.settled_materials = was
+
+
+static func _clear(dir: String) -> void:
+	for d in DirAccess.get_directories_at(dir):
+		_clear(dir.path_join(d))
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(f))
+	DirAccess.remove_absolute(dir.path_join(ExportLedger.FILE))
+	DirAccess.remove_absolute(dir)

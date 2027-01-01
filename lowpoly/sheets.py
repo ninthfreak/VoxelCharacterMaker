@@ -1509,6 +1509,9 @@ def sheet_hair():
     tl = [tile(dict(short, hair_front=f), *v) for f in hp.FRONTS for v in (front, turned)]
     rows.append(("3. The front: bangs", "the top's hair brought down over the forehead to an edge of its own. They need hair on top that stands off the head (short or longer).",
                  band(tl, [x for f in hp.FRONTS for x in (f, "turned")], gap_after=(1, 3, 5))))
+    tl = [tile(dict(full, hair_front="parted", hair_back="long", hair_locks=k), *v) for k in hp.LOCKS for v in (front, turned)]
+    rows.append(("3b. Beside the face: locks", "one on each side, in front of the ear: to the chin, the shoulder or the chest, where they lie in front of what is worn. They need hair on top, as bangs do.",
+                 band(tl, [x for k in hp.LOCKS for x in (k, "turned")], gap_after=(1, 3))))
     tl = [tile(dict(full, hair_front="straight", hair_back=k), *v) for k in hp.BACKS for v in (side, behind)]
     rows.append(("4. Behind: a bob, shoulder length, long, a ponytail, a bun",
                  "a bob covers the ears; shoulder length and long hair hang from behind the ears, clear of the back and of what is worn. Under hair that hangs the sides and the back are long, whatever the cut says.",
@@ -1518,10 +1521,10 @@ def sheet_hair():
          [tile(dict(full, hair_on_top="crest"), *turned)]
     rows.append(("5. On top: spikes, or a crest", "spikes stand on the top's hair; a crest runs along the middle of the head, with any cut. Both are left off under a hat or a raised hood.",
                  band(tl, ["spikes", "side", "crest", "side", "crest, on a full head of hair"], gap_after=(1, 3))))
-    half = (len(styles) + 1) // 2
-    for k, part in enumerate((styles[:half], styles[half:])):
+    third = (len(styles) + 2) // 3
+    for k, part in enumerate((styles[:third], styles[third:2 * third], styles[2 * third:])):
         tl = [tile(values, *v) for _, values in part for v in (turned, behind)]
-        rows.append((f"6{'ab'[k]}. The game's stock styles" if k == 0 else "", "a style is a saved set of these values, nothing more: choosing one sets them all, and any of them can be changed after." if k == 0 else "",
+        rows.append((f"6{'abc'[k]}. The game's stock styles" if k == 0 else "", "a style is a saved set of these values, nothing more: choosing one sets them all, and any of them can be changed after." if k == 0 else "",
                      band(tl, [x for name, _ in part for x in (name, "behind")], gap_after=tuple(range(1, 2 * len(part) - 1, 2)))))
     plan = [("diamond", "female", "Long, parted", "black"), ("heart", "female", "Bob with bangs", "red"), ("boxy", "male", "Short back and sides", "brown"),
             ("strong", "male", "Spiky", "blond"), ("round", "male", "Fade", "black"), ("diamond", "male", "Undercut, swept", "light brown")]

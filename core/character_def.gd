@@ -90,13 +90,14 @@ var brow_hair: String = ""
 var lids: String = EyeLids.DEFAULT
 var mouth: String = Mouths.DEFAULT
 ## Hair: the character's own values (HairSettings), in its hair color: there is no hair item. The cut is how long
-## the hair is on each of four areas of the scalp; then a front, what is behind, and what stands on top. hair_tie is
+## the hair is on each of four areas of the scalp; then a front, locks beside the face, what is behind, and what stands on top. hair_tie is
 ## the color of a ponytail's tie (one of the game's colors, by name).
 var cut_top: String = HairSettings.NONE
 var cut_sides: String = HairSettings.NONE
 var cut_back: String = HairSettings.NONE
 var cut_nape: String = HairSettings.NONE
 var hair_front: String = HairSettings.NONE
+var hair_locks: String = HairSettings.NONE
 var hair_back: String = HairSettings.NONE
 var hair_on_top: String = HairSettings.NONE
 var hair_tie: String = HairSettings.DEFAULT_TIE
@@ -151,7 +152,7 @@ var back_palette: String = ""
 ## values (body_type, body_build, body_short, body_child: two numbers and two yes or nos), its scale and eye size
 ## (numbers), whether it has long lashes (a yes or no), its beard's hang and tip (numbers) and what is worn (a list).
 const FIELDS: Array[String] = ["name", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "age_lines", "muscle", "genitals", "eye_set_id", "eye_palette",
-	"brow_hair", "lids", "mouth", "cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_back", "hair_on_top",
+	"brow_hair", "lids", "mouth", "cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_locks", "hair_back", "hair_on_top",
 	"hair_tie", "mustache", "mustache_shape", "sideburns", "goatee", "cheeks", "accessory_id",
 	"accessory_palette", "right_hand_id", "right_hand_palette", "left_hand_id", "left_hand_palette", "left_hip_id",
 	"left_hip_palette", "right_hip_id", "right_hip_palette", "back_id", "back_palette", "glasses", "glasses_thickness",

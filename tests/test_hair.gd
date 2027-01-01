@@ -27,8 +27,8 @@ static func _values(t: TestReport) -> void:
 			and HairSettings.TIPS.has(key)
 		for option in HairSettings.CHOICES[key]:
 			sound = sound and not HairSettings.option_label(key, String(option)).is_empty()
-	t.check(sound and HairSettings.KEYS.size() == 7 and names.size() == HairSettings.STYLES.size() and names.has(HairSettings.START_STYLE),
-		("seven values, each with its choices (none first), a label and a tip; %d stock styles, each a set of those "
+	t.check(sound and HairSettings.KEYS.size() == 8 and names.size() == HairSettings.STYLES.size() and names.has(HairSettings.START_STYLE),
+		("eight values, each with its choices (none first), a label and a tip; %d stock styles, each a set of those "
 		+ "choices under a name of its own, the starting style among them") % HairSettings.STYLES.size())
 	var whole := true
 	for name in HairSettings.style_names():
@@ -37,12 +37,12 @@ static func _values(t: TestReport) -> void:
 			and HairSettings.is_bald(v) == (name == "Bald") and HairSettings.describe(v) == name.to_lower()
 	t.check(whole and HairSettings.style_values("Topknot").is_empty(),
 		"a stock style's values are that style and no other, and are described by its name; only Bald is bald")
-	t.check(HairSettings.clean({"cut_top": "buzz", "hair_front": "swept", "hair_on_top": "spikes", "hair_back": "bob"})
+	t.check(HairSettings.clean({"cut_top": "buzz", "hair_front": "swept", "hair_locks": "chest", "hair_on_top": "spikes", "hair_back": "bob"})
 		== HairSettings.chosen({"cut_top": "buzz", "cut_sides": "long", "cut_back": "long", "hair_back": "bob"})
 		and HairSettings.clean({"cut_top": "short", "cut_sides": "buzz", "hair_front": "swept", "hair_on_top": "spikes", "hair_back": "ponytail"})
 		== HairSettings.chosen({"cut_top": "short", "cut_sides": "buzz", "hair_front": "swept", "hair_on_top": "spikes", "hair_back": "ponytail"})
 		and HairSettings.clean({"cut_top": "plaid", "hair_on_top": "crest", "beard": "long"}) == HairSettings.chosen({"hair_on_top": "crest"}),
-		"as built: bangs and spikes need hair that stands on top; under hair that hangs the sides and the back are long; "
+		"as built: bangs, locks beside the face and spikes need hair that stands on top; under hair that hangs the sides and the back are long; "
 		+ "a ponytail, a bun and a crest go with any cut; what is no choice is none")
 	var bobbed := HairSettings.style_values("Bob with bangs")
 	var buzzed := HairSettings.style_values("Buzz cut")
@@ -60,9 +60,10 @@ static func _values(t: TestReport) -> void:
 		for back in HairSettings.CHOICES["hair_back"]:
 			for on_top in HairSettings.CHOICES["hair_on_top"]:
 				for front in ["none", "swept"]:
+					var locks: String = "none" if front == "none" else "chest"
 					for sides in ["none", "short"]:
 						var v := HairSettings.chosen({"cut_top": top, "cut_sides": sides, "cut_back": sides, "hair_front": front,
-							"hair_back": back, "hair_on_top": on_top})
+							"hair_locks": locks, "hair_back": back, "hair_on_top": on_top})
 						var built := HairSettings.clean(v)
 						tried += 1
 						for key in HairSettings.KEYS:
@@ -111,12 +112,13 @@ static func _in_the_file(t: TestReport) -> void:
 	var who := CharacterDef.create("test", "Test")
 	t.check(HairSettings.is_bald(who.hair()) and who.hair_tie == HairSettings.DEFAULT_TIE,
 		"a character made in code is bald until its hair is set; its tie has a color from the start")
-	who.set_hair({"cut_top": "buzz", "cut_sides": "short", "hair_front": "parted", "hair_back": "long", "hair_on_top": "crest"})
+	who.set_hair({"cut_top": "buzz", "cut_sides": "short", "hair_front": "parted", "hair_locks": "chest", "hair_back": "long", "hair_on_top": "crest"})
 	who.hair_tie = "teal 3"
 	var back := CharacterDef.from_json("test", JSON.parse_string(JSON.stringify(who.to_json())))
 	t.check(back.hair_chosen() == who.hair_chosen() and back.hair_tie == "teal 3" and back.same_as(who)
 		and back.cut_sides == "short" and back.hair_front == "parted"
-		and String(back.hair()["cut_sides"]) == "long" and String(back.hair()["hair_front"]) == "none",
+		and String(back.hair()["cut_sides"]) == "long" and String(back.hair()["hair_front"]) == "none"
+		and back.hair_locks == "chest" and String(back.hair()["hair_locks"]) == "none",
 		"its hair is kept in the file as it was chosen (what does not apply too, so it is there again when it does), "
 		+ "and built as it applies")
 	who.set_hair(HairSettings.style_values("Bun"))
@@ -353,6 +355,7 @@ static func _on_the_figure(t: TestReport, library: LowpolyLibrary) -> void:
 	for back in HairSettings.BACKS:
 		var v := HairSettings.style_values("Bun")
 		v["hair_back"] = back
+		v["hair_locks"] = HairSettings.NONE
 		var f := _figure(library, w, "female_average", "round", v)
 		var piece := "shape:hair" if HairSettings.HANGS.has(back) else "shape:" + back
 		pieces_ok = pieces_ok and not _hair(f, piece).is_empty()
@@ -365,6 +368,17 @@ static func _on_the_figure(t: TestReport, library: LowpolyLibrary) -> void:
 		and float(lowest["bob"]) < LowpolyHair.RIM + library.body("female_average").head_raise - 2.0,
 		"behind: a bob, shoulder length and long hair hang from the head, each lower than the one before; a ponytail and "
 		+ "a bun are their own shapes; and nothing hangs that was not chosen", str(lowest))
+	# the locks beside the face: each length lower than the one before, in front of the ear, clear of the clothes under them
+	var ends := PackedFloat64Array()
+	var bare_sided := HairSettings.style_values("Bun")
+	for length in HairSettings.CHOICES["hair_locks"]:
+		bare_sided["hair_locks"] = length
+		var fl := _figure(library, w, "female_average", "round", bare_sided)
+		var lock := _hair(fl, "shape:hair")
+		ends.append(50.0 if lock.is_empty() else float(_span(fl, lock)[0]))
+	t.check(ends[0] == 50.0 and ends[1] < LowpolyHair.RIM - 2.0 and ends[2] < ends[1] - 2.0 and ends[3] < ends[2] - 4.0,
+		"beside the face: a lock to the chin, the shoulder or the chest, each lower than the one before, and none not chosen",
+		str(ends))
 	var spiked := HairSettings.style_values("Short back and sides")
 	spiked["hair_on_top"] = "spikes"
 	var crested := HairSettings.style_values("Mohawk")

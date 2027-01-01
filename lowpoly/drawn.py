@@ -396,9 +396,9 @@ def ponytail(p):
     length = 4.0 + 2.5 * int(np.clip(int(p["length"]), 1, 5))
     W = 2.4 + 0.8 * int(np.clip(int(p["thickness"]), 1, 3))
     root = "tie" if bool(p["tie"]) else "hair"
-    path = [(-0.6, 0.0, 0.6, 0.55, root), (0.5, -0.1, 0.65, 0.6, "hair"), (1.4, -0.55, 0.95, 0.75, "hair"),
-            (1.9, -0.3 * length, 1.0, 0.75, "hair"), (1.5, -0.58 * length, 0.85, 0.65, "hair"),
-            (0.6, -0.82 * length, 0.55, 0.45, "hair"), (0.0, -length, 0.0, 0.0, "hair")]
+    path = [(-0.6, 0.0, 0.7, 0.65, root), (0.6, 0.1, 0.75, 0.7, "hair"), (1.9, -0.1, 1.2, 1.0, "hair"),
+            (2.7, -0.28 * length, 1.5, 1.15, "hair"), (2.2, -0.58 * length, 1.35, 1.0, "hair"),
+            (1.2, -0.84 * length, 0.85, 0.65, "hair"), (0.5, -length, 0.0, 0.0, "hair")]
     return [_sec(0, b, c, W * w, W * t, role) for b, c, w, t, role in path]
 
 
@@ -406,7 +406,7 @@ def bun(p):
     """Sections along the way out of the head (b), round."""
     R = 1.6 + 0.5 * int(np.clip(int(p["size"]), 1, 3))
     c = 1.2 if str(p["position"]) == "top" else 0.0                  # on top, a little toward the back
-    return [_sec(0, b * R, c, w * R, w * R, "hair") for b, w in ((-0.5, 1.2), (0.2, 1.85), (0.9, 2.0), (1.55, 1.5), (1.95, 0.0))]
+    return [_sec(0, b * R, c, w * R, w * R, "hair") for b, w in ((-0.9, 1.7), (-0.35, 2.35), (0.25, 2.45), (0.8, 1.8), (1.1, 0.0))]
 
 
 def horns(p):

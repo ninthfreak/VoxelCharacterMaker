@@ -296,7 +296,8 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 		# laid on it, so that what is laid on it mirrors too; then again for the shapes, and for the face
 		MirrorCuts.figure(f)
 	var back := String(hair["hair_back"])
-	var own_hair := back != HairSettings.NONE or String(hair["hair_on_top"]) != HairSettings.NONE
+	var own_hair := back != HairSettings.NONE or String(hair["hair_on_top"]) != HairSettings.NONE \
+		or String(hair["hair_locks"]) != HairSettings.NONE
 	if not shapes.is_empty() or own_hair or not hats.is_empty():
 		var shaped := f.polygons.size()
 		_add_shapes(f, body, head, surface, shapes, bare_count, hair if own_hair else {}, req, layers, hats)
@@ -732,6 +733,7 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 			f.polygons.append({"corners": corners, "color": q["color"], "region": "", "part": String(q.get("part", "chest")),
 				"piece": "shape:" + kind, "hidden": false, "by": item_id, "at": ""})
 	var hangs_long := false
+	var locks := HairSettings.NONE                        # the locks beside the face: none under a raised hood
 	var hair_color := Color.MAGENTA
 	if not hair.is_empty() and head != null and req != null:
 		hair_color = CharacterRequest.hair_tones(req)[1]
@@ -758,6 +760,7 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 		if on_top == "crest" and not hatted:
 			put.call(LowpolyHair.crest(head, hair_color, body.head_raise), "hair", HairSettings.OWNER)
 		hangs_long = (back == "shoulder" or back == "long") and not hood_up
+		locks = HairSettings.NONE if hood_up else String(hair["hair_locks"])
 	for at in order.size():
 		var shape: Array = order[at]
 		var item_id := String(shape[3])
@@ -787,8 +790,8 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 			var cloth: LowpolyCloth = made[0]
 			cloth.by = item_id
 			f.cloths.append(cloth)
-			# laid standing only for what hangs over it: a cloth after it (they come last), or hair down the back
-			if at < order.size() - 1 or hangs_long:
+			# laid standing only for what hangs over it: a cloth after it (they come last), or hair
+			if at < order.size() - 1 or hangs_long or locks != HairSettings.NONE:
 				var got := fit.points(cloth.over)
 				fit.laid.append_array(cloth.lay(rest, got[0], got[1]))
 	if hangs_long:
@@ -796,6 +799,8 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 		put.call(LowpolyHair.hanging(fit, String(hair["hair_back"]), hair_color, bones), "hair", HairSettings.OWNER)
 		if not bones.is_empty():
 			f.hang = bones[0]
+	if locks != HairSettings.NONE:
+		put.call(LowpolyHair.locks(fit, locks, hair_color), "hair", HairSettings.OWNER)
 	for k in hats.size():
 		var it: GarmentItem = hats[k][0]
 		if k > 0:

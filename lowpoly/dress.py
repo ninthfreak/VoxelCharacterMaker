@@ -689,6 +689,9 @@ def dress(body, game_file, worn, skin=SKIN, paint=None, features=(), eyes=None, 
     # hair that hangs down the back: last, clear of everything worn (a cape too); a raised hood has it inside
     if scalp is not None and cut["hair_back"] in ("shoulder", "long") and not hood_up:
         add(hair_parts.hanging(fit, cut["hair_back"], scalp[0]["hair"], head, head_dz), "hair", scalp[1])
+    # the locks beside the face, over everything worn; a raised hood has them inside
+    if scalp is not None and cut["hair_locks"] != hair_parts.NONE and not hood_up:
+        add(hair_parts.locks(fit, cut["hair_locks"], scalp[0]["hair"], head, head_dz), "hair", scalp[1])
     # a hat made of parts: last of all, fitted over the head and everything on it (hat.py); one is worn at a time
     for k, (it, item_id, colors) in enumerate(hats):
         if k > 0: notes.append(f"{item_id}: a second hat made of parts is left out (one is worn at a time)"); continue

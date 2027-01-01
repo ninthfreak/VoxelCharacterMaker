@@ -195,11 +195,11 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("male_average", "strong", [], {"cut_top": "short", "cut_sides": "medium", "cut_back": "long", "cut_nape": "stubble",
                                            "hair_front": "spiky"}, "brown"),
            ("female_slim", "heart", [], {"cut_top": "medium", "cut_sides": "buzz", "cut_back": "stubble", "hair_front": "parted",
-                                         "hair_back": "ponytail", "hair_on_top": "crest", "hair_tie": "flame 3"}, "purple 4"),
+                                         "hair_locks": "chin", "hair_back": "ponytail", "hair_on_top": "crest", "hair_tie": "flame 3"}, "purple 4"),
            ("male_heavy", "round", [], {"cut_top": "buzz", "cut_sides": "none", "cut_back": "short", "cut_nape": "long",
                                         "hair_front": "straight", "hair_back": "bob", "hair_on_top": "spikes"}, "black"),
            ("female_short", "boxy", [("tunic", "default")], {"cut_top": "long", "cut_sides": "short", "cut_back": "short",
-                                                             "hair_front": "straight", "hair_back": "long"}, "red"),
+                                                             "hair_front": "straight", "hair_locks": "shoulder", "hair_back": "long"}, "red"),
            # bangs and spikes are left off under a mask (the mask itself is drawn over the face, and checked on its own)
            ("female_average", "round", [], "Bob with bangs", "black", {}, [], {"style": "full_face"}),
            ("male_average", "diamond", [], "Spiky", "brown", {}, [], {"style": "gas"}),

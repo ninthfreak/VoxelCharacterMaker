@@ -39,6 +39,7 @@ static func run(t: TestReport) -> void:
 		t.check(text_on_disk == first, "the game.json in the file on disk matches the first write")
 	DirAccess.remove_absolute(TEMP_PATH)
 	_save_safety(t)
+	_shared_file(t)
 	_wrong_kinds(t)
 	_one_file_a_game(t)
 
@@ -320,12 +321,20 @@ static func _save_safety(t: TestReport) -> void:
 	t.check(safe != null and not safe.items.has("../outside") and safe.left_out.has("items/../outside")
 		and GameFile.safe_id("stone") and not GameFile.safe_id("a/b") and not GameFile.safe_id(".."),
 		"an id that is not a file's name is left out: an export writes nothing outside the game's folder")
+	var named := GameFile.create_default()
+	var odd_ids: Array[String] = []
+	for name in ["Jacket / coat", "..", "a:b", "???", "Jacket / coat"]:
+		odd_ids.append(named.unique_item_id(name))
+		named.add_item(GarmentItem.create(odd_ids[-1], name, "top"))
+	var named_back := GameFile.from_json(named.to_json())
+	t.check(odd_ids[0] == "jacket_coat" and odd_ids.all(func(id: String) -> bool: return GameFile.safe_id(id) and named_back.item(id) != null),
+		"an item with any name gets an id that is still there after saving and opening", str(odd_ids))
 	var path := "user://test_save_safety.chargame"
 	GameFile.create_default().save_to(path)
 	var err := w.save_to(path)
 	var back := GameFile.load_from(path)
 	t.check(err.is_empty() and back != null and back.items.size() == w.items.size()
-		and not FileAccess.file_exists(path + ".old") and not FileAccess.file_exists(path + ".part"),
+		and not FileAccess.file_exists(path + GameFile.ASIDE) and not FileAccess.file_exists(path + GameFile.PART),
 		"the rest is saved whole, and nothing is left beside it", err)
 	DirAccess.remove_absolute(path)
 	var json := "user://test_save_safety.json"
@@ -380,3 +389,127 @@ static func _wrong_kinds(t: TestReport) -> void:
 		"an entry of the wrong kind is left out by name, the rest of its section kept",
 		str(w2.left_out) if w2 else "did not open")
 
+
+const SHARED := "user://test_shared.chargame"
+const SHARED_2 := "user://test_shared_2.chargame"
+
+
+## A file as the game saves it: all that is not world/ as it is on disk, and this world/.
+static func _as_the_game(path: String, world: Dictionary, damage := "") -> void:
+	var rest := _entries(path)
+	var zip := ZIPPacker.new()
+	zip.open(path)
+	for from in [rest, world]:
+		for name in from:
+			if from == world or not String(name).begins_with(GameFile.WORLD_IN):
+				zip.start_file(name)
+				zip.write_file(from[name])
+				zip.close_file()
+	zip.close()
+	if not damage.is_empty():                                # the bytes of one of its files, changed in the ZIP
+		var all := FileAccess.get_file_as_bytes(path)
+		var at := all.hex_encode().find(damage.to_utf8_buffer().hex_encode()) / 2 + damage.length()
+		for i in range(at + 20, at + 60):
+			all[i] = all[i] ^ 0xff
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_buffer(all)
+		f.close()
+
+
+static func _entries(path: String) -> Dictionary:
+	var out := {}
+	var zip := ZIPReader.new()
+	if FileAccess.file_exists(path) and zip.open(path) == OK:
+		for name in zip.get_files():
+			if not name.ends_with("/"):
+				out[name] = zip.read_file(name)
+		zip.close()
+	return out
+
+
+static func _world(path: String) -> Dictionary:
+	var out := _entries(path)
+	for name in out.keys():
+		if not String(name).begins_with(GameFile.WORLD_IN):
+			out.erase(name)
+	return out
+
+
+## Bytes of every kind, as a map's are.
+static func _map(seed_of: int, size: int) -> PackedByteArray:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_of
+	var out := PackedByteArray()
+	out.resize(size)
+	for i in size:
+		out[i] = rng.randi() & 0xff if i % 3 else 0
+	return out
+
+
+## The file shared with the game (docs/SHARED_FILE.md): what is under world/ is the game's, and comes through a save byte for
+## byte, as it is on disk when the save is made.
+static func _shared_file(t: TestReport) -> void:
+	t.group("game file: the game's part, world/, comes through a save")
+	for path in [SHARED, SHARED_2]:
+		DirAccess.remove_absolute(path)
+	var w := GameFile.create_default()
+	w.save_to(SHARED)
+	# One from a later version, with files of no kind known here; JSON that is not as Godot would write it.
+	var first := {"world/world.json": "{\"version\":99,  \"odd\": 1.50}\r\n".to_utf8_buffer(), "world/maps/coco-homes.vxel": _map(1, 70000),
+		"world/new/é thing.bin": _map(2, 3), "world/zeros": PackedByteArray([0, 0, 0])}
+	_as_the_game(SHARED, first)
+	var ed := GameFile.load_from(SHARED)
+	t.check(ed != null and ed.had_world and ed.to_text() == w.to_text(), "a file with a world of a later version opens as it would without")
+	ed.add_character(CharacterDef.create("new", "New"))
+	var err := ed.save_to()
+	t.check(err.is_empty() and _world(SHARED) == first and GameFile.load_from(SHARED).character("new") != null,
+		"saved: our change is in it, and all four of the game's files are as they were, byte for byte", err)
+	# The game saves after we opened it: a map changed, one more, one gone.
+	var second := {"world/world.json": "{}".to_utf8_buffer(), "world/maps/coco-homes.vxel": _map(3, 70000), "world/maps/mine.vxel": _map(4, 900)}
+	_as_the_game(SHARED, second)
+	err = ed.save_to()
+	t.check(err.is_empty() and _world(SHARED) == second, "the game saved after the file was opened: its newer part is kept, not the one there was then", err)
+	# And while we are saving, once: the save begins again.
+	var third := {"world/world.json": "{\"n\": 3}".to_utf8_buffer(), "world/maps/mine.vxel": _map(5, 1200)}
+	var calls := [0]
+	ed.before_swap = func() -> void:
+		calls[0] += 1
+		if calls[0] == 1:
+			_as_the_game(SHARED, third)
+	err = ed.save_to()
+	t.check(err.is_empty() and calls[0] == 2 and _world(SHARED) == third, "the game saved while the save was being written: it begins again, and keeps that", "%s %s" % [err, calls])
+	ed.before_swap = func() -> void:
+		calls[0] += 1
+		_as_the_game(SHARED, {"world/world.json": str(calls[0]).to_utf8_buffer()})
+	ed.dirty = true
+	err = ed.save_to()
+	t.check(not err.is_empty() and ed.dirty and _world(SHARED)["world/world.json"] == str(calls[0]).to_utf8_buffer() and not FileAccess.file_exists(SHARED + GameFile.PART),
+		"one that changes every time is given up, with nothing saved and nothing left beside it", err)
+	ed.before_swap = Callable()
+	# Save As takes the maps along; over a file with maps of its own it is refused; a game with none joins the maps there.
+	_as_the_game(SHARED, second)
+	err = ed.save_to(SHARED_2)
+	t.check(err.is_empty() and _world(SHARED_2) == second and _world(SHARED) == second and ed.path == SHARED_2, "Save As: the maps are in the new file too", err)
+	var other := GameFile.load_from(SHARED)
+	var md5 := FileAccess.get_md5(SHARED_2)
+	err = other.save_to(SHARED_2)
+	t.check(err.contains("holds maps already") and FileAccess.get_md5(SHARED_2) == md5 and other.path == SHARED, "over another file with maps: refused, and that file is as it was", err)
+	err = GameFile.create_default().save_to(SHARED_2)
+	t.check(err.is_empty() and _world(SHARED_2) == second, "a game with no maps, saved over a file with some: they stay", err)
+	# What cannot be read is not replaced with nothing.
+	_as_the_game(SHARED, first, "world/maps/coco-homes.vxel")
+	md5 = FileAccess.get_md5(SHARED)
+	err = other.save_to()
+	t.check(err.contains("coco-homes.vxel") and FileAccess.get_md5(SHARED) == md5, "a damaged map: the save is refused, and the file is as it was", err)
+	var f := FileAccess.open(SHARED, FileAccess.WRITE)
+	f.store_string("cut short")
+	f.close()
+	err = other.save_to()
+	t.check(err.contains("cannot be read") and FileAccess.get_file_as_string(SHARED) == "cut short", "a file that is no ZIP any more: refused", err)
+	DirAccess.remove_absolute(SHARED)
+	err = other.save_to()
+	t.check(err.contains("is gone") and not FileAccess.file_exists(SHARED), "the file gone, which had maps: refused, and says so", err)
+	DirAccess.remove_absolute(SHARED_2)
+	t.check(other.save_to(SHARED_2).is_empty() and _world(SHARED_2).is_empty(), "and Save As still saves our part")
+	for path in [SHARED, SHARED_2]:
+		DirAccess.remove_absolute(path)

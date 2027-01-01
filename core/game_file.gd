@@ -173,6 +173,17 @@ extends RefCounted
 ##      "palette"}): the rest of it is made from those. Nothing to change in an older file.
 ##  58  A vehicle may have things "bolted" on ([{"object": its id, "palette", "on", "at", "facing"}]; BoltedThings.clean), and a "hitch".
 ##      Nothing to change in an older file.
+##  59  a saved character has "hair_locks": none, chin, shoulder or chest, a lock beside each side of the face
+##      (HairSettings). Nothing to change in an older file: its characters have none.
+##  60  "hair_styles": the game's own hair styles, name -> {"values", "tags"}; under a stock style's name, its tags alone, where
+##      they were changed (HairSettings). An archetype's hair choice may be "any:" and a kind. Nothing to change in an older file.
+##  61  (nothing opened with it but tests) policies beside the archetypes.
+##  62  archetypes made of policies (owner, 2026-12-31; CharacterPolicy, PersonRoll): "policies", id -> what it sets and its
+##      target; "archetypes", id -> {"name", "links": [{"policy", "off"}]}, the top first; "facts", the kinds of thing the
+##      game knows of a person (region, city, job). An older file's archetypes, groups under groups with rules, become
+##      policies as it opens: the same ids and the same odds, but the person of a number is another person, once.
+##  63  A material's "name", what the editor shows (owner, 2026-12-31: "Fix material renaming"): its id stays as it is when it
+##      is renamed, as the game's maps point at it. An older file's materials are named as their ids.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -180,7 +191,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 58                 ## 58: things bolted on vehicles; 57: vehicles; 56: what a mount needs in power; 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
+const VERSION := 63                 ## 63: materials' names; 62: archetypes of policies; 60: hair styles of its own; 59: locks beside the face; 58: things bolted on vehicles; 57: vehicles; 56: what a mount needs in power; 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -189,6 +200,14 @@ const CLIPS_IN := "animations/"
 const TEXTURES_IN := "textures/"
 ## The folder of a .chargame that holds the static sign's drawings (GameFile.sign_drawings).
 const SIGN_DRAWINGS_IN := "sign_drawings/"
+## The folder of a .chargame that is the game's, not the editor's: its maps (docs/SHARED_FILE.md). Never read into here;
+## a save copies it, byte for byte, from the file as it is on disk at that moment.
+const WORLD_IN := "world/"
+## What a save writes beside the file before it takes its place. The game has endings of its own.
+const PART := ".editor.part"
+const ASIDE := ".editor.old"
+## How often a save begins again when the other program saved while it was being written.
+const TRIES := 5
 ## The clips a new game starts with, and an older file opens with (they were the editor's own until version 31).
 const STARTER_CLIPS := "res://assets/lowpoly/animations"
 ## ZIPPacker's lightest compression (owner, 2026-12: "Lightest compression"): a third of the size for milliseconds.
@@ -206,12 +225,19 @@ var eye_sets: Dictionary = {}
 ## outfit name -> Array of {"item": id, "palette": name}
 var outfits: Dictionary = {}
 
+## The game's own hair styles, saved on the Character tab, and the tags of a stock one where they were changed:
+## name -> {"values", "tags"} (HairSettings.clean_own). Not to be changed while a person is being rolled.
+var hair_styles: Dictionary = {}
+
 ## character id -> CharacterDef: saved characters, made in the Preview tab and built by the game (GameCharacter)
 var characters: Dictionary = {}
 
-## archetype id -> Archetype: kinds of person the game makes many of, each a recipe that rolls a character from a
-## number (`roll`; GameCharacter.setup_rolled). One can stand under another.
+## archetype id -> {"name", "links": [{"policy": id, "off": true}]}, the top of the list first: kinds of person the game makes
+## many of (PersonRoll). Policy id -> CharacterPolicy: one is kept once, and may be linked in several archetypes. And the
+## kinds of fact the game may know of a person, in order (PersonRoll.clean_facts).
 var archetypes: Dictionary = {}
+var policies: Dictionary = {}
+var facts: Array = []
 
 ## The gas mask's palettes, made on the Misc tab: name -> {part: color name} (MaskSettings.GAS_ROLES). A character
 ## with a gas mask names one.
@@ -265,6 +291,13 @@ var left_out: Array[String] = []
 ## and not yet saved is that file (the editor reopens it).
 var path: String = ""
 var on_disk: String = ""
+## Whether the file had something of the game's (WORLD_IN) when it was last opened or saved: then it must not go missing.
+var had_world := false
+## The ids of materials the game can have seen: in the file when it was opened or saved, or exported. They never change
+## (rename_material). Not in the JSON.
+var settled_materials: Dictionary = {}
+## Called just before a save takes its place: the tests save as the other program there.
+var before_swap := Callable()
 var dirty: bool = false
 
 
@@ -277,7 +310,9 @@ static func create_default() -> GameFile:
 	w.eye_sets[standard.id] = standard
 	w._add_starter_characters()
 	w._add_starter_masks()
-	w.archetypes = Archetype.all_from_json(Archetype.STARTERS)
+	w.policies = CharacterPolicy.all_from_json(CharacterPolicy.STARTERS)
+	w.archetypes = PersonRoll.clean_archetypes(CharacterPolicy.STARTER_ARCHETYPES)
+	w.facts = PersonRoll.clean_facts(PersonRoll.STARTER_FACTS)
 	w.clips = starter_clips()
 	w._add_starter_blocks()
 	w._add_starter_materials()
@@ -329,17 +364,65 @@ func material(material_id: String) -> BlockMaterial:
 	return materials.get(material_id) as BlockMaterial
 
 
-## A free material id from a name ("stone", "stone-2", ...).
+## The materials' ids, by the names they are shown with.
+func material_ids_by_name() -> Array[String]:
+	var out := material_ids()
+	out.sort_custom(func(a: String, b: String) -> bool: return material(a).name.naturalnocasecmp_to(material(b).name) < 0)
+	return out
+
+
+## The id of the material of this name, as a PNG's file name has it too ("Blue Tile" and "blue-tile" are one name); "" if none.
+func material_named(text: String) -> String:
+	var clean := BlockMaterial.clean_id(text)
+	for id in materials:
+		if BlockMaterial.clean_id(material(id).name) == clean:
+			return String(id)
+	return ""
+
+
+## A free material id from a name ("stone", "stone-2", ...), which is no other material's name either.
 func unique_material_id(base: String) -> String:
 	var clean := BlockMaterial.clean_id(base)
 	if clean.is_empty():
 		clean = "material"
-	if not materials.has(clean):
-		return clean
+	var out := clean
 	var n := 2
-	while materials.has("%s-%d" % [clean, n]):
+	while materials.has(out) or not material_named(out).is_empty():
+		out = "%s-%d" % [clean, n]
 		n += 1
-	return "%s-%d" % [clean, n]
+	return out
+
+
+## The materials there are now keep their ids from here on: the game can have them.
+func settle_materials() -> void:
+	for id in materials:
+		settled_materials[id] = true
+
+
+## Give a material another name. Its id stays, unless the game cannot have seen it yet (settled_materials): then it
+## follows the name, so that a new one is not "material" to the game forever. Returns "" or what is wrong with the name.
+func rename_material(id: String, text: String) -> String:
+	var m := material(id)
+	var name := text.strip_edges()
+	if m == null:
+		return "there is no such material"
+	if BlockMaterial.clean_id(name).is_empty():
+		return "a name needs a letter (a to z) or a digit"
+	var other := material_named(name)
+	if not other.is_empty() and other != id:
+		return "there is a material named %s already" % material(other).name
+	m.name = name
+	if not settled_materials.has(id) and BlockMaterial.clean_id(name) != id:
+		materials.erase(id)
+		m.name = ""                                          # (so that its own name is not in the way)
+		m.id = unique_material_id(name)
+		m.name = name
+		materials[m.id] = m
+		for piece in table:                                  # a table made of it follows
+			if table[piece] == id:
+				table[piece] = m.id
+	mark_dirty()
+	return ""
 
 
 # ---------------------------------------------------------------------------------------------- portraits ---
@@ -794,8 +877,8 @@ func remove_item(item_id: String) -> void:
 				worn.remove_at(i)
 	for character_id in characters.keys():
 		(characters[character_id] as CharacterDef).drop_item(item_id)
-	for archetype_id in archetypes.keys():
-		(archetypes[archetype_id] as Archetype).drop_item(item_id)
+	for policy in policies.values():
+		(policy as CharacterPolicy).drop_item(item_id)
 	mark_dirty()
 
 
@@ -876,6 +959,8 @@ func unique_item_id(base: String) -> String:
 
 func _unique(base: String, taken: Dictionary, fallback: String) -> String:
 	var stem := base.to_snake_case()
+	if not safe_id(stem):                            # "Jacket / coat": an id is a file's name too (safe_id), or opening drops it
+		stem = BlockMaterial.clean_id(stem).replace("-", "_")
 	if stem.is_empty():
 		stem = fallback
 	if not taken.has(stem):
@@ -959,8 +1044,8 @@ func rename_palette(item_id: String, old_name: String, new_name: String) -> bool
 				e["palette"] = new_name
 	for character_id in characters.keys():
 		(characters[character_id] as CharacterDef).rename_palette(item_id, old_name, new_name, was_first)
-	for archetype_id in archetypes.keys():
-		(archetypes[archetype_id] as Archetype).rename_palette(item_id, old_name, new_name)
+	for policy in policies.values():
+		(policy as CharacterPolicy).rename_palette(item_id, old_name, new_name)
 	for object_id in objects_with(item_id):
 		for link: Array in item(object_id).links():
 			if String(link[0][link[1]]) == item_id and String(link[0]["palette"]) == old_name:
@@ -1009,6 +1094,24 @@ func save_outfit(name: String, worn: Array) -> void:
 
 func remove_outfit(name: String) -> void:
 	outfits.erase(name)
+	for policy in policies.values():
+		(policy as CharacterPolicy).drop_outfit(name)
+	mark_dirty()
+
+
+# -------------------------------------------------------------- hair styles --
+
+## Keep hair as a style of the game's own; of a stock style, its tags alone.
+func save_hair_style(name: String, values: Dictionary, tags: Array) -> void:
+	hair_styles.merge(HairSettings.clean_own({name: {"values": values, "tags": tags}}), true)
+	mark_dirty()
+
+
+## Take out a style of the game's own, from the archetypes' lists and rules too. Characters keep their hair: it is theirs.
+func remove_hair_style(name: String) -> void:
+	hair_styles.erase(name)
+	for policy in policies.values():
+		(policy as CharacterPolicy).drop_hair_style(name)
 	mark_dirty()
 
 
@@ -1087,65 +1190,107 @@ func _add_starter_characters() -> void:
 
 # --------------------------------------------------------------- archetypes --
 
-## Add an archetype, or put one in the place of the one with its id. The group it stands under is added first: an
-## archetype under a group that is not there, or under itself, stands under none (Archetype.mend).
-func add_archetype(kind: Archetype) -> void:
-	archetypes[kind.id] = kind
-	Archetype.mend(archetypes)
+## Add an archetype, or put one in the place of the one with its id. `links` as PersonRoll.clean_archetypes reads them.
+func add_archetype(id: String, name: String, links: Array = []) -> void:
+	archetypes.merge(PersonRoll.clean_archetypes({id: {"name": name, "links": links}}), true)
 	mark_dirty()
 
 
-## Take an archetype out, and with it every group under it.
+## Take an archetype out. Its policies stay: another may link them.
 func remove_archetype(archetype_id: String) -> void:
-	if not archetypes.has(archetype_id):
-		return
-	archetypes.erase(archetype_id)
-	for below in Archetype.under(archetypes, archetype_id):
-		remove_archetype(below.id)
-	mark_dirty()
+	if archetypes.erase(archetype_id):
+		mark_dirty()
 
 
-func archetype(archetype_id: String) -> Archetype:
-	return archetypes.get(archetype_id, null) as Archetype
+## {"name", "links"}, or {} if there is none.
+func archetype(archetype_id: String) -> Dictionary:
+	return archetypes.get(archetype_id, {})
 
 
-## Ids of the archetypes as a tree reads: each group, then those under it, every level by name.
-func archetype_ids(under: String = "") -> Array[String]:
-	var level: Array[Archetype] = Archetype.under(archetypes, under)
-	level.sort_custom(func(a: Archetype, b: Archetype) -> bool: return a.name.naturalnocasecmp_to(b.name) < 0)
-	var out: Array[String] = []
-	for kind in level:
-		out.append(kind.id)
-		out.append_array(archetype_ids(kind.id))
-	return out
+## Ids of the archetypes, by name.
+func archetype_ids() -> Array[String]:
+	return _by_name(archetypes, func(id: String) -> String: return archetypes[id]["name"])
 
 
 func unique_archetype_id(base: String) -> String:
 	return _unique(base, archetypes, "archetype")
 
 
-## Give an archetype another id, and the groups under it their parent by it. Returns the id it has afterwards (the
-## old one, if the new one is taken or there is no such archetype). Its people are other people from then on: the
-## id is in everybody's dice (Archetype.roll), so this is for an archetype nobody has used yet (the editor: one
-## whose id was made for a name nobody chose).
+## Give an archetype another id. Returns the id it has afterwards (the old one, if the new one is taken or there is no such
+## archetype). For one nobody uses yet: the game's code asks for it by this.
 func reid_archetype(old_id: String, new_id: String) -> String:
-	var kind := archetype(old_id)
-	if kind == null or new_id.is_empty() or new_id == old_id or archetypes.has(new_id):
+	if not archetypes.has(old_id) or new_id.is_empty() or archetypes.has(new_id):
 		return old_id
+	archetypes[new_id] = archetypes[old_id]
 	archetypes.erase(old_id)
-	kind.id = new_id
-	archetypes[new_id] = kind
-	for other in archetypes.values():
-		if (other as Archetype).parent == old_id:
-			(other as Archetype).parent = new_id
 	mark_dirty()
 	return new_id
 
 
-## A person of an archetype: a character of its own, not added to the game file; the same number gives the same
-## person (Archetype.roll). Null if there is no such archetype.
-func roll(archetype_id: String, number: int) -> CharacterDef:
-	return Archetype.roll(archetypes, archetype_id, number, self)
+## A person of an archetype: a character of its own, not added to the game file; the same number and the same `known`
+## facts give the same person (PersonRoll.roll). Null if there is no such archetype.
+func roll(archetype_id: String, number: int, known: Dictionary = {}) -> CharacterDef:
+	return PersonRoll.roll(self, archetype_id, number, known).get("who")
+
+
+# ---------------------------------------------------------------- policies --
+
+func policy(policy_id: String) -> CharacterPolicy:
+	return policies.get(policy_id) as CharacterPolicy
+
+
+func policy_ids() -> Array[String]:
+	return _by_name(policies, func(id: String) -> String: return policies[id].name)
+
+
+func add_policy(p: CharacterPolicy) -> void:
+	policies[p.id] = p
+	mark_dirty()
+
+
+func unique_policy_id(base: String) -> String:
+	return _unique(base, policies, "policy")
+
+
+## The names of the archetypes a policy is linked in.
+func archetypes_with(policy_id: String) -> Array[String]:
+	var out: Array[String] = []
+	for id in archetype_ids():
+		if archetypes[id]["links"].any(func(link: Dictionary) -> bool: return link["policy"] == policy_id):
+			out.append(archetypes[id]["name"])
+	return out
+
+
+## Take a policy out, and out of every archetype that links it.
+func remove_policy(policy_id: String) -> void:
+	policies.erase(policy_id)
+	for kind in archetypes.values():
+		kind["links"] = (kind["links"] as Array).filter(func(link: Dictionary) -> bool: return link["policy"] != policy_id)
+	mark_dirty()
+
+
+## Give a policy another id, in the archetypes that link it too. Returns the id it has afterwards.
+func reid_policy(old_id: String, new_id: String) -> String:
+	if not policies.has(old_id) or new_id.is_empty() or policies.has(new_id):
+		return old_id
+	policies[new_id] = policies[old_id]
+	policies[new_id].id = new_id
+	policies.erase(old_id)
+	for kind in archetypes.values():
+		for link in kind["links"]:
+			if link["policy"] == old_id:
+				link["policy"] = new_id
+	mark_dirty()
+	return new_id
+
+
+static func _by_name(of: Dictionary, name_of: Callable) -> Array[String]:
+	var out: Array[String] = []
+	out.assign(of.keys())
+	out.sort_custom(func(a: String, b: String) -> bool:
+		var by := String(name_of.call(a)).naturalnocasecmp_to(name_of.call(b))
+		return by < 0 or (by == 0 and a < b))
+	return out
 
 
 # ------------------------------------------------------------- masks (Misc) --
@@ -1256,9 +1401,10 @@ func to_json() -> Dictionary:
 	for character_id in characters.keys():
 		characters_out[String(character_id)] = (characters[character_id] as CharacterDef).to_json()
 
-	var archetypes_out := {}
-	for archetype_id in archetypes.keys():
-		archetypes_out[String(archetype_id)] = (archetypes[archetype_id] as Archetype).to_json()
+
+	var policies_out := {}
+	for policy_id in policies:
+		policies_out[String(policy_id)] = (policies[policy_id] as CharacterPolicy).to_json()
 
 	var gas_out := {}
 	for name in gas_palettes.keys():
@@ -1282,8 +1428,11 @@ func to_json() -> Dictionary:
 		"materials": materials_out,
 		"eye_sets": eyes_out,
 		"outfits": outfits_out,
+		"hair_styles": hair_styles.duplicate(true),
 		"characters": characters_out,
-		"archetypes": archetypes_out,
+		"archetypes": archetypes.duplicate(true),
+		"policies": policies_out,
+		"facts": facts.duplicate(true),
 		"gas_mask_palettes": gas_out,
 		"mask_textures": textures_out,
 		"sweep_board": clean_sweep(sweep_board),
@@ -1476,11 +1625,21 @@ static func from_json(data: Dictionary) -> GameFile:
 				c.accessory_palette = ""
 			w.characters[String(character_id)] = c
 
+	w.hair_styles = HairSettings.clean_own(_table(data, "hair_styles", bad))    # version 60
+
 	var raw_archetypes := _table(data, "archetypes", bad)        # version 27
 	for archetype_id in raw_archetypes.keys():
 		if not raw_archetypes[archetype_id] is Dictionary:      # all_from_json passes it by
 			bad.append("archetypes/%s" % archetype_id)
-	w.archetypes = Archetype.all_from_json(raw_archetypes)
+	w.policies = CharacterPolicy.all_from_json(_table(data, "policies", bad))
+	w.facts = PersonRoll.clean_facts(data.get("facts", []))
+	if int(data.get("version", 0)) >= 62:
+		w.archetypes = PersonRoll.clean_archetypes(raw_archetypes)
+	else:                                                # groups under groups, with rules
+		var made := PersonRoll.from_archetypes(Archetype.all_from_json(raw_archetypes))
+		w.policies = CharacterPolicy.all_from_json(made["policies"])
+		w.archetypes = PersonRoll.clean_archetypes(made["archetypes"])
+		w.facts = PersonRoll.clean_facts(made["facts"] + PersonRoll.STARTER_FACTS)
 
 	# Version 13. An older file has neither: it opens with the starters (as one with either of the wrong kind does).
 	var has_palettes := _has_table(data, "gas_mask_palettes", bad)
@@ -1897,6 +2056,7 @@ static func load_from(p_path: String) -> GameFile:
 			_last_error = "not a game file"
 			return null
 		old.clips = starter_clips()
+		old.settle_materials()
 		old.path = _free_path(as_chargame(p_path))     # never over a .chargame already made from it
 		old.on_disk = p_path
 		old.dirty = true
@@ -1932,9 +2092,12 @@ static func load_from(p_path: String) -> GameFile:
 			w.textures[name.trim_prefix(TEXTURES_IN).get_basename()] = zip.read_file(name)
 		elif name.begins_with(SIGN_DRAWINGS_IN) and name.ends_with(".png"):
 			w.sign_drawings[name.trim_prefix(SIGN_DRAWINGS_IN).get_basename()] = zip.read_file(name)
+		elif name.begins_with(WORLD_IN):
+			w.had_world = true
 	zip.close()
 	w.path = p_path
 	w.on_disk = p_path
+	w.settle_materials()
 	w.dirty = false
 	return w
 
@@ -1961,6 +2124,10 @@ static func as_chargame(p_path: String) -> String:
 
 ## Save to `path`, or to a new path (".chargame" added if it has another ending). Returns "" on success, else the
 ## error. Written to a file beside it first, which then takes its place: a failed save leaves the last one whole.
+##
+## The file is shared with the game, whose part is WORLD_IN (docs/SHARED_FILE.md). It is copied from the file on disk now,
+## not as it was when opened, and if the file changes while this is written the save begins again. Saved to another
+## path, the maps come along; a file that holds maps of its own is not written over with others.
 func save_to(p_path: String = "") -> String:
 	var target := p_path if not p_path.is_empty() else path
 	if target.is_empty():
@@ -1970,31 +2137,110 @@ func save_to(p_path: String = "") -> String:
 	var data := to_json()
 	if String(data.get("format", "")) != FORMAT or not data.has("items"):
 		return "the game could not be written out whole, so nothing was saved (the file on disk is as it was)"
-	var part := target + ".part"
+	var text := JsonIO.to_text(data)
+	for i in TRIES:
+		var stamps := _stamps(target)
+		var world := _world_for(target)
+		if world.has("error"):
+			return world["error"]
+		var wrong := _write(target + PART, text, world["files"])
+		if not wrong.is_empty():
+			return wrong
+		if before_swap.is_valid():
+			before_swap.call()
+		if _stamps(target) != stamps:      # the other program saved: take its part as it is now
+			DirAccess.remove_absolute(target + PART)
+			continue
+		wrong = _swap(target + PART, target)
+		if not wrong.is_empty():
+			return wrong
+		path = target
+		on_disk = target
+		had_world = not world["files"].is_empty()
+		settle_materials()
+		dirty = false
+		changed.emit()
+		return ""
+	return "%s kept changing while it was being saved. Nothing was saved; try again" % target.get_file()
+
+
+## What the files a save copies from hold, as a short text each: another one once anything in it has changed, "" for no
+## file. The one to be replaced is looked at last, so that as little time as can be is between that and the swap.
+func _stamps(target: String) -> Array[String]:
+	var out: Array[String] = []
+	for p in ([target] if _same_file(target, on_disk) else [on_disk, target]):
+		out.append(FileAccess.get_md5(p) if FileAccess.file_exists(p) else "")
+	return out
+
+
+static func _same_file(a: String, b: String) -> bool:
+	return ProjectSettings.globalize_path(a).simplify_path() == ProjectSettings.globalize_path(b).simplify_path()
+
+
+## The game's part, to go into a save to `target`: {"files": {name: bytes}}, or {"error": why there can be no save}.
+func _world_for(target: String) -> Dictionary:
+	var own := _same_file(target, on_disk) if not on_disk.is_empty() else false
+	if own and had_world and not FileAccess.file_exists(target):
+		return {"error": "%s is gone, and the game's maps were in it. Put it back; or Save As makes a new file, without the maps" % target.get_file()}
+	var there := _world_of(target)
+	if there.has("error"):
+		return there if own else {"files": {}}               # (not a ZIP: nothing of the game's to lose)
+	if own or not on_disk.ends_with("." + EXTENSION):
+		return there
+	var ours := _world_of(on_disk)
+	if ours.has("error") or ours["files"].is_empty():
+		return ours if ours.has("error") else there
+	if not there["files"].is_empty():
+		return {"error": "%s holds maps already, and so does this game. Save under another name" % target.get_file()}
+	return ours
+
+
+## The files under WORLD_IN of a .chargame on disk: {"files": {name: bytes}}, none if there is no such file; or {"error": why}.
+static func _world_of(p_path: String) -> Dictionary:
+	if not FileAccess.file_exists(p_path):
+		return {"files": {}}
+	var zip := ZIPReader.new()
+	if zip.open(p_path) != OK:
+		return {"error": "%s cannot be read, so the game's maps in it could not be kept. Nothing was saved" % p_path.get_file()}
+	var files := {}
+	for name in zip.get_files():
+		if name.begins_with(WORLD_IN) and not name.ends_with("/"):       # (a folder's own entry holds nothing)
+			files[name] = zip.read_file(name)
+			if (files[name] as PackedByteArray).is_empty():  # what ZIPReader gives for a damaged one
+				zip.close()
+				return {"error": "%s in %s is damaged or empty, and would be lost. Nothing was saved" % [name, p_path.get_file()]}
+	zip.close()
+	return {"files": files}
+
+
+func _write(part: String, text: String, world: Dictionary) -> String:
 	var zip := ZIPPacker.new()
 	zip.compression_level = COMPRESSION
 	if zip.open(part) != OK:
 		return "could not write %s" % part
-	_add(zip, GAME_JSON, JsonIO.to_text(data))
+	var ok := _add(zip, GAME_JSON, text.to_utf8_buffer())
 	var ids := clips.keys()
 	ids.sort()
 	for id in ids:
-		_add(zip, CLIPS_IN + String(id) + ".json", String(clips[id]))
+		ok = _add(zip, CLIPS_IN + String(id) + ".json", String(clips[id]).to_utf8_buffer()) and ok
+	for name in world:
+		ok = _add(zip, name, world[name]) and ok
 	zip.compression_level = ZIPPacker.COMPRESSION_NONE   # a PNG is deflated already: again only costs time
 	for key in used_textures():
-		zip.start_file(TEXTURES_IN + key + ".png")
-		zip.write_file(textures[key])
-		zip.close_file()
+		ok = _add(zip, TEXTURES_IN + key + ".png", textures[key]) and ok
 	for key in used_sign_drawings():
-		zip.start_file(SIGN_DRAWINGS_IN + key + ".png")
-		zip.write_file(sign_drawings[key])
-		zip.close_file()
-	if zip.close() != OK:
+		ok = _add(zip, SIGN_DRAWINGS_IN + key + ".png", sign_drawings[key]) and ok
+	if zip.close() != OK or not ok:
 		DirAccess.remove_absolute(part)
 		return "could not finish writing %s" % part
-	# the last save moved aside, not deleted, until the new one is in its place
-	var aside := target + ".old"
-	var had := FileAccess.file_exists(target)
+	return ""
+
+
+## Put a finished file in the place of the last one. In one step, so that the other program never finds none there;
+## on Windows, where this is not tried, the last one is moved aside until the new one is in its place.
+static func _swap(part: String, target: String) -> String:
+	var aside := target + ASIDE
+	var had := OS.get_name() == "Windows" and FileAccess.file_exists(target)
 	if had:
 		DirAccess.remove_absolute(aside)
 		if DirAccess.rename_absolute(target, aside) != OK:
@@ -2008,10 +2254,6 @@ func save_to(p_path: String = "") -> String:
 		return "could not put %s in place (error %d)" % [target.get_file(), err]
 	if had:
 		DirAccess.remove_absolute(aside)
-	path = target
-	on_disk = target
-	dirty = false
-	changed.emit()
 	return ""
 
 
@@ -2044,10 +2286,8 @@ func used_sign_drawings() -> Array[String]:
 	return out
 
 
-static func _add(zip: ZIPPacker, name: String, text: String) -> void:
-	zip.start_file(name)
-	zip.write_file(text.to_utf8_buffer())
-	zip.close_file()
+static func _add(zip: ZIPPacker, name: String, bytes: PackedByteArray) -> bool:
+	return zip.start_file(name) == OK and zip.write_file(bytes) == OK and zip.close_file() == OK
 
 
 ## The serialized text, for the unsaved-changes check and the round-trip test.

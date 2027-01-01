@@ -192,9 +192,10 @@ static func _no_facial_hair(t: TestReport, library: LowpolyLibrary) -> void:
 	c.body_child = false
 	t.check(c.make_request(w).facial == before.facial and c.make_request(w).beard_hang == 3 and not c.looks_like(shaven, w),
 		"Child switched off: the beard is back")
-	var bearded := Archetype.create("bearded", "Bearded", "")
+	var bearded := CharacterPolicy.from_json("bearded", {"name": "Bearded"})
 	bearded.people = {"body_child": [[true, 1], [false, 1]], "facial_hair": [[full.merged({"beard_hang": 3}), 1]]}
-	w.add_archetype(bearded)
+	w.add_policy(bearded)
+	w.add_archetype("bearded", "Bearded", [{"policy": "bearded"}])
 	var children := 0
 	var right := true
 	for number in range(1, 61):
@@ -206,13 +207,8 @@ static func _no_facial_hair(t: TestReport, library: LowpolyLibrary) -> void:
 			right = right and who.facial() == full and who.beard_hang == 3
 	t.check(children > 15 and children < 45 and right,
 		"an archetype with no rule about it, all of whose people have a full beard: its %d children of 60 hold none, the grown all do" % children)
-	var people: Dictionary = Archetype.STARTERS
-	var unused := false
-	for id in people:
-		for rule in (people[id] as Dictionary).get("rules", []):
-			unused = unused or ((rule as Dictionary).get("when", {}) as Dictionary).has("body_child") \
-				and String((rule as Dictionary).get("aspect", "")) == Archetype.FACIAL_HAIR
-	t.check(not unused, "the starter archetypes have no rule left that keeps facial hair off a child: it would do nothing")
+	var unused := CharacterPolicy.STARTERS.values().any(func(p: Dictionary) -> bool: return JSON.stringify(p.get("target", {})).contains("body_child"))
+	t.check(not unused, "the starter policies have none left that keeps facial hair off a child: it would do nothing")
 
 
 ## How many of a figure's polygons are age lines.
@@ -250,9 +246,10 @@ static func _no_age_lines(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(c.looks_like(young, w), "a child with age lines kept under it looks like one with none")
 	c.body_child = false
 	t.check(c.make_request(w).age_lines == "senior" and not c.looks_like(young, w), "Child switched off: the lines are back")
-	var old := Archetype.create("old", "Old", "")
+	var old := CharacterPolicy.from_json("old", {"name": "Old"})
 	old.people = {"body_child": [[true, 1], [false, 1]], "age_lines": [["elderly", 1]]}
-	w.add_archetype(old)
+	w.add_policy(old)
+	w.add_archetype("old", "Old", [{"policy": "old"}])
 	var children := 0
 	var right := true
 	for number in range(1, 61):
@@ -261,12 +258,8 @@ static func _no_age_lines(t: TestReport, library: LowpolyLibrary) -> void:
 		right = right and who.age_lines == (LowpolyAge.NONE if who.body_child else "elderly")
 	t.check(children > 15 and children < 45 and right,
 		"an archetype with no rule about it, all of whose people are elderly: its %d children of 60 hold no age lines, the grown all do" % children)
-	var unused := false
-	for id in Archetype.STARTERS:
-		for rule in (Archetype.STARTERS[id] as Dictionary).get("rules", []):
-			unused = unused or ((rule as Dictionary).get("when", {}) as Dictionary).has("body_child") \
-				and ((rule as Dictionary).get("is", {}) as Dictionary).has("age_lines")
-	t.check(not unused, "the starter archetypes have no rule left that keeps age lines off a child: it would do nothing")
+	var unused := CharacterPolicy.STARTERS.values().any(func(p: Dictionary) -> bool: return JSON.stringify(p.get("target", {})).contains("body_child"))
+	t.check(not unused, "the starter policies have none left that keeps age lines off a child: it would do nothing")
 
 
 ## A character is a child by a switch (CharacterDef.body_child): its body type, build and short kept under it; in the
@@ -314,11 +307,12 @@ static func _character(t: TestReport, library: LowpolyLibrary) -> void:
 ## is built on the child's body.
 static func _rolled(t: TestReport, library: LowpolyLibrary) -> void:
 	var w := GameFile.create_default()
-	var young := Archetype.create("young_villager", "Young villager", "villager")
+	var young := CharacterPolicy.from_json("young_villager", {"name": "Young villager"})
 	young.people = {"body_child": [[true, 1], [false, 1]],
 		"age_lines": [["elderly", 1]], "glasses": [["round", 1]],
 		"facial_hair": [[{"mustache": "medium"}, 1]], "body_type": {"from": 60, "to": 100}}
-	w.add_archetype(young)
+	w.add_policy(young)
+	w.add_archetype("young_villager", "Young villager", [{"policy": "young_villager"}] + w.archetype("villager")["links"])
 	var children := 0
 	var grown := 0
 	var right := true
@@ -335,23 +329,21 @@ static func _rolled(t: TestReport, library: LowpolyLibrary) -> void:
 			right = right and who.mustache == "medium" and who.age_lines == "elderly" and who.glasses == "round"
 	t.check(children > 25 and grown > 25, "as many children as the archetype says: about half of 80", "%d children" % children)
 	t.check(right, "a group whose people all wear round glasses: its children wear them too; and they have no facial hair or age lines, with no rule")
-	var kept_off := false
-	for id in Archetype.STARTERS:
-		for rule in (Archetype.STARTERS[id] as Dictionary).get("rules", []):
-			kept_off = kept_off or ((rule as Dictionary).get("when", {}) as Dictionary).has("body_child") \
-				and (((rule as Dictionary).get("is", {}) as Dictionary).has("glasses") or String((rule as Dictionary).get("aspect", "")) == "glasses")
-	var kids := Archetype.create("village_children", "Village children", "villager")
+	var kept_off := CharacterPolicy.STARTERS.values().any(func(p: Dictionary) -> bool: return JSON.stringify(p.get("target", {})).contains("body_child"))
+	var kids := CharacterPolicy.from_json("village_children", {"name": "Village children"})
 	kids.people = {"body_child": [[true, 1]]}
-	w.add_archetype(kids)
-	var adults := Archetype.create("village_grown", "Village grown", "villager")
+	w.add_policy(kids)
+	w.add_archetype("village_children", "Village children", [{"policy": "village_children"}] + w.archetype("villager")["links"])
+	var adults := CharacterPolicy.from_json("village_grown", {"name": "Village grown"})
 	adults.people = {"body_child": [[false, 1]]}
-	w.add_archetype(adults)
+	w.add_policy(adults)
+	w.add_archetype("village_grown", "Village grown", [{"policy": "village_grown"}] + w.archetype("villager")["links"])
 	var with_glasses := [0, 0]
 	for number in range(1, 401):
 		with_glasses[0] += 0 if w.roll("village_children", number).glasses == GlassesSettings.NONE else 1
 		with_glasses[1] += 0 if w.roll("village_grown", number).glasses == GlassesSettings.NONE else 1
 	t.check(not kept_off and with_glasses[0] > 20 and with_glasses[0] < 70 and with_glasses[1] > 20 and with_glasses[1] < 70,
-		"the starters have no rule about glasses on a child: of 400 village children %d wear glasses, of 400 grown villagers %d; both about the group's own 1 in 9 (each group has its own dice)"
+		"the starters have no rule about glasses on a child: of 400 village children %d wear glasses, of 400 grown villagers %d; both about the group's own 1 in 9 "
 		% [with_glasses[0], with_glasses[1]])
 	var f := LowpolyAssembler.assemble(library, first.make_request(w)) if first != null else null
 	t.check(f != null and f.body_id == LowpolyLibrary.CHILD and f.warnings.is_empty(), "a rolled child is built on the child's body",

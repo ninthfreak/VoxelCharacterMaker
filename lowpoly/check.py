@@ -1255,12 +1255,12 @@ else:
     rows = lambda t: [[float(x) for x in row] for row in t]
     same = (theirs["areas"] == list(hp.AREAS) and theirs["keys"] == list(hp.KEYS) and theirs["lengths"] == list(hp.LENGTHS)
             and {k: float(v) for k, v in theirs["steps"].items()} == hp.LENGTHS and theirs["stands"] == list(hp.STANDS)
-            and theirs["fronts"] == list(hp.FRONTS) and theirs["backs"] == list(hp.BACKS) and theirs["hangs"] == list(hp.HANGS)
+            and theirs["fronts"] == list(hp.FRONTS) and theirs["locks"] == list(hp.LOCKS) and theirs["backs"] == list(hp.BACKS) and theirs["hangs"] == list(hp.HANGS)
             and theirs["on_top"] == list(hp.ON_TOP) and theirs["draw_order"] == hp.DRAW_ORDER and theirs["own_shapes"] == hp.OWN
             and theirs["owner"] == hp.item(short_cut)[0] and "hair" not in tables["specials"]
             and all(slot != "hair" for slot, _ in json.load(open(sys.modules["game"].game_path()))["features"].items()))
     expect(same, f"the game's hair is a character's own: a cut of four areas ({', '.join(hp.AREAS)}), each none or one of {', '.join(hp.LENGTHS)}; "
-                 f"a front ({', '.join(hp.FRONTS)}), a back ({', '.join(hp.BACKS)}), something on top ({', '.join(hp.ON_TOP)}); "
+                 f"a front ({', '.join(hp.FRONTS)}), locks beside the face ({', '.join(hp.LOCKS)}), a back ({', '.join(hp.BACKS)}), something on top ({', '.join(hp.ON_TOP)}); "
                  "it is no item and no shape, and a ponytail and a bun are built as here")
     numbers = (abs(theirs["bob_steps"] - hp.BOB_STEPS) < 1e-12 and rows(theirs["hairline"]) == rows(hp.HAIRLINE)
                and {k: rows(v) for k, v in theirs["slabs"].items()} == {k: rows(v) for k, v in hp.SLABS.items()}
@@ -1269,14 +1269,16 @@ else:
                and theirs["hang_from"] == hp.HANG_FROM and theirs["hang_thick"] == hp.HANG_THICK
                and {k: rows(v) for k, v in theirs["hang_rows"].items()} == {k: rows(v) for k, v in hp.HANG_ROWS.items()}
                and theirs["hang"] == [hp.HANG_MID, hp.HANG_CLEAR, hp.HANG_NEAR_X, hp.HANG_FADE, hp.FOLLOW_HEAD, hp.FOLLOW_CHEST]
+               and theirs["lock"] == [hp.LOCK_U, hp.LOCK_CLEAR, hp.LOCK_BACK] and rows(theirs["lock_head"]) == rows(hp.LOCK_HEAD)
+               and {k: rows(v) for k, v in theirs["lock_rows"].items()} == {k: rows(v) for k, v in hp.LOCK_ROWS.items()}
                and theirs["spike"] == [hp.SPIKE_HIGH, list(hp.SPIKE_LEAN), hp.SPIKE_SUNK] and rows(theirs["spikes"]) == rows(hp.SPIKES)
                and theirs["crest_shape"] == [hp.CREST_HIGH, list(hp.CREST_HALF), hp.CREST_SUNK] and rows(theirs["crest"]) == rows(hp.CREST))
     expect(numbers, "and it is built from the same numbers: the hairline, each area's part of the scalp, each front's lower edge, "
-                    f"how hair hangs, the {len(hp.SPIKES)} spikes and the crest")
+                    f"how hair hangs, the locks beside the face, the {len(hp.SPIKES)} spikes and the crest")
     full = lambda v: {k: v.get(k, hp.NONE) for k in hp.KEYS}
     expect(all(hp.clean(st["chosen"]) == st["built"] for st in theirs["styles"]) and len(styles) == len(theirs["styles"]) >= 10
            and hp.bald(styles["Bald"]["chosen"]) and not any(hp.bald(st["chosen"]) for st in theirs["styles"] if st["name"] != "Bald")
-           and hp.clean(full({"cut_top": "buzz", "hair_front": "swept", "hair_on_top": "spikes", "hair_back": "bob"}))
+           and hp.clean(full({"cut_top": "buzz", "hair_front": "swept", "hair_locks": "chin", "hair_on_top": "spikes", "hair_back": "bob"}))
            == full({"cut_top": "buzz", "cut_sides": "long", "cut_back": "long", "hair_back": "bob"})
            and hp.clean({"cut_top": "plaid", "hair_on_top": "crest"}) == full({"hair_on_top": "crest"}),
            f"the game's {len(styles)} stock styles are built from the same values here as there; what does not apply is left out "
@@ -1335,7 +1337,7 @@ else:
         pieces = {q["piece"] for q in mine}
         back_ok &= ("shape:ponytail" in pieces) == (v["hair_back"] == "ponytail") and ("shape:bun" in pieces) == (v["hair_back"] == "bun")
         loose = [q for q in mine if q["piece"] == "shape:hair"]
-        topped &= bool(loose) == (v["hair_back"] in hp.HANGS or v["hair_on_top"] != hp.NONE)
+        topped &= bool(loose) == (v["hair_back"] in hp.HANGS or v["hair_on_top"] != hp.NONE or v["hair_locks"] != hp.NONE)
         if v["hair_back"] in hp.HANGS:
             low = min(float(q["pts"][:, 2].min()) for q in loose)
             hung &= abs(low - hp.HANG_ROWS[v["hair_back"]][-1][0]) < 1e-6

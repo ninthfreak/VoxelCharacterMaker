@@ -377,8 +377,8 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   (`lowpoly/renders/beards_hanging.png`; `docs/NOTES.md` 4zzzu). A first mock-up that made a beard fuller instead
   (standing out further, spreading wider below the jaw and then narrowing) was rejected: "a bulging area in the
   middle, which looks wrong under any circumstances", and it still tapered.
-- **Hair is the character's own too: a cut, and three parts** (owner, 2026-12, after asking whether hair should
-  "be treated completely differently" and seeing mock-ups: "Go ahead and build it"; NOTES 4zzn). Seven values and a
+- **Hair is the character's own too: a cut, and four parts** (owner, 2026-12, after asking whether hair should
+  "be treated completely differently" and seeing mock-ups: "Go ahead and build it"; NOTES 4zzn). Eight values and a
   tie color on a saved character (`HairSettings`, `CharacterDef`), in its hair color:
   - **The cut**: how long the hair is on each of four areas of the scalp, **top** (above the hairline, over the
     crown), **sides** (from the temples back, above and behind the ears), **back** (down to the bottom of the ears)
@@ -388,14 +388,21 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
     balding head.
   - **Front**: bangs, the top's hair brought down over the forehead: straight, swept (longer on one side), parted
     or spiky. It needs hair on top that stands off the head (short or longer).
+  - **Face locks** (owner, 2026-12-31): a lock beside each side of the face, in front of the ear, to the chin, the
+    shoulder or the chest. They go with any front and any back, and need hair on top as bangs do. They hang clear of
+    what is worn, are left off under a raised hood, and do not swing.
   - **Behind**: a bob, shoulder length or long hair, which hang from the head and cover the sides and the back (the
     hair is long under them, whatever the cut says); or a ponytail (with a tie, in a color of the character's
     choosing) or a bun.
   - **On top**: spikes (on hair that stands off the head), or a crest along the middle of the head (a mohawk).
-  - **A stock style is a named set of these values and nothing more** (13 of them: Bald, Buzz cut, Short back and
-    sides, Fade, Undercut swept, Balding, Spiky, Mohawk, Bob with bangs, Shoulder length, Long parted, Ponytail,
-    Bun). Choosing one sets the values; any of them can be changed afterwards, and the hair is then the character's
+  - **A style is a named set of these values and nothing more** (21 stock ones since 2026-12-31: `HairSettings.STYLES`, drawn in
+    `lowpoly/renders/hair.png`). The owner can keep any hair as a style of the game's own ("Save as style", under the hair on
+    the Character tab; `GameFile.hair_styles`, version 60). Choosing one sets the values; any of them can be changed afterwards, and the hair is then the character's
     own. A new character has Short back and sides.
+  - **A style has kinds, which archetypes ask for** (owner, 2026-12-31; 7.8). Its *length* is worked out from the hair and never
+    ticked: bald, short, medium (a bob, shoulder length), long, or tied back. Its *tags* are the owner's judgment, ticked on the
+    Character tab, a stock style's too: simple, fancy, neat, rough, wild, youthful, old-fashioned,
+    masculine, feminine (`HairSettings.TAGS`).
   - How it is built: the cut, the bangs and a bob are the head's own polygons, cut along the hairline, the areas'
     edges and the bangs' edge and then colored or lifted by the ordinary garment rules, the way facial hair is; a
     bob's drop, a ponytail, a bun, spikes and a crest are shapes laid on the dressed head; shoulder-length and long
@@ -958,7 +965,7 @@ file every character has the usual ears. A saved character can have long lashes 
 section 0); in an older file no character has them. A saved character can have age lines (version 25: `age_lines`,
 "none", "middle_aged", "senior" or "elderly"; section 0); in an older file no character has them. A saved character
 can be a child (version 26: `body_child`; section 0). **Archetypes** are kept in the file (version 27: `archetypes`;
-section 7.8); an older file has none. A saved character can have muscle lines (version 28: `muscle`, "none" or
+section 7.8; as policies since version 62); an older file has none. A saved character can have muscle lines (version 28: `muscle`, "none" or
 "slight"; section 0), and an archetype can roll them; in an older file no character has them. A saved character
 has genitals (version 29: `genitals`, "body" for the same as the body type, "masculine", "feminine" or "none";
 section 0), and an archetype rolls them; an older file's character has "body". A face mask texture is a picture of
@@ -982,6 +989,10 @@ lines (25), the clothes worn, and what it holds in each hand.
 It names items, eye sets and colors by id; deleting an item takes it off every character, and anything else missing
 falls back (a palette to the item's first, an eye set to the first), so a character always builds. It makes the
 request the assembler builds from, for the editor and the game alike.
+
+**The file is shared with the game** (owner, 2026-12-31: one file for the whole game, maps included; in `Diesel_world/`, beside the two
+projects). `world/` in it is the game's: the editor never reads it into the game file, and a save copies it byte for byte from
+the file as it is on disk at that moment (`GameFile.save_to`). `docs/SHARED_FILE.md` has the rules and what was agreed.
 
 ### 7.2 Items
 
@@ -1353,39 +1364,36 @@ into the head), and one more skirt length (game file version 23):
 
 - **A specific person** is a saved character (7.1): one body, face and hair. What it wears and holds in the file is
   what it starts in; the game keeps an inventory and changes both on its node (`GameCharacter.wear`, `hold`).
-- **An archetype** (`core/archetype.gd`) is a kind of person the game makes many of: a soldier, a farmer. It rolls
-  an ordinary character from a number, the same number always the same person, so the game keeps one number for
-  each background character. Archetypes are kept in the game file (version 27, `GameFile.archetypes`), and
-  the game builds a person from one as it builds a saved character (`GameCharacter.setup_rolled(game file,
-  archetype id, number)`, or the node's `archetype_id` and `number`).
+- **An archetype** is a kind of person the game makes many of: a soldier, a farmer. It rolls an ordinary character from a
+  number, the same number always the same person, so the game keeps one number for each background character. It is an ordered
+  list of **policies** (7.8b), kept in the game file (`GameFile.archetypes`, `policies`, `facts`; version 62), and the game builds
+  a person from one as it builds a saved character (`GameCharacter.setup_rolled(game file, archetype id, number, facts)`, or the
+  node's `archetype_id`, `number` and `facts`). What holds of the lists in a policy:
   - *People*: for each aspect (body, age, muscle lines, head, skin, hair, face), a range or a list of choices and
-    how common each is. An aspect a group does not say keeps a new character's value (muscle lines: none).
-  - *Genitals are the one aspect with a rule of their own where no group says* (owner, 2026-12: "This needs to be
+    how common each is. An aspect no policy sets keeps a new character's value (muscle lines: none).
+  - *Genitals are the one aspect with a rule of their own where no policy says* (owner, 2026-12: "This needs to be
     factored into archetypes, where the rule should be that genitals follow body type 95% of the time"): 19
-    people in 20 have the same as their body type, the 20th the other kind. A group can say instead, as for any
+    people in 20 have the same as their body type, the 20th the other kind. A policy can say instead, as for any
     aspect, with five choices: Same as body type, Other than body type, Masculine, Feminine, None. The first two
     are settled as a person is rolled, from the body type rolled before, so a rolled person always holds a kind
-    (masculine, feminine or none) and a rule can ask what it came out as. A rolled child has none. The tab shows
+    (masculine, feminine or none) and a target can ask what it came out as. A rolled child has none. The tab shows
     the rule where nobody says ("Same as body type 95%, Other than body type 5%"), and ticking the row keeps it
     as it stood.
+  - *Hair by kind* (owner, 2026-12-31): "Any short", "Any fancy" in a hair list stands for every style of that kind, sharing how
+    common it is; in a limit it names them all. A limit still thins a job's "Any short" style by style. A new style joins
+    by itself, which moves the hair of some people already rolled; saved characters never change.
   - *Kit*: slots (clothes, a hat, each hand, a hip), each a list of choices of one or more items, the palettes
     each may come in, and how common; nothing is a choice.
-  - *Groups under groups*: a group takes everything from the one above and says what differs (a region's people
-    and its uniform's palette). Rolling a group with groups under it rolls one of them.
-  - *Rules* for things that go together (owner: "prevent things like full beards on feminine bodies, or at least
-    make them rare"): when something already rolled is so, some choices are never chosen or are chosen less
-    often, or an aspect is something else instead. Less often is one of three steps (owner, 2026-12, of never
-    and rare: "I'd like to add both "less common" and "uncommon" to that list"; and "2/3 and 1/3 are better than
+  - *Limits* for things that go together (owner: "prevent things like full beards on feminine bodies, or at least
+    make them rare"): some choices are never chosen or are chosen less often. Less often is one of three steps (owner, 2026-12, of
+    never and rare: "I'd like to add both "less common" and "uncommon" to that list"; and "2/3 and 1/3 are better than
     1/2 and 1/4"): **rare** a tenth as often, **uncommon** a third, **less common** two thirds
-    (`Archetype.RULE_TIMES`; the rule's `times` in the file).
-  - *Each thing is rolled on its own*, from the number, the group the person landed in and the thing's name: a
-    hat added to a roster changes nobody's face. A person's number is theirs for good as long as their group
-    keeps its id; a name can change freely.
-  - *What the file holds wrong is left out as it is read* (an aspect there is none of, a choice of the wrong kind,
-    a group under itself), so a roll never fails on a file. An item deleted from the game file leaves every kit and
-    rule; a renamed palette is followed in the kit.
-  - The starter game file has two as examples: **People** (the general lists, and the rules for what goes together)
-    and a **Villager** under it, in the starter clothes.
+    (`Archetype.RULE_TIMES`; the limit's `times` in the file).
+  - *Each thing is rolled on its own*, from the number and the thing's name: a hat added to a roster changes nobody's face, and
+    who is given another job keeps theirs.
+  - *What the file holds wrong is left out as it is read*, so a roll never fails on a file. An item deleted from the game file
+    leaves every kit and limit; a renamed palette is followed.
+  - The starter game file has one as an example: a **Villager**, of nine policies (`CharacterPolicy.STARTERS`).
   - *How common is one of five steps*: rare, less, usual, more, most, each twice as common as the one before
     (1, 2, 4, 8, 16 in the file; "never" is a choice left out). A share is the choice's number out of the list's
     total: the editor says it beside the step ("Usual 33%"). Any number written by hand still rolls; the editor
@@ -1401,28 +1409,51 @@ into the head), and one more skirt length (game file version 23):
     is: the first row at the top. The rows stand on steps, each higher and further back than the one in front, so
     nobody hides anybody from the front, from three quarters or from above; and the view is flat (orthographic)
     from any side, so every row is seen from the same angle. Eight stand as they did, in perspective.
-  - **The groups are a tree**: New, New under (a group under the chosen one), Copy, Delete, a name box, and how
-    common the group is among the groups beside it. A group's id is made from the first name
-    it is given and never changes after: the game's mentions of it, and everybody's rolls, hang on the id.
-  - **Body** and **Face & hair**: a row for each aspect. A tick says the group says it; unticked, the row shows
-    what comes from above, grayed out. Each choice is a chip with how common it is; a press on a chip opens the
+  - **The list**: the archetype is picked at the top (New, Copy, Delete, its name); under it its policies, each with a tick and whom
+    it is for, dragged into order. New policy, Link (one of another archetype's), Copy policy, Unlink, Delete policy. A line says
+    what the chosen one sets and which archetypes share it. An id is made from the first name given and never changes after.
+  - **Who**: the facts it is for, ticked; conditions ("When [body type] is [0 to 50]"); and its mix of the facts. A policy that asks
+    about something settled after what it sets says so.
+  - **Body** and **Face & hair**: a row for each aspect. A tick says the policy sets it; unticked, the row shows
+    what another of the list sets, grayed out. Each choice is a chip with how common it is; a press on a chip opens the
     five steps and Never. Body type and build are ranges, each a line with two handles to drag, and "+ Range" for
     another (mostly feminine, some masculine, none between).
   - **Kit**: slots (a name and where it goes: worn, a hand, a hip, the back), each a list of choices and how
-    common; a choice is nothing, or one or more items picked from the game file, each with the palettes it may
-    come in ticked. A slot from above is grayed out with "Change here", which makes it the group's own. Below
-    them, the group's own palettes: a region's color for every piece of the uniform.
-  - **Rules**: each reads as a sentence, "When [body type] is [0 to 50], [facial hair] is [never / rare / uncommon /
-    less common / only / this instead] [these]", made of menus, a range line and boxes to tick. Rules from above stand first, grayed
-    out, under a line saying whose they are. A rule that is about something rolled before what it looks at says
-    so: it would never see it.
-  - **Through Claude's connection** (8): everything the tab does. Claude reads the groups as a tree and one group
-    with what it takes from above, makes and changes a group, rolls people and counts how often each thing comes
-    up, looks at a picture of them (8, 16 or 24), and keeps one as a character. It writes only what the tab can show: how
-    common is one of the five steps, a rule one of the tab's kinds, and a rule that could never see what it asks
-    about is refused.
-  - **Not built**: dragging a group, a slot or a rule to another place in its list. `docs/NOTES.md` 4zzzze,
-    4zzzzf, 4zzzzg, 4zzzzh.
+    common; a choice is nothing, or one or more items or saved outfits. "+ Slot" offers a new one, or one of another policy's to
+    fill in its place: a miner's uniform in place of a villager's clothes. Above them, the palettes the policy says.
+  - **Limits**: "[Facial hair] is [never / rare / uncommon / less common / only] [these]".
+  - **Facts**: the kinds and their values, for the whole game, made by typing a name; each value's home (a city's region) and how
+    common it is.
+  - **Why**: of the person clicked in the view, for each thing what it is, which policy set it (a button that goes there), which
+    it beat and which limited it.
+  - **"As", in the bar**: what the game would know of the people shown: a region, a city, a job, or any.
+  - **Through Claude's connection** (8): everything the tab does.
+
+#### 7.8b Archetypes made of policies (owner, 2026-12-31)
+
+The owner, a sysadmin: "What makes sense in my mind for archetypes is something almost like Group Policy objects in Active
+Directory." It replaced the groups under groups archetypes were until then. Built: the rules (`core/character_policy.gd`,
+`core/person_roll.gd`), the Archetypes tab and Claude's connection.
+
+- **Facts** are what the game knows of a person: a job, a region, a city. The owner makes the kinds and their values
+  (`GameFile.facts`); a kind may be in another (a city in a region), and the value given then gives the other.
+- **A policy** has a name, a target and settings, one or many: aspects of a person, kit slots, palettes, the mix of a fact, and
+  limits. Its target asks about facts and about what is rolled before the thing it sets; all of it must hold. Order: facts, the
+  aspects (body, face, hair), the kit.
+- **An archetype** is an ordered list of links to policies. Policies are shared (owner: "Yes, share them"): one is kept once and
+  linked in many. The top of the list wins, one setting at a time; what a policy does not say falls through; nothing (no
+  hat) can be said. A link can be off. Limits (never, rare) do not compete: every one in force counts.
+- **Region and city colors are palettes** (owner: "I think regional colors can be represented by palettes"): a policy names a
+  palette, and every piece that has one of that name is worn in it. Each piece takes the nearest the top it has. A piece whose
+  choice names palettes keeps to those; an outfit's pieces do not count as naming theirs.
+- **A kit choice may be a saved outfit**, followed as the outfit changes.
+- **The game asks with facts**: `setup_rolled(game file, archetype, number, {"job": "miner", "city": "frostport"})`. What it leaves
+  out is rolled. A person's face hangs on the number alone, so they keep it in another job; two people need two numbers.
+- **The report** (`PersonRoll.roll`'s "why") says for each thing which policy won, which it beat and which limited it.
+- **Archetypes of before become policies** with the same odds and ids (`PersonRoll.from_archetypes`); the people of each number
+  change once. Done when a file from before version 62 is opened.
+- **Next after this**: symbols on clothes (owner: "a big symbol on the back, or a small one on the pocket, or on one or both
+  shoulders"), from the signs' icons (7.12); a job then names its logo.
 
 ### 7.9 Blocks (owner, 2026-12)
 
@@ -1463,8 +1494,10 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   the game's `materials.json` (its renderer plan): `world_size`, `uv_mode` world or object, `pass`, `variation`,
   `collides`. In the game file under `materials`, as `{id: {...}}`, with `color` or `texture` (the MD5 of the
   PNG; the PNG itself is in the ZIP's `textures/`, only those a material names). Game file version 33; a new
-  game, or an older file with no materials, is given the 43 starters (below). A material's id is its name, which
-  the game's placed blocks name: renaming one after the game uses it loses those.
+  game, or an older file with no materials, is given the 43 starters (below). **A material has a name and
+  an id** (owner, 2026-12-31; version 63): the name is what the editor shows and can change at any time; the id is what the
+  game's maps point at, its materials.json and pictures too, and stays. Only until the game file is saved or exported, when no map can
+  have it, does the id follow the name, so that a new one is not "material" forever (`GameFile.rename_material`). No two have one name.
 - **43 starter textures** (owner, 2026-12: "We need some starter textures for the game"; "Start with all 28"; then
   fifteen more, below), in every new game file (9.1 MB of it). The old voxel blocks'
   32x32 art was put in as starters, then taken out the same day: "I didn't want to reuse the old textures, even
@@ -1495,7 +1528,7 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   pictures in by their file's name (`Stone.png` is stone): a material of that name has its picture replaced (its
   settings kept), any other name is added as a material. One undo step for all of them; a file that is not a
   square PNG of at most 1024, or whose name comes to the same as another's with it, is left out and said why. **Export PNGs...** writes every material's picture into a
-  chosen folder as `<id>.png`, to change in a paint program and bring back the same way (a flat color as a plain
+  chosen folder by its name (Blue Tile is `blue-tile.png`), to change in a paint program and bring back the same way (a flat color as a plain
   32 by 32 square). Edit those, not the game's `materials/`, which the next export writes over.
 - **Tried on in the editor, never kept on a block**: the Blocks tab's **Show on** draws the block and its
   neighbors in a material with a copy of the game's own projection (`editor/block_look.gd`: smoothed as the game smooths it; one picture laid
@@ -1945,7 +1978,7 @@ together, but maintain 4 legs as long as the shape is square. I'd want to be abl
   the game's own must lay the picture by UV for a table.
 - **In the editor**: the Misc tab's **Table** page. Click the floor to put a table, click a table to take that block
   away, and choose the three materials. The tables tried are not saved; the materials are (`GameFile.table`, file
-  version 46). A material renamed on the Blocks tab is renamed here too.
+  version 46). They are kept by id, so a material renamed on the Blocks tab stays.
 - **Export**: File > Export blocks and objects writes `table.json`, the three names.
 - **No Python twin**: a table is no part of a character.
 
@@ -2189,9 +2222,9 @@ Features (roughly in priority order):
   - **One name for one thing**: Color role (it was "role"), Thickness (it was "bulk"; the file still says bulk),
     Palette (it was "colourway"), Character (the tab that was Preview).
   - Pages: Clothes: Item, Regions, Shapes, Colors, under the list of items. Items: Item, Drawing, Grip, Hang,
-    Colors. Character: Who, Face & hair, Clothes, Held, Portrait. Archetypes: Body, Face & hair, Kit, Rules, under the
-    tree of groups (7.8).
-  - **A set of things to switch on and off is boxes to tick** (an archetype's rule, a piece's palettes), not
+    Colors. Character: Who, Face & hair, Clothes, Held, Portrait. Archetypes: Who, Body, Face & hair, Kit, Limits,
+    Facts, Why, under the list of policies (7.8).
+  - **A set of things to switch on and off is boxes to tick** (a policy's limit, a piece's palettes), not
     buttons that stay down: a button that is down and one that is not differ by a shade.
   - **The Misc tab is for things with simple editing needs of their own** (owner, 2026-12: "a main tab at the top,
     but then offer the misc edit items on a bar on the left"): Gas mask palettes, Face mask textures, Sweep board,
@@ -2344,8 +2377,8 @@ Features (roughly in priority order):
     (section 0). Eye sets and face accessories are a fixed handful that comes with the game file: chosen on the
     Character tab, not made. A session left on the Hair tab opens on the Character tab.
   - **Hair on the Character tab's Face & hair page**: Hair color, then Style (the stock styles; "(Custom)" when the
-    hair is no stock style), then a menu for each value: Top, Sides, Back, Nape; Front, Behind, On top; and Tie
-    color. A style chosen sets all of them as one undo step; any one changed after is one undo step. A menu that
+    hair is no stock style), then a menu for each value: Top, Sides, Back, Nape; Front, Face locks, Behind, On top; and
+    Tie color. A style chosen sets all of them as one undo step; any one changed after is one undo step. A menu that
     does not apply is grayed out where it stands and says why (Sides and Back under hair that hangs, where they show
     what is built: long; Front with no hair standing on top; Tie color without a ponytail), and so is an entry of a
     menu (Spikes with no hair standing on top). What was chosen is kept, and comes back when it applies again.
@@ -2530,7 +2563,7 @@ concerned about security for it right now, so let the connections be simple."; d
 - **The tools** (`McpTools`, `editor/mcp/mcp_tools.gd`): `reference` (the values a character has, the 64 colors,
   what clothes and parts are made of), `list_game`, `get_character`, `set_character` (any values; no id makes
   one; `hair_style` and `outfit` are shortcuts that set several), `get_item`, `set_item` (clothing, a hat or a held
-  item, as the game file has it), `get_archetype`, `set_archetype`, `roll_archetype`, `keep_rolled` (7.8;
+  item, as the game file has it), `get_archetype`, `set_archetype`, `get_policy`, `set_policy`, `set_facts`, `roll_archetype`, `keep_rolled` (7.8;
   `McpArchetypes`, `editor/mcp/mcp_archetypes.gd`), `delete`, `look` (a picture), `portrait` (7.13), `undo`, `save`.
 - **It works the editor, as a person does.** Every change is one step of the editor's undo, labeled "Claude: ...";
   the editor shows it at once (its tab, the item or character selected) and says so in its status line. Nothing is
@@ -2545,26 +2578,24 @@ concerned about security for it right now, so let the connections be simple."; d
 - **`portrait`** paints a portrait (7.13) of a character or a rolled person, as the Portrait page does: a stock pose
   under values, each checked; the picture is the answer, and the page shows it. Given `keep` (a name) or `id` (a
   kept portrait) it is kept, one undo step, and shown on the picture panel on the Blocks tab.
-- **Archetypes** (7.8). `list_game` has them as a tree (each with the group it stands under); the reference
-  has a topic for them (the aspects in the order rolled, what a choice of each can be, the kit's places, a rule's
-  forms). `get_archetype` gives one group's own values and, apart, what it takes from the groups above and from
-  whom. `set_archetype` changes only the values given: in `people` only the aspects given, and `null` takes one
-  out so that it comes from above again; the kit, the rules and the palettes are given whole. A new group needs a
-  name, and its id is made from it, once.
-  - *Only what the tab can show.* How common is 1, 2, 4, 8 or 16 (rare, less, usual, more, most); a rule's `times`
+- **Archetypes** (7.8). `list_game` has them, the policies in a few words, and the facts; the reference has a topic for them.
+  `set_archetype` gives a name and the list of policies; `set_policy` changes only the values given: in `people` only the aspects
+  given, and `null` takes one out; the target, kit, palettes, mix and limits are given whole. `link_to` puts it at the top of an
+  archetype's list. `set_facts` gives the facts whole. An id is made from the first name, once.
+  - *Only what the tab can show.* How common is 1, 2, 4, 8 or 16 (rare, less, usual, more, most); a limit's `times`
     is 0.1 (rare), 0.33 (uncommon: kept as a third) or 0.67 (less common: two thirds), or left out (never); a set of values is taken for hair, facial hair, glasses and a mask only. The
     file's own reading leaves out what it does not understand without a word; here each such thing is refused and
     said, with the others, before anything changes.
-  - *A rule must be able to see what it asks about.* One that asks about something rolled after the aspect it
+  - *A policy must be able to see what it asks about.* One that asks about something rolled after the aspect it
     changes, or about what is held when it changes a person, is refused with the reason.
-  - *`roll_archetype`* rolls up to 500 people from a number on and counts how many have each thing (which group
-    they landed in, body, face, hair by its style's name, what is worn and held), the commonest first; sixteen or
-    fewer are also said one by one. Under 100 it says that a share cannot be judged from so few.
+  - *`roll_archetype`* rolls up to 500 people from a number on and counts how many have each thing (their facts,
+    body, face, hair by its style's name, what is worn and held), the commonest first; sixteen or
+    fewer are also said one by one, and one alone with why (which policy won each thing). Under 100 it says that a share cannot be judged from so few.
   - *`look`* with an archetype draws the people from a number, each with their number above them, and says who
     each is: 8, 16 or 24 of them (`count`; left out, as many as the tab shows), as a wide picture (1280 by 480 for
     eight, 800 tall for sixteen, 1120 for twenty-four). The Archetypes tab shows the same people.
   - *`keep_rolled`* makes one of them a saved character and the current one, as the tab's "Keep as a character".
-  - *`delete`* takes a group and those under it; an item deleted goes out of every kit.
+  - *`roll_archetype`, `keep_rolled` and `look`* take facts. *`delete`* takes an archetype or a policy; an item deleted goes out of every kit.
 - **Not done through it:** face accessories, the Misc tab's settings, exports. An item is changed by sending it
   whole (`get_item`, change it, `set_item`). One editor at a time: a second one open finds the port taken, and says so in its status line.
 

@@ -15,6 +15,8 @@ Hair is the character's own, as facial hair is: a few values, no item and no mak
                 long    by two
   the front   bangs: the top's hair brought down over the forehead to an edge of its own (straight, swept,
               parted, spiky). It needs hair on top that stands off the head (short or longer)
+  the locks   one beside each side of the face, from the temple in front of the ear down to the chin, the shoulder or
+              the chest. They need hair on top that stands off the head
   the back    a bob, shoulder length or long hair, which hang from the head; a ponytail or a bun (drawn.py).
               Hair that hangs covers the sides and the back: they are long under it, whatever the cut says
   on top      spikes (they need hair on top that stands off the head), or a crest along the middle of the head
@@ -34,10 +36,11 @@ import body as lb, heads as hd, facial_hair as fh
 CX, CY = lb.CX, lb.CY
 NONE = "none"
 AREAS = ("top", "sides", "back", "nape")
-KEYS = ("cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_back", "hair_on_top")
+KEYS = ("cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_locks", "hair_back", "hair_on_top")
 LENGTHS = {"stubble": 0.0, "buzz": 0.0, "short": 0.5, "medium": 1.0, "long": 2.0}   # how far each length stands out, in steps of bulk
 STANDS = ("short", "medium", "long")                 # the lengths that stand off the head
 FRONTS = ("straight", "swept", "parted", "spiky")
+LOCKS = ("chin", "shoulder", "chest")
 BACKS = ("bob", "shoulder", "long", "ponytail", "bun")
 HANGS = ("bob", "shoulder", "long")                  # the backs that hang from the head: the sides and the back are long under them
 ON_TOP = ("spikes", "crest")
@@ -91,6 +94,20 @@ HANG_SPLIT = {"shoulder": 3, "long": 4}   # the first row (counting the rim as 0
 DOWN_BACK = ("neck", "collar", "upper_chest", "lower_chest", "belly", "waist", "hips")
 HANG_LONGER = 0.25               # ...and, where they are closer together, this share of the way on toward where hair of the
                                  # same length would be: on a short body it is a little longer, for its size, than on the average
+# A lock beside the face: a strand of three sides (its back flat), from under the top's hair at the temple down to a narrow end. On the head
+# it lies on the cheek (its rows: height, how far its middle stands off the head, half its width, half its thickness)...
+LOCK_U = 2.4                     # the column its middle runs down: in front of the ear, behind the eye
+LOCK_HEAD = [(39.2, 0.20, 0.90, 0.50), (37.2, 0.75, 1.30, 0.85), (31.0, 0.70, 1.45, 0.95)]
+# ...and below it hangs: (height, how far out from the middle it is as a share of where it left the cheek, half its width,
+# half its thickness, how far it has turned to lie on the front of the body: 0 as on the cheek, 1 facing front)
+LOCK_ROWS = {
+    "chin": [(29.0, 0.96, 1.15, 0.80, 0.2), (27.0, 0.90, 0.35, 0.30, 0.4)],
+    "shoulder": [(28.6, 0.95, 1.35, 0.90, 0.3), (26.2, 0.84, 1.10, 0.70, 0.6), (23.8, 0.74, 0.35, 0.28, 0.8)],
+    "chest": [(28.6, 0.95, 1.40, 0.90, 0.3), (26.2, 0.82, 1.35, 0.80, 0.6), (23.8, 0.68, 1.25, 0.65, 0.9), (21.0, 0.58, 1.00, 0.50, 1.0),
+              (18.4, 0.54, 0.32, 0.25, 1.0)],
+}
+LOCK_BACK = 0.6                  # its flat back is this share of its thickness behind its middle
+LOCK_CLEAR = 0.2                 # how far a lock stays in front of what it hangs over
 SPIKE_HIGH = 1.6
 SPIKE_LEAN = (0.0, 0.25, 0.35)   # a spike's tip leans back and up, by this much of its height
 SPIKE_SUNK = 0.8                 # a spike's foot stands at this share of the hair's height: just inside it
@@ -106,7 +123,7 @@ CREST_SUNK = 0.4                 # its foot is this far inside the head
 CREST = [(0.0, 38.5, 0.45), (0.0, CROWN_LINE, 0.9), (0.0, hd.RING_Z[0], 1.0), (7.0, hd.TOP, 1.0), (7.0, hd.RING_Z[0], 1.0),
          (7.0, CROWN_LINE, 1.0), (7.0, 37.0, 0.95), (7.0, 34.0, 0.8), (7.0, 31.3, 0.4)]
 # what the back's shapes of their own are built with (drawn.py's settings)
-OWN = {"ponytail": {"height": 1, "length": 3, "thickness": 2, "tie": True}, "bun": {"position": "back", "size": 2}}
+OWN = {"ponytail": {"height": 2, "length": 3, "thickness": 3, "tie": True}, "bun": {"position": "back", "size": 3}}
 
 
 def clean(values, masked=False):
@@ -118,11 +135,12 @@ def clean(values, masked=False):
     for a in AREAS:
         if v["cut_" + a] not in LENGTHS: v["cut_" + a] = NONE
     if v["hair_front"] not in FRONTS: v["hair_front"] = NONE
+    if v["hair_locks"] not in LOCKS: v["hair_locks"] = NONE
     if v["hair_back"] not in BACKS: v["hair_back"] = NONE
     if v["hair_on_top"] not in ON_TOP: v["hair_on_top"] = NONE
     if v["hair_back"] in HANGS: v["cut_sides"] = v["cut_back"] = "long"
     if v["cut_top"] not in STANDS:
-        v["hair_front"] = NONE
+        v["hair_front"] = v["hair_locks"] = NONE
         if v["hair_on_top"] == "spikes": v["hair_on_top"] = NONE
     if masked:
         v["hair_front"] = NONE
@@ -393,6 +411,52 @@ def hanging(fit, kind, rgb, head, dz=0.0):
             _put(out, q, [fa, fb, fb, fa], rgb, outer[r + 1][c] - outer[r + 1][other])
     for c in range(last):                                            # the bottom
         _put(out, [outer[-1][c], outer[-1][c + 1], inner[-1][c + 1], inner[-1][c]], [follows[-1]] * 4, rgb, np.array([0.0, 0.0, -1.0]))
+    return out
+
+
+def locks(fit, kind, rgb, head, dz=0.0):
+    """The two locks beside the face (LOCK_HEAD, LOCK_ROWS): each on the cheek in front of the ear, then hanging, moved
+    forward clear of the dressed figure it hangs in front of. Returns polygon dicts."""
+    sc = Scalp(head); up = np.array([0.0, 0.0, dz]); out = []
+    P = []                                                           # what it may hang over: as in hanging()
+    for q in fit._polys:
+        if q["hidden"] or q["piece"] == "head": continue
+        pts = np.asarray(q["pts"], float)
+        P += list(pts) + list(0.5 * (pts + np.roll(pts, -1, axis=0))) + [pts.mean(axis=0)]
+    P = np.array(P) if P else np.zeros((0, 3))
+    for s in (1.0, -1.0):
+        u = LOCK_U if s > 0 else sc.n - LOCK_U
+        rows = []; follows = []
+        for z, off, wide, thick in LOCK_HEAD:
+            p, n = sc.stand(u, z, 0.0); flat = np.array([n[0], n[1], 0.0]); flat = flat / np.linalg.norm(flat)
+            rows.append([p + up + flat * off, flat, wide, thick]); follows.append({"head": 1.0})
+        left = rows[-1][0]; n0 = rows[-1][1]
+        for z, share, wide, thick, turned in LOCK_ROWS[kind]:
+            n = (1.0 - turned) * n0 + turned * np.array([0.0, -1.0, 0.0]); n = n / np.linalg.norm(n)
+            rows.append([np.array([CX + (left[0] - CX) * share, left[1], _down_back(fit, z, dz)]), n, wide, thick])
+            follows.append(_follow(z))
+        # forward, until it stands clear of everything between its rows' heights; never further back again lower down
+        for r in range(len(LOCK_HEAD), len(rows)):
+            c, n, wide, thick = rows[r]
+            z_hi = rows[r - 1][0][2]; z_lo = rows[min(r + 1, len(rows) - 1)][0][2]
+            reach = wide * abs(n[1]) + thick * abs(n[0]); deep = wide * abs(n[0]) + thick * abs(n[1])
+            if len(P):
+                wz = np.clip(1.0 - np.maximum(np.maximum(z_lo - P[:, 2], P[:, 2] - z_hi), 0.0) / HANG_FADE, 0.0, 1.0)
+                wx = np.clip(1.0 - np.maximum(np.abs(P[:, 0] - c[0]) - reach, 0.0) / HANG_FADE, 0.0, 1.0)
+                c[1] -= max(0.0, float(((c[1] + deep + LOCK_CLEAR - P[:, 1]) * wz * wx).max()))
+        loops = []
+        for c, n, wide, thick in rows:
+            side = s * np.array([-n[1], n[0], 0.0])                  # mirrored, so that both locks are cut alike
+            loops.append([c + side * wide - n * (thick * LOCK_BACK), c + n * thick, c - side * wide - n * (thick * LOCK_BACK)])
+        for r in range(len(loops) - 1):
+            a, b = loops[r], loops[r + 1]; mid = 0.5 * (rows[r][0] + rows[r + 1][0])
+            for i in range(3):
+                q = [a[i], a[(i + 1) % 3], b[(i + 1) % 3], b[i]]; away = np.mean(q, axis=0) - mid
+                # two triangles: a strand that turns has no flat sides
+                _put(out, q[:3], [follows[r], follows[r], follows[r + 1]], rgb, away)
+                _put(out, [q[0], q[2], q[3]], [follows[r], follows[r + 1], follows[r + 1]], rgb, away)
+        _put(out, loops[0], [follows[0]] * 3, rgb, np.array([0.0, 0.0, 1.0]))
+        _put(out, loops[-1], [follows[-1]] * 3, rgb, np.array([0.0, 0.0, -1.0]))
     return out
 
 

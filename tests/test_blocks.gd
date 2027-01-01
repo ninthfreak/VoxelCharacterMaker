@@ -273,8 +273,8 @@ static func _materials(t: TestReport) -> void:
 		+ "again, nothing", str(put))
 	var data := game.to_json()
 	t.check(data.get("materials") is Dictionary and (data["materials"]["stone"] as Dictionary).keys() \
-		== ["world_size", "uv_mode", "pass", "variation", "collides", "color"],
-		"the file keeps them under \"materials\": the game's settings and a color", str(data["materials"]["stone"]))
+		== ["name", "world_size", "uv_mode", "pass", "variation", "collides", "color"],
+		"the file keeps them under \"materials\": a name, the game's settings and a color", str(data["materials"]["stone"]))
 	t.check_equal(BlockMaterial.clean_id(" Red Brick_2! "), "red-brick-2", "a name is made usable by the game")
 	t.check(game.unique_material_id("Stone") == "stone-2" and game.unique_material_id("") == "material",
 		"a new name never takes one that is used")

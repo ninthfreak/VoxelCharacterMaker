@@ -182,7 +182,7 @@ static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check_equal(req.features, [{"item": "test_charm", "palette": "default"}],
 		"the face accessory, a missing palette falling back to the first")
 	t.check(req.hair == {"cut_top": "buzz", "cut_sides": "short", "cut_back": "none", "cut_nape": "none", "hair_front": "none",
-		"hair_back": "ponytail", "hair_on_top": "none"} and req.hair_tie == "flame 3" and who.hair_front == "swept",
+		"hair_locks": "none", "hair_back": "ponytail", "hair_on_top": "none"} and req.hair_tie == "flame 3" and who.hair_front == "swept",
 		"its hair as it is built, with the tie's color: bangs over a buzzed top are not asked for, and stay chosen on the character")
 	t.check(req.brow_color.is_equal_approx(GameColors.brow_from_hair(GameColors.color("warm gray 1"))), "brows like black hair")
 

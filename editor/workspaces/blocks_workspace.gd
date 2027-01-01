@@ -179,15 +179,15 @@ func _fill_show_on() -> void:
 	_show_on.clear()
 	_show_on.add_item(BARE, 0)
 	_show_on.set_item_metadata(0, "")
-	for id in editor.game_file.material_ids():
+	for id in editor.game_file.material_ids_by_name():
 		var m := editor.game_file.material(id)
 		var icon: Texture2D = null
 		if not m.is_texture() and GameColors.has(m.color):
 			icon = EditorPanel.swatch(GameColors.color(m.color))
 		if icon != null:
-			_show_on.add_icon_item(icon, id, _show_on.item_count)
+			_show_on.add_icon_item(icon, m.name, _show_on.item_count)
 		else:
-			_show_on.add_item(id, _show_on.item_count)
+			_show_on.add_item(m.name, _show_on.item_count)
 		_show_on.set_item_metadata(_show_on.item_count - 1, id)
 		if id == shown_material:
 			_show_on.select(_show_on.item_count - 1)

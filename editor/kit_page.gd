@@ -2,16 +2,16 @@
 class_name KitPage
 extends VBoxContainer
 
-## The Kit page of the Archetypes tab: what an archetype's people wear and hold (Archetype.kit).
+## The Kit page of the Archetypes tab: what a policy has people wear and hold (CharacterPolicy.kit).
 ##
 ## The kit is slots, filled one after another for each person: clothes, a hat, what is in the right hand. A slot
 ## is a box: its name, where its things go (worn, a hand, a hip, the back), and its choices, one of which each
-## person gets. A choice is how common it is and its items, each in any of its palettes or only the ones ticked;
-## a choice with no items is "nothing".
+## person gets. A choice is how common it is and its items, each in any of its palettes or only the ones ticked, or
+## saved outfits; a choice with no items is "nothing".
 ##
-## A slot said by a group above stands grayed out, with "Change here" to make it this group's own (the roll takes
-## a group's own slot in place of the one of that name from above). At the top, the palettes this group's kit is
-## narrowed to: a northern soldier wears whatever a soldier wears, in the northern palette where an item has one.
+## Of the policies with a slot of one name, the one nearest the top of the list fills it: so "+ Slot" offers the slots the
+## others have, to fill here in their place (a miner's uniform in place of a villager's clothes). At the top, the palettes the policy says: whatever anybody it is for wears is worn in one of
+## those, where the piece has it ("North"), whichever policy put it on.
 ##
 ## The boxes are made again at every change; what a test or a tip needs of them is in `slots`.
 
@@ -20,10 +20,11 @@ const PLACE_WORDS := {"worn": "Worn", "right_hand": "Right hand", "left_hand": "
 const NEW_SLOT := "Slot"
 const REMOVE := 1000                 ## the piece menu's "Remove"
 const ANY := 1001                    ## and its "Any palette"
-const NO_KIT := "the kit has no items yet"
+const NO_KIT := "no kit in this archetype yet"
+const NEW := 2000                    ## + Slot's "New slot"
 
 var workspace: ArchetypesWorkspace = null
-## The boxes showing: [{"name", "own", "name_box", "place", "button", "choices": [{"chip", "pieces", "add"}],
+## The boxes showing: [{"name", "name_box", "place", "button", "choices": [{"chip", "pieces", "add"}],
 ## "add_choice"}], in the order the slots are filled.
 var slots: Array = []
 var palette_chips := {}              ## palette name -> its chip
@@ -31,12 +32,13 @@ var palette_note: Label = null
 var add_slot: Button = null
 var steps: PopupMenu = null          ## how common, under a choice's chip
 var piece_menu: PopupMenu = null     ## an item's palettes, and Remove
-var items_menu: PopupMenu = null     ## the items there are to add
+var items_menu: PopupMenu = null     ## the items, and after them the outfits, there are to add
+var slots_menu: PopupMenu = null     ## the slots there are to add
 
 var _palettes: HFlowContainer = null
 var _boxes: VBoxContainer = null
 var _asked := []                     ## what a menu was opened for: [slot name, choice, piece]
-var _item_ids: Array[String] = []    ## the items menu's, by its lines
+var _offered: Array = []             ## the items menu's pieces, by its lines
 
 
 func setup(p_workspace: ArchetypesWorkspace) -> void:
@@ -48,8 +50,8 @@ func setup(p_workspace: ArchetypesWorkspace) -> void:
 	label.text = "Palettes"
 	label.custom_minimum_size = Vector2(ChoiceRow.NAME_WIDTH, 0)
 	label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	label.tooltip_text = "Where an item of the kit has one of the palettes ticked, it is worn in one of those. " \
-		+ "None ticked: as the group above, or any."
+	label.tooltip_text = "Whatever the people this policy is for wear is worn in one of these, where the piece has it: a region's colors. " \
+		+ "None ticked: this policy does not say."
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
 	line.add_child(label)
 	_palettes = HFlowContainer.new()
@@ -67,7 +69,7 @@ func setup(p_workspace: ArchetypesWorkspace) -> void:
 	add_slot = Button.new()
 	add_slot.text = "+ Slot"
 	add_slot.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	add_slot.pressed.connect(_on_add_slot)
+	add_slot.pressed.connect(_ask_slot)
 	add_child(add_slot)
 	steps = PopupMenu.new()
 	steps.id_pressed.connect(_on_step)
@@ -79,24 +81,18 @@ func setup(p_workspace: ArchetypesWorkspace) -> void:
 	items_menu = PopupMenu.new()
 	items_menu.id_pressed.connect(_on_item_picked)
 	add_child(items_menu)
-
-
-func _group() -> Archetype:
-	return workspace.archetype()
+	slots_menu = PopupMenu.new()
+	slots_menu.id_pressed.connect(_on_add_slot)
+	add_child(slots_menu)
 
 
 func _game_file() -> GameFile:
 	return workspace.editor.game_file
 
 
-## The group's own slot of a name, or {}.
 func _own(slot_name: String) -> Dictionary:
-	var a := _group()
-	if a != null:
-		for slot in a.kit:
-			if String((slot as Dictionary)["slot"]) == slot_name:
-				return slot
-	return {}
+	var p := workspace.policy()
+	return PersonRoll._slot(p, slot_name) if p != null else {}
 
 
 func _item_name(id: String) -> String:
@@ -104,66 +100,59 @@ func _item_name(id: String) -> String:
 	return item.name if item != null else "%s (not in the game file)" % id
 
 
+func _piece_name(piece: Dictionary) -> String:
+	return "Outfit: %s" % piece["outfit"] if piece.has("outfit") else _item_name(piece["item"])
+
+
 # --------------------------------------------------------------- showing ---
 
-## Show the chosen archetype's kit.
+## Show the chosen policy's kit.
 func show_kit() -> void:
-	var a := _group()
-	var none := a == null
-	var all: Dictionary = _game_file().archetypes
-	var said: Array = Archetype.kit_said(all, a) if not none else []
-	var above: Array = Archetype.kit_said(all, all.get(a.parent)) if not none and all.has(a.parent) else []
-	var above_names: Array[String] = []
-	for entry in above:
-		above_names.append(String(((entry as Array)[0] as Dictionary)["slot"]))
-
-	# The palettes the kit's items have, and the ones the kit is narrowed to.
-	var narrowed: Array = Archetype.palettes_said(all, a) if not none else [[], null]
+	var p := workspace.policy()
+	var none := p == null
+	# The palettes of whatever the archetype's people may wear, and the ones this policy says.
 	var names: Array[String] = []
-	for entry in said:
-		for choice in (((entry as Array)[0] as Dictionary)["choices"] as Array):
-			for piece in ((choice as Array)[0] as Array):
-				var item := _game_file().item(String((piece as Dictionary)["item"]))
-				if item != null:
-					for p in item.palette_names():
-						if not names.has(p):
-							names.append(p)
-	for p in (narrowed[0] as Array):
-		if not names.has(String(p)):
-			names.append(String(p))
+	for id in workspace.kit_items():
+		var item := _game_file().item(id)
+		if item != null:
+			for name in item.palette_names():
+				if not names.has(name):
+					names.append(name)
+	if not none:
+		for name in p.palettes:
+			if not names.has(String(name)):
+				names.append(String(name))
 	names.sort()
 	for chip in palette_chips.values():
 		_palettes.remove_child(chip as Node)             # out now: what is laid out is what is there
 		(chip as Node).queue_free()
 	palette_chips.clear()
-	for p in names:
+	for name in names:
 		var chip := EditorPanel.clear_box(CheckBox.new())
-		chip.text = p
-		chip.button_pressed = (narrowed[0] as Array).has(p)
-		chip.tooltip_text = "Ticked: the kit is worn in this palette, where an item has it."
-		chip.toggled.connect(func(on: bool) -> void: _on_palette(p, on))
+		chip.text = name
+		chip.button_pressed = not none and p.palettes.has(name)
+		chip.disabled = none
+		chip.tooltip_text = "Ticked: everything is worn in this palette, where the piece has it."
+		chip.toggled.connect(func(on: bool) -> void: _on_palette(name, on))
 		_palettes.add_child(chip)
-		palette_chips[p] = chip
+		palette_chips[name] = chip
 	_palettes.move_child(palette_note, -1)
-	var by: Archetype = narrowed[1]
-	palette_note.text = NO_KIT if names.is_empty() else ("any" if by == null else ("said here" if by == a else "as %s says" % by.name))
+	palette_note.text = NO_KIT if names.is_empty() else ("not said here" if none or p.palettes.is_empty() else "")
 
 	for box in _boxes.get_children():
 		_boxes.remove_child(box)
 		box.queue_free()
 	slots.clear()
-	for entry in said:
-		var slot: Dictionary = (entry as Array)[0]
-		var owner_group: Archetype = (entry as Array)[1]
-		_boxes.add_child(_slot_box(slot, owner_group == a, owner_group, above_names.has(String(slot["slot"]))))
+	if not none:
+		for slot in p.kit:
+			_boxes.add_child(_slot_box(slot))
 	add_slot.disabled = none
-	add_slot.tooltip_text = ArchetypesWorkspace.NO_ARCHETYPE if none \
-		else "One more thing to roll for each person: clothes, a hat, what is in a hand."
+	add_slot.tooltip_text = ArchetypesWorkspace.NO_POLICY if none \
+		else "One more thing to roll for each person, or one in place of another policy's."
 
 
-func _slot_box(slot: Dictionary, own: bool, by: Archetype, also_above: bool) -> Control:
+func _slot_box(slot: Dictionary) -> Control:
 	var slot_name := String(slot["slot"])
-	var why := "As %s says. Press Change here to change it for this group." % by.name
 	var panel := PanelContainer.new()
 	var plate := StyleBoxFlat.new()
 	plate.bg_color = Color(1, 1, 1, 0.045)
@@ -177,9 +166,8 @@ func _slot_box(slot: Dictionary, own: bool, by: Archetype, also_above: bool) -> 
 	head.add_theme_constant_override("separation", 6)
 	var name_box := LineEdit.new()
 	name_box.text = slot_name
-	name_box.editable = own
 	name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_box.tooltip_text = "The slot's name. A group under this one changes the slot by its name." if own else why
+	name_box.tooltip_text = "The slot's name. Of the policies with a slot of this name, the one nearest the top fills it."
 	name_box.text_submitted.connect(func(text: String) -> void: _rename(slot_name, text))
 	name_box.focus_exited.connect(func() -> void: _rename(slot_name, name_box.text))
 	head.add_child(name_box)
@@ -189,20 +177,13 @@ func _slot_box(slot: Dictionary, own: bool, by: Archetype, also_above: bool) -> 
 		place.set_item_metadata(place.item_count - 1, key)
 		if key == String(slot["at"]):
 			place.select(place.item_count - 1)
-	place.disabled = not own
-	place.tooltip_text = "Where the slot's things go: worn, or held in a hand, or carried at a hip or on the back." if own else why
+	place.tooltip_text = "Where the slot's things go: worn, or held in a hand, or carried at a hip or on the back."
 	place.item_selected.connect(func(index: int) -> void: _set_place(slot_name, String(place.get_item_metadata(index))))
 	head.add_child(place)
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(108, 0)
-	button.text = "Remove" if own else "Change here"
-	button.tooltip_text = ("Take this group's own away: the slot is as the group above says again." if also_above
-		else "Remove this slot.") if own else "Make the slot this group's own, to change it. Now: as %s says." % by.name
-	button.pressed.connect(func() -> void:
-		if own:
-			_remove_slot(slot_name)
-		else:
-			_change_here(slot))
+	button.text = "Remove"
+	button.tooltip_text = "Remove this slot from the policy."
+	button.pressed.connect(func() -> void: _remove_slot(slot_name))
 	head.add_child(button)
 	box.add_child(head)
 
@@ -220,8 +201,7 @@ func _slot_box(slot: Dictionary, own: bool, by: Archetype, also_above: bool) -> 
 		chip.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		var level := HowCommon.level(float(choice[1]))
 		chip.text = "%s  %s" % [HowCommon.WORDS[level], HowCommon.share(float(choice[1]), total)]
-		chip.disabled = not own
-		chip.tooltip_text = "How common this choice is. Never takes it away." if own else why
+		chip.tooltip_text = "How common this choice is. Never takes it away."
 		chip.pressed.connect(func() -> void:
 			_asked = [slot_name, i, -1]
 			HowCommon.fill(steps, level)
@@ -236,10 +216,10 @@ func _slot_box(slot: Dictionary, own: bool, by: Archetype, also_above: bool) -> 
 			var piece: Dictionary = (choice[0] as Array)[j]
 			var only: Array = piece.get("palettes", [])
 			var piece_chip := Button.new()
-			piece_chip.text = _item_name(String(piece["item"])) + ("" if only.is_empty() else ": " + ", ".join(only))
-			piece_chip.disabled = not own
-			piece_chip.tooltip_text = ("%s, in %s. Press to choose its palettes, or to take it out." % [
-				_item_name(String(piece["item"])), "any of its palettes" if only.is_empty() else "one of: " + ", ".join(only)]) if own else why
+			piece_chip.text = _piece_name(piece) + ("" if only.is_empty() else ": " + ", ".join(only))
+			piece_chip.tooltip_text = "A saved outfit, as it is on the Clothes tab now. Press to take it out." if piece.has("outfit") \
+				else "%s, in %s. Press to choose its palettes, or to take it out." % [_piece_name(piece),
+					"any of its palettes" if only.is_empty() else "one of: " + ", ".join(only)]
 			piece_chip.pressed.connect(func() -> void: _ask_piece(slot_name, i, j, piece_chip))
 			flow.add_child(piece_chip)
 			piece_chips.append(piece_chip)
@@ -247,16 +227,15 @@ func _slot_box(slot: Dictionary, own: bool, by: Archetype, also_above: bool) -> 
 			var nothing := Label.new()
 			nothing.text = "nothing"
 			nothing.add_theme_color_override("font_color", Workspace.GRAY)
-			nothing.modulate = Color.WHITE if own else PreviewView.UNUSED
 			flow.add_child(nothing)
 		var add := Button.new()
 		add.text = "+ Item"
 		add.flat = true
 		var there := not _items_for(held).is_empty()
-		add.disabled = not own or not there
-		add.tooltip_text = why if not own else ("An item of the game file, as one more thing in this choice." if there
-			else ("The game file has no held items. They are made on the Items tab." if held
-			else "The game file has no clothes. They are made on the Clothes tab."))
+		add.disabled = not there
+		add.tooltip_text = "An item or a saved outfit, as one more thing in this choice." if there \
+			else ("The game file has no held items. They are made on the Items tab." if held \
+			else "The game file has no clothes. They are made on the Clothes tab.")
 		add.pressed.connect(func() -> void: _ask_item(slot_name, i, held, add))
 		flow.add_child(add)
 		line.add_child(flow)
@@ -265,11 +244,10 @@ func _slot_box(slot: Dictionary, own: bool, by: Archetype, also_above: bool) -> 
 	var add_choice := Button.new()
 	add_choice.text = "+ Choice"
 	add_choice.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	add_choice.disabled = not own
-	add_choice.tooltip_text = "One more choice: nothing, until items are added to it." if own else why
+	add_choice.tooltip_text = "One more choice: nothing, until items are added to it."
 	add_choice.pressed.connect(func() -> void: _add_choice(slot_name))
 	box.add_child(add_choice)
-	slots.append({"name": slot_name, "own": own, "name_box": name_box, "place": place, "button": button,
+	slots.append({"name": slot_name, "name_box": name_box, "place": place, "button": button,
 		"choices": shown_choices, "add_choice": add_choice})
 	return panel
 
@@ -288,35 +266,50 @@ func _items_for(held: bool) -> Array[String]:
 # --------------------------------------------------------------- changing ---
 
 func _changed(label: String) -> void:
-	workspace.changed("%s: %s" % [_group().name, label])
+	workspace.changed(label)
 
 
 func _on_palette(palette: String, on: bool) -> void:
-	var a := _group()
-	if a == null:
-		return
-	var list: Array = (Archetype.palettes_said(_game_file().archetypes, a)[0] as Array).duplicate()
-	if on and not list.has(palette):
-		list.append(palette)
-	elif not on:
-		list.erase(palette)
-	a.palettes = list
-	_changed("kit in %s" % (", ".join(list) if not list.is_empty() else "any palette"))
+	var p := workspace.policy()
+	p.palettes = ArchetypesWorkspace.toggled(p.palettes, palette, on)
+	_changed("in %s" % (", ".join(p.palettes) if not p.palettes.is_empty() else "any palette"))
 
 
-func _on_add_slot() -> void:
-	var a := _group()
-	if a == null:
+## The slots the archetype's other policies have and this one has not, to fill here in their place: [[slot, whose], ...].
+func _others() -> Array:
+	var out: Array = []
+	var seen: Array[String] = []
+	for p in workspace.linked():
+		for slot in p.kit:
+			if p != workspace.policy() and _own(slot["slot"]).is_empty() and not seen.has(slot["slot"]):
+				seen.append(slot["slot"])
+				out.append([slot, p.name])
+	return out
+
+
+func _ask_slot() -> void:
+	slots_menu.clear()
+	slots_menu.add_item("New slot", NEW)
+	var others := _others()
+	for i in others.size():
+		slots_menu.add_item("%s, in place of %s" % [others[i][0]["slot"], others[i][1]], i)
+	_open(slots_menu, add_slot)
+
+
+func _on_add_slot(at: int) -> void:
+	var p := workspace.policy()
+	var others := _others()
+	if at != NEW:
+		if at < others.size():                            # of that name and place, with nothing in it yet
+			p.kit.append({"slot": others[at][0]["slot"], "at": others[at][0]["at"], "choices": [[[], HowCommon.weight(HowCommon.USUAL)]]})
+			_changed("slot %s" % others[at][0]["slot"])
 		return
-	var taken: Array[String] = []
-	for entry in Archetype.kit_said(_game_file().archetypes, a):
-		taken.append(String(((entry as Array)[0] as Dictionary)["slot"]))
 	var slot_name := NEW_SLOT
 	var n := 2
-	while taken.has(slot_name):
+	while not _own(slot_name).is_empty():
 		slot_name = "%s %d" % [NEW_SLOT, n]
 		n += 1
-	a.kit.append({"slot": slot_name, "at": Archetype.WORN, "choices": [[[], HowCommon.weight(HowCommon.USUAL)]]})
+	p.kit.append({"slot": slot_name, "at": Archetype.WORN, "choices": [[[], HowCommon.weight(HowCommon.USUAL)]]})
 	_changed("new slot")
 	for shown in slots:                                  # its name is typed next
 		if String(shown["name"]) == slot_name:
@@ -324,19 +317,11 @@ func _on_add_slot() -> void:
 			(shown["name_box"] as LineEdit).select_all()
 
 
-func _change_here(slot: Dictionary) -> void:
-	var a := _group()
-	if a == null or not _own(String(slot["slot"])).is_empty():
-		return
-	a.kit.append(slot.duplicate(true))
-	_changed("slot %s changed here" % String(slot["slot"]))
-
-
 func _remove_slot(slot_name: String) -> void:
 	var own := _own(slot_name)
 	if own.is_empty():
 		return
-	_group().kit.erase(own)
+	workspace.policy().kit.erase(own)
 	_changed("slot %s removed" % slot_name)
 
 
@@ -385,21 +370,24 @@ func _on_step(level: int) -> void:
 ## The items there are to add to a choice, under its "+ Item".
 func _ask_item(slot_name: String, choice: int, held: bool, under: Control) -> void:
 	_asked = [slot_name, choice, -1]
-	_item_ids = _items_for(held)
+	_offered = _items_for(held).map(func(id: String) -> Dictionary: return {"item": id})
+	if not held:
+		for name in _game_file().outfits:
+			_offered.append({"outfit": name})
 	items_menu.clear()
-	for id in _item_ids:
-		items_menu.add_item(_item_name(id))
+	for piece in _offered:
+		items_menu.add_item(_piece_name(piece))
 	_open(items_menu, under)
 
 
 func _on_item_picked(index: int) -> void:
-	if _asked.size() < 2 or index < 0 or index >= _item_ids.size():
+	if _asked.size() < 2 or index < 0 or index >= _offered.size():
 		return
 	var own := _own(String(_asked[0]))
 	if own.is_empty() or int(_asked[1]) >= (own["choices"] as Array).size():
 		return
-	(((own["choices"] as Array)[int(_asked[1])] as Array)[0] as Array).append({"item": _item_ids[index]})
-	_changed("slot %s: %s added" % [String(_asked[0]), _item_name(_item_ids[index])])
+	(((own["choices"] as Array)[int(_asked[1])] as Array)[0] as Array).append((_offered[index] as Dictionary).duplicate())
+	_changed("slot %s: %s added" % [String(_asked[0]), _piece_name(_offered[index])])
 
 
 ## A piece's menu, under its chip: its item's palettes to tick, and Remove.
@@ -423,6 +411,9 @@ func _fill_piece_menu() -> void:
 	var piece := _piece()
 	piece_menu.clear()
 	if piece.is_empty():
+		return
+	if piece.has("outfit"):
+		piece_menu.add_item("Remove", REMOVE)
 		return
 	var item := _game_file().item(String(piece["item"]))
 	var only: Array = piece.get("palettes", [])
@@ -457,7 +448,7 @@ func _on_piece_menu(id: int) -> void:
 	var piece := _piece()
 	if piece.is_empty():
 		return
-	var said := _item_name(String(piece["item"]))
+	var said := _piece_name(piece)
 	if id == REMOVE:
 		var own := _own(String(_asked[0]))
 		(((own["choices"] as Array)[int(_asked[1])] as Array)[0] as Array).remove_at(int(_asked[2]))

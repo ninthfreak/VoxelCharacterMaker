@@ -6,21 +6,22 @@ extends RefCounted
 ## the window, at the app's own window size, and names typed with the keys. Nothing here calls a method of the tab
 ## to do the work; a check that a button is there to be pressed is the press itself.
 ##
-## The run makes an archetype from nothing (a soldier, and a group under it), and takes one of its people as a
-## saved character.
+## The run makes an archetype and its policies from nothing, puts them in order, and takes one of its people as a saved
+## character; and makes the owner's three examples (2026-12), from the start file, as they would be made.
 
 
 static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_first_sight(t, ed)
 	_genitals(t, ed)
 	_by_hand(t, ed)
-	_groups(t, ed)                                          # goes on from what _by_hand made
+	_list(t, ed)                                            # goes on from what _by_hand made
 	_keeping(t, ed)
 	_more_people(t, ed)
 	_kept_figures(t, ed)
 	_nothing_there(t, ed)
 	_kit(t, ed)
-	_rules(t, ed)
+	_limits(t, ed)                                          # goes on from what _kit made
+	_examples(t, ed)
 
 
 # ------------------------------------------------------------------ hands ---
@@ -144,7 +145,7 @@ static func _add_item(ed: CharacterEditor, ws: ArchetypesWorkspace, slot_name: S
 	var shown := _slot(ws, slot_name)
 	if shown.is_empty() or choice >= (shown["choices"] as Array).size():
 		return false
-	var held := String(ed.game_file.archetype(ws.archetype_id).kit.filter(
+	var held := String(ws.policy().kit.filter(
 		func(slot: Dictionary) -> bool: return String(slot["slot"]) == slot_name)[0]["at"]) != Archetype.WORN
 	_press(ed, shown["choices"][choice]["add"])
 	return _pick_step(ed, ws.kit.items_menu, ed.game_file.item_ids_by_draw_order(GarmentItem.HELD if held else GarmentItem.CLOTHES).find(item_id))
@@ -168,8 +169,8 @@ static func _set_step(ed: CharacterEditor, row: ChoiceRow, chip: Button, level: 
 
 
 ## Scroll the page so that a control is in sight, as the wheel would.
-static func _show(ed: CharacterEditor, control: Control) -> void:
-	var scroller := ed.archetypes.scroller()
+static func _show(ed: CharacterEditor, control: Control, ws: Workspace = null) -> void:
+	var scroller := (ws if ws != null else ed.archetypes as Workspace).scroller()
 	if scroller != null and scroller.is_ancestor_of(control):
 		TestEditor._lay_out(scroller)                        # (the page may have grown since it was last laid out;
 		scroller.update_minimum_size()                       # how far it scrolls is measured when its own size is asked,
@@ -200,29 +201,82 @@ static func _person_point(ws: ArchetypesWorkspace, index: int) -> Vector2:
 	return ws.view._container.get_global_rect().position + ws.view.camera.unproject_position(rig.position + Vector3(0, 0.8, 0))
 
 
-static func _tree_item(tree: Tree, id: String, from: TreeItem = null) -> TreeItem:
-	var item := from if from != null else tree.get_root()
-	while item != null:
-		if String(item.get_metadata(0)) == id if item.get_metadata(0) != null else false:
-			return item
-		var below := _tree_item(tree, id, item.get_first_child()) if item.get_first_child() != null else null
-		if below != null:
-			return below
-		item = item.get_next() if from != null or item != tree.get_root() else null
-	return null
+## The list's line of a policy.
+static func _line(ws: ArchetypesWorkspace, id: String) -> TreeItem:
+	var item := ws._tree.get_root().get_first_child() if ws._tree.get_root() != null else null
+	while item != null and String(item.get_metadata(0)) != id:
+		item = item.get_next()
+	return item
 
 
-## Click an archetype's line of the tree.
-static func _click_group(ed: CharacterEditor, ws: ArchetypesWorkspace, id: String) -> bool:
-	var item := _tree_item(ws._tree, id)
-	if item == null:
-		return false
-	var r := ws._tree.get_item_area_rect(item, 0)
-	var at := ws._tree.get_global_rect().position + r.position + Vector2(minf(40.0, r.size.x * 0.5), r.size.y * 0.5)
+## Where a policy's line is in the window, found as the pointer finds it; `down`, how far down the line (0 to 1).
+static func _line_point(ws: ArchetypesWorkspace, id: String, column: int = 1, down: float = 0.5) -> Vector2:
+	var item := _line(ws, id)
+	ws._tree.scroll_to_item(item)
+	var x := 50.0 if column > 0 else 24.0
+	var under := range(0, int(ws._tree.size.y)).filter(func(y: int) -> bool: return ws._tree.get_item_at_position(Vector2(x, y)) == item)
+	return ws._tree.get_global_rect().position + Vector2(x, lerpf(under[0], under[-1], down) if not under.is_empty() else -50.0)
+
+
+static func _click_at(ed: CharacterEditor, at: Vector2) -> void:
 	_mouse(ed, at, "move")
 	_mouse(ed, at, "press")
 	_mouse(ed, at, "release")
-	return true
+
+
+static func _click_policy(ed: CharacterEditor, ws: ArchetypesWorkspace, id: String) -> bool:
+	if _line(ws, id) == null:
+		return false
+	_click_at(ed, _line_point(ws, id))
+	return ws.policy_id == id
+
+
+## Hold a policy's line and drop it above (or under) another's. With no screen Godot gives a drop in the main window the
+## place of a mouse that is not there, so the drop is given its place here (in a SubViewport, 2026-12-31, it is right as is).
+static func _drag_line(ed: CharacterEditor, ws: ArchetypesWorkspace, id: String, to: String, under: bool) -> void:
+	var a := _line_point(ws, id)
+	var b := _line_point(ws, to, 1, 0.85 if under else 0.15)
+	_mouse(ed, a, "move")
+	_mouse(ed, a, "press")
+	for step in 8:
+		_point(ed, a.lerp(b, (step + 1) / 8.0), (b - a) / 8.0, true)
+	var data: Variant = ed.get_viewport().gui_get_drag_data()
+	ed.get_viewport().gui_cancel_drag()
+	_mouse(ed, b, "release")
+	var at := b - ws._tree.get_global_rect().position
+	if data != null and ws._can_drop_policy(at, data):
+		ws._drop_policy(at, data)
+
+
+static func _order(ws: ArchetypesWorkspace) -> Array:
+	return ws.links().map(func(link: Dictionary) -> String: return link["policy"])
+
+
+## New policy, and its name typed.
+static func _new_policy(ed: CharacterEditor, ws: ArchetypesWorkspace, name: String) -> CharacterPolicy:
+	_click(ed, ws._buttons["New policy"])
+	_type(ed, name)
+	_key(ed, KEY_ENTER)
+	return ws.policy()
+
+
+## + Slot's menu is open: the slot of that name, in place of the policy's that has it now.
+static func _pick_slot(ed: CharacterEditor, ws: ArchetypesWorkspace, slot_name: String) -> bool:
+	for i in ws.kit.slots_menu.item_count:
+		if ws.kit.slots_menu.get_item_text(i).begins_with(slot_name + ","):
+			return _pick_step(ed, ws.kit.slots_menu, i)
+	return false
+
+
+## On the Facts page: a value typed into a kind's line.
+static func _new_fact(ed: CharacterEditor, ws: ArchetypesWorkspace, kind: String, name: String) -> void:
+	_press(ed, ws.facts_page.boxes[kind]["add"])
+	_type(ed, name)
+	_key(ed, KEY_ENTER)
+
+
+static func _tick_fact(ed: CharacterEditor, ws: ArchetypesWorkspace, kind: String, value: String) -> void:
+	_press(ed, _tick_of(ws.who_page.facts[kind]["chips"], ws.who_page.facts[kind]["values"], value))
 
 
 static func _undo_text(ed: CharacterEditor) -> String:
@@ -231,8 +285,8 @@ static func _undo_text(ed: CharacterEditor) -> String:
 
 # ----------------------------------------------------------------- checks ---
 
-## What the tab is, as it is met: the starter archetypes in a tree, people standing in the view, the bar's Body
-## and Head grayed out with a reason.
+## What the tab is, as it is met: the starter's policies in a list, people standing in the view, the bar's Body and Head
+## grayed out with a reason.
 static func _first_sight(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("archetypes tab: as it is met")
 	TestEditor._fresh(ed)
@@ -240,19 +294,20 @@ static func _first_sight(t: TestReport, ed: CharacterEditor) -> void:
 	var ws := ed.archetypes
 	TestEditor._lay_out(ws)
 	t.check(ed._current() == ws and ws.title() == "Archetypes", "there is an Archetypes tab")
-	t.check_equal(ws.archetype_id, "people", "the first archetype of the tree is the one shown")
-	t.check(_tree_item(ws._tree, "people") != null and _tree_item(ws._tree, "villager") != null
-		and _tree_item(ws._tree, "villager").get_parent() == _tree_item(ws._tree, "people"),
-		"the tree shows the starter archetypes, Villager under People")
+	t.check(ws.archetype_id == "villager" and ws._pick.text == "Villager" and ws.section() == ArchetypesWorkspace.WHO, "the starter's villager is shown, on the Who page")
+	var shown: Array = []
+	for id in _order(ws):
+		shown.append(_line(ws, id).get_text(1) if _line(ws, id) != null else "")
+	t.check(shown.size() == 9 and shown[0] == "Gray hair when old" and shown[8] == "Everyone" and _line(ws, "old_gray").get_text(2) == "senior or elderly"
+		and _line(ws, "everyone").get_text(2) == "everybody" and _line(ws, "old_gray").is_checked(0),
+		"its nine policies are listed, the one that wins first, each with whom it is for", str(shown))
 	var built := 0
-	for rig in ws.view.crowd:
-		built += 1 if rig.figure != null and rig.figure.visible_polygons() > 0 and rig.visible else 0
-	t.check(ws.view.crowd.size() == ArchetypesWorkspace.CROWD and built == ArchetypesWorkspace.CROWD
-		and ws.people.size() == ArchetypesWorkspace.CROWD, "eight people stand in the view", "%d built" % built)
 	var same := true
-	for i in ws.people.size():
-		same = same and ws.people[i].same_as(ed.game_file.roll("people", 1 + i))
-	t.check(same, "they are numbers 1 to 8 of the archetype, as the game would roll them")
+	for i in ws.view.crowd.size():
+		built += 1 if ws.view.crowd[i].figure != null and ws.view.crowd[i].figure.visible_polygons() > 0 and ws.view.crowd[i].visible else 0
+		same = same and ws.people[i].same_as(ed.game_file.roll("villager", 1 + i))
+	t.check(ws.view.crowd.size() == ArchetypesWorkspace.CROWD and built == ArchetypesWorkspace.CROWD and same,
+		"eight people stand in the view: numbers 1 to 8, as the game would roll them", "%d built" % built)
 	var pane := ws.view._container.get_global_rect()
 	var inside := true
 	for i in ws.view.crowd.size():
@@ -264,268 +319,210 @@ static func _first_sight(t: TestReport, ed: CharacterEditor) -> void:
 		and ws._type_slide.is_visible_in_tree() and ws._head_pick.is_visible_in_tree(),
 		"the bar's Body and Head are grayed out where they stand, and say why", ws._type_slide.tooltip_text)
 	t.check(not ws._pose_pick.disabled and not ws._shading_pick.disabled, "Pose and Shading are used: the people stand in them")
+	t.check(ws.as_picks.size() == 3 and ws.as_picks.values().all(func(pick: OptionButton) -> bool: return _reachable(ed, pick) and pick.disabled and pick.tooltip_text.contains("Facts page")),
+		"As: region, city and job are in the bar, grayed out while there are none, and say where they are made")
 	t.check(ed._who_pick.disabled and ed._who_pick.tooltip_text == ws.why_no_character() and ed._who_pick.is_visible_in_tree(),
 		"the Character selector is grayed out, and says why", ed._who_pick.tooltip_text)
 	ed.show_tab("Character")
 	t.check(not ed._who_pick.disabled, "and is used again on the Character tab")
 	ed.show_tab("Archetypes")
-	# Every control of both pages is within the column: nothing is cut off at the window's edge.
+	# Every control is within the column: nothing is cut off at the window's edge.
 	var cut: Array[String] = []
-	for section in [ArchetypesWorkspace.BODY, ArchetypesWorkspace.FACE]:
-		ws.show_section(section)
-		TestEditor._lay_out(ws)
-		for aspect in ws.rows:
-			var row: ChoiceRow = ws.rows[aspect]
-			if not row.is_visible_in_tree():
-				continue
-			for node in row.chips + [row.tick] + row.bars + ([row.another] if row.another != null else []) \
-					+ ([row.add_range] if row.add_range != null else []):
+	var edge := ws.column.get_global_rect()
+	for button in ws._buttons.values():
+		if not _reachable(ed, button):
+			cut.append(button.text)
+	for id in ["old_gray", "villagers", "everyone", "no_skirts"]:
+		_click_policy(ed, ws, id)
+		for section in [ArchetypesWorkspace.WHO, ArchetypesWorkspace.BODY, ArchetypesWorkspace.FACE, ArchetypesWorkspace.KIT, ArchetypesWorkspace.LIMITS, ArchetypesWorkspace.FACTS]:
+			ws.show_section(section)
+			TestEditor._lay_out(ws)
+			for node in ws.page(section).find_children("*", "Control", true, false):
 				var c := node as Control
-				if c.get_global_rect().end.x > ws.column.get_global_rect().end.x + 0.5 or c.get_global_rect().position.x < ws.column.get_global_rect().position.x:
-					cut.append("%s: %s" % [aspect, c.get("text")])
-	t.check(cut.is_empty(), "every choice of both pages is within the column at the window's own size", ", ".join(cut))
+				if c.is_visible_in_tree() and (c is BaseButton or c is LineEdit or c is RangeBar) and (c.get_global_rect().end.x > edge.end.x + 0.5 or c.get_global_rect().position.x < edge.position.x):
+					cut.append("%s, %s: %s" % [id, section, c.get("text")])
+	t.check(cut.is_empty(), "every control of every page is within the column at the window's own size", ", ".join(cut.slice(0, 12)))
+	# A policy's own are ticked; the rest stands grayed out, as another of the list sets it.
 	ws.show_section(ArchetypesWorkspace.BODY)
-	# People says its own; Villager takes it from People, grayed out, and says so.
+	t.check(_click_policy(ed, ws, "everyone"), "a click on a line of the list shows that policy")
 	var short_row: ChoiceRow = ws.rows["body_short"]
 	t.check(short_row.tick.button_pressed and not short_row.chips[0].disabled and short_row.chips[0].text.contains("%"),
-		"People says how often a person is short, each choice with its share", short_row.chips[0].text)
-	t.check(_click_group(ed, ws, "villager") and ws.archetype_id == "villager", "a click on Villager in the tree shows it")
+		"Everyone sets how often a person is short, each choice with its share", short_row.chips[0].text)
+	_click_policy(ed, ws, "villagers")
 	short_row = ws.rows["body_short"]
 	t.check(not short_row.tick.button_pressed and short_row.chips[0].disabled and short_row.chips[0].is_visible_in_tree()
-		and short_row.chips[0].tooltip_text.contains("People"),
-		"what Villager does not say stands grayed out, and says it is as People says", short_row.chips[0].tooltip_text)
-	ws.show_section(ArchetypesWorkspace.FACE)
-	TestEditor._lay_out(ws)
-	var beard: ChoiceRow = ws.rows["facial_hair"]
-	t.check(beard.tick.button_pressed and not beard.chips[0].disabled, "what it does say (facial hair) is ticked and can be changed")
-	ws.show_section(ArchetypesWorkspace.BODY)
+		and short_row.chips[0].tooltip_text.contains("Everyone sets it"),
+		"what a policy does not set stands grayed out, and says which one does", short_row.chips[0].tooltip_text)
+	t.check(ws._policy_note.text.contains("kit"), "and a line says what the policy sets", ws._policy_note.text)
 
 
-## A soldier from nothing, by hand: New, its name typed, ranges dragged, choices switched.
-static func _by_hand(t: TestReport, ed: CharacterEditor) -> void:
-	t.group("archetypes tab: an archetype made by hand")
-	TestEditor._fresh(ed)
-	ed.show_tab("Archetypes")
-	var ws := ed.archetypes
-	var w := ed.game_file
-	TestEditor._lay_out(ws)
-	var new_button: Button = ws._buttons["New"]
-	t.check(_reachable(ed, new_button), "New is in sight")
-	_click(ed, new_button)
-	t.check(w.archetype("new_archetype") != null and ws.archetype_id == "new_archetype" and ws._name.has_focus(),
-		"New makes an archetype and puts the keys in its name", ws.archetype_id)
-	_type(ed, "Soldier")
-	_key(ed, KEY_ENTER)
-	var soldier := w.archetype("soldier")
-	t.check(soldier != null and soldier.name == "Soldier" and soldier.parent.is_empty() and w.archetype("new_archetype") == null
-		and ws.archetype_id == "soldier" and ws._id_note.text.contains("soldier"),
-		"its name typed, it is Soldier, and its id is made from that name", ws._id_note.text)
-	if soldier == null:
-		return
-	t.check(_tree_item(ws._tree, "soldier") != null and _tree_item(ws._tree, "soldier").get_text(0) == "Soldier",
-		"the tree shows it")
-	var plain := CharacterDef.create("p", "p")
-	var alike := true
-	for who in ws.people:
-		alike = alike and who.body_id == plain.body_id and who.skin_tone == plain.skin_tone and who.head_shape == plain.head_shape
-	t.check(alike and ws.people.size() == ArchetypesWorkspace.CROWD,
-		"an archetype that says nothing rolls eight people alike: what a new character has")
-
-	# Body type: ticked, it is the archetype's own; a handle of its range is dragged.
-	var type_row: ChoiceRow = ws.rows["body_type"]
-	_show(ed, type_row.tick)
-	t.check(not type_row.tick.button_pressed and type_row.bars.size() == 1 and not type_row.bars[0].editable,
-		"body type is not said yet: its range stands grayed out")
-	_click(ed, type_row.tick, Vector2(0.1, 0.5))
-	t.check(soldier.people.has("body_type") and type_row.tick.button_pressed and type_row.bars[0].editable,
-		"a click on its tick: said here", str(soldier.people.get("body_type")))
-	var was := int(type_row.bars[0].from_value)
-	_drag_handle(ed, type_row.bars[0], type_row.bars[0].to_value, 100)
-	_drag_handle(ed, type_row.bars[0], was, 60)
-	var ranges := ArchetypesWorkspace.as_ranges(soldier.people.get("body_type"))
-	t.check(ranges.size() == 1 and int(ranges[0][0]) == 60 and int(ranges[0][1]) == 100,
-		"its two handles dragged: body types from 60 to 100", str(soldier.people.get("body_type")))
-	var types := {}
-	for n in range(1, 41):
-		var v := LowpolyLibrary.body_values(w.roll("soldier", n).body_id)
-		types[int(v["type"])] = true
-	var within := true
-	for type in types:
-		within = within and int(type) >= 60 and int(type) <= 100
-	t.check(within and types.size() > 1, "forty soldiers are all of those body types, and not all one", str(types.keys()))
-	t.check(_undo_text(ed).contains("Soldier") and _undo_text(ed).contains("body type"),
-		"the Edit menu names the change", _undo_text(ed))
-	# One more range, less common; then taken away again by setting it to Never.
-	_show(ed, type_row.add_range)
-	_click(ed, type_row.add_range)
-	t.check(type_row.bars.size() == 2 and ArchetypesWorkspace.as_ranges(soldier.people["body_type"]).size() == 2,
-		"+ Range adds one more range")
-	t.check(_set_step(ed, type_row, type_row.chips[1], 1) and float(soldier.people["body_type"][1][1]) == float(HowCommon.weight(1))
-		and type_row.chips[1].text.begins_with("Rare"), "its how common is picked from the steps under it: Rare",
-		type_row.chips[1].text)
-	t.check(_set_step(ed, type_row, type_row.chips[1], HowCommon.NEVER) and type_row.bars.size() == 1
-		and ArchetypesWorkspace.as_ranges(soldier.people["body_type"]).size() == 1, "set to Never, the range is gone")
-
-	# Skin: ticked, then choices switched on and off by their chips.
-	ws.show_section(ArchetypesWorkspace.FACE)
-	TestEditor._lay_out(ws)
-	var skin: ChoiceRow = ws.rows["skin_tone"]
-	_show(ed, skin.tick)
-	_click(ed, skin.tick, Vector2(0.1, 0.5))
-	t.check(soldier.people.has("skin_tone") and (soldier.people["skin_tone"] as Array).size() == 1,
-		"skin ticked: it starts as what was shown, one tone", str(soldier.people.get("skin_tone")))
-	var tones: Array[String] = []
-	for tone in GameColors.SKIN_TONE_NAMES:
-		tones.append(tone)
-	var other := tones[0] if tones[0] != plain.skin_tone else tones[1]
-	t.check(skin.chip_of(other) != null and skin.chip_of(other).icon != null and skin.chip_of(other).flat,
-		"a tone that cannot happen is a faint chip, with a square of its color")
-	t.check(_set_step(ed, skin, skin.chip_of(other), HowCommon.USUAL) and (soldier.people["skin_tone"] as Array).size() == 2
-		and skin.chip_of(other).text.contains("50%") and not skin.chip_of(other).flat,
-		"switched on as Usual, it is half of the two", skin.chip_of(other).text)
-	t.check(_set_step(ed, skin, skin.chip_of(other), 5) and skin.chip_of(other).text.contains("80%"),
-		"set to Most, it is four in five", skin.chip_of(other).text)
-	t.check(_set_step(ed, skin, skin.chip_of(plain.skin_tone), HowCommon.NEVER) and (soldier.people["skin_tone"] as Array).size() == 1
-		and skin.chip_of(other).text.contains("100%"), "the first set to Never: every soldier has the other tone",
-		str(soldier.people.get("skin_tone")))
-	var all_other := true
-	for who in ws.people:
-		all_other = all_other and who.skin_tone == other
-	t.check(all_other, "and the people in the view have it")
-	# "Another color...": any of the 64 as one more choice.
-	t.check(skin.another != null and not skin.another.disabled, "Another color... is there for a skin of any color")
-	# The last choice switched off: the aspect is not said any more.
-	t.check(_set_step(ed, skin, skin.chip_of(other), HowCommon.NEVER) and not soldier.people.has("skin_tone")
-		and not skin.tick.button_pressed, "the last choice set to Never: skin is not said here any more")
-	# Hair and facial hair: stock choices by name.
-	var hair: ChoiceRow = ws.rows["hair"]
-	_show(ed, hair.tick)
-	_click(ed, hair.tick, Vector2(0.1, 0.5))
-	var style := HairSettings.style_names()[2]
-	t.check(_set_step(ed, hair, hair.chip_of(style), HowCommon.USUAL) and (soldier.people["hair"] as Array).size() == 2,
-		"a hair style switched on: %s" % style, str(soldier.people.get("hair")))
-	var beard: ChoiceRow = ws.rows["facial_hair"]
-	_show(ed, beard.tick)
-	_click(ed, beard.tick, Vector2(0.1, 0.5))
-	var full: Dictionary = ArchetypesWorkspace.FACIAL_STYLES[6][1]
-	t.check(_set_step(ed, beard, beard.chip_of(full), 1), "Full beard switched on, Rare")
-	var bearded := 0
-	for n in range(1, 201):
-		bearded += 1 if w.roll("soldier", n).facial().get("cheeks", "none") == "medium" else 0
-	t.check(bearded > 10 and bearded < 80, "about one soldier in five has it (1 to the 4 of none)", "%d of 200" % bearded)
-	# Unticking erases.
-	_show(ed, hair.tick)
-	_click(ed, hair.tick, Vector2(0.1, 0.5))
-	t.check(not soldier.people.has("hair") and hair.chips[0].disabled, "hair unticked: not said here, and grayed out again")
-	ws.show_section(ArchetypesWorkspace.BODY)
-	# Undo takes the last change back, here as anywhere.
-	ed.undo()
-	t.check(ed.game_file.archetype("soldier") != null and ed.game_file.archetype("soldier").people.has("hair"), "Ctrl+Z brings the hair back")
-
-
-## Groups: New under, how common among its group, Copy, Delete.
 ## Genitals: the one aspect with a rule of its own where nobody says (as the body type 19 times in 20).
 static func _genitals(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("archetypes tab: genitals")
 	TestEditor._fresh(ed)
 	ed.show_tab("Archetypes")
 	var ws := ed.archetypes
-	var people := ed.game_file.archetype("people")
-	ws.show_section(ArchetypesWorkspace.BODY)
 	TestEditor._lay_out(ws)
+	_click_policy(ed, ws, "everyone")
+	_click_page(ed, ws, ArchetypesWorkspace.BODY)
 	var row: ChoiceRow = ws.rows["genitals"]
 	_show(ed, row.tick)
-	var texts: Array = []
-	for chip in row.chips:
-		texts.append(chip.text)
+	var texts: Array = row.chips.map(func(chip: Button) -> String: return chip.text)
 	t.check(row.is_visible_in_tree() and row.get_index() == (ws.rows["muscle"] as ChoiceRow).get_index() + 1
-		and texts == ["Same as body type  95%", "Other than body type  5%", "Masculine", "Feminine", "None"],
-		"the Body page has a Genitals row under Muscle lines, with the rule as it stands where nobody says", str(texts))
-	t.check(not row.tick.button_pressed and row.chips[0].disabled and row.chips[0].tooltip_text == "Not ticked: " + ArchetypesWorkspace.GENITALS_UNSAID
-		and row.tick.tooltip_text.contains("Not ticked: 19 in 20"),
-		"not ticked: grayed out where it stands, and it says 19 in 20 have the same as their body type", row.tick.tooltip_text)
+		and texts == ["Same as body type  95%", "Other than body type  5%", "Masculine", "Feminine", "None"]
+		and not row.tick.button_pressed and row.chips[0].disabled and row.chips[0].tooltip_text == "Not ticked: " + ArchetypesWorkspace.GENITALS_UNSAID,
+		"the Body page has a Genitals row under Muscle lines, with the rule as it stands where no policy says", str(texts))
 	var at := ed.history._at
 	_click(ed, row.tick, Vector2(0.1, 0.5))
-	t.check(people.people.get("genitals") == [["body", 19], ["other", 1]] and row.tick.button_pressed and not row.chips[0].disabled
-		and ed.history._at == at + 1, "a click on its tick: said here, as it stood", str(people.people.get("genitals")))
-	var set_none := _set_step(ed, row, row.chip_of("none"), HowCommon.USUAL)
-	t.check(set_none and people.people.get("genitals") == [["body", 19], ["other", 1], ["none", 4]]
-		and row.chip_of("none").text == "None  17%" and ed.history._at == at + 2,
-		"None pressed and Usual picked: one more choice, with its share", "%s, %s" % [people.people.get("genitals"), row.chip_of("none").text])
+	t.check(ws.policy().people.get("genitals") == [["body", 19], ["other", 1]] and not row.chips[0].disabled and ed.history._at == at + 1,
+		"a click on its tick: set here, as it stood", str(ws.policy().people.get("genitals")))
+	t.check(_set_step(ed, row, row.chip_of("none"), HowCommon.USUAL) and row.chip_of("none").text == "None  17%", "None pressed and Usual picked", row.chip_of("none").text)
 	var none := 0
 	for number in range(1, 401):
 		none += 1 if ed.game_file.roll("villager", number).genitals == "none" else 0
 	t.check(none > 40 and none < 100, "and about one villager in six has none", "%d of 400" % none)
-	var asked: Array = ws.rules._asked("genitals").map(func(choice: Dictionary) -> String: return String(choice["value"]))
-	t.check(asked == ["masculine", "feminine", "none"],
-		"a rule asks what they came out as: Masculine, Feminine or None (the other two are settled as a person is rolled)", str(asked))
+	t.check(ws.who_page.choices_of("genitals").map(func(c: Dictionary) -> String: return c["value"]) == ["masculine", "feminine", "none"],
+		"a target asks what they came out as: Masculine, Feminine or None")
 	ed.undo()
 	ed.undo()
-	people = ed.game_file.archetype("people")
-	row = ws.rows["genitals"]
-	t.check(not people.people.has("genitals") and not row.tick.button_pressed and ed.history._at == at,
-		"Ctrl+Z twice: nobody says again")
+	t.check(not ed.game_file.policy("everyone").people.has("genitals") and ed.history._at == at, "Ctrl+Z twice: no policy says again")
 
 
-static func _groups(t: TestReport, ed: CharacterEditor) -> void:
-	t.group("archetypes tab: groups under groups")
+## An archetype from nothing, by hand: New, its name typed, a policy, ranges dragged, choices switched.
+static func _by_hand(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("archetypes tab: an archetype and a policy made by hand")
+	TestEditor._fresh(ed)
+	ed.show_tab("Archetypes")
 	var ws := ed.archetypes
 	var w := ed.game_file
-	if w.archetype("soldier") == null:
-		t.check(false, "the soldier of the check before is there")
-		return
-	ws.show_section(ArchetypesWorkspace.BODY)
 	TestEditor._lay_out(ws)
-	t.check(ws._common.disabled and ws._common.is_visible_in_tree() and ws._common.tooltip_text.contains("under none"),
-		"How common is grayed out for an archetype under none, and says why", ws._common.tooltip_text)
-	_click(ed, ws._buttons["New under"])
-	_type(ed, "North")
+	_click(ed, ws._buttons["New"])
+	t.check(w.archetypes.has("new_archetype") and ws.archetype_id == "new_archetype" and ws._name.has_focus(), "New makes an archetype and puts the keys in its name")
+	_type(ed, "Soldier")
 	_key(ed, KEY_ENTER)
-	var north := w.archetype("north")
-	t.check(north != null and north.parent == "soldier" and ws.archetype_id == "north"
-		and _tree_item(ws._tree, "north") != null and _tree_item(ws._tree, "north").get_parent() == _tree_item(ws._tree, "soldier"),
-		"New under makes a group under the one shown, named by typing")
-	if north == null:
+	t.check(w.archetypes.has("soldier") and not w.archetypes.has("new_archetype") and w.archetype("soldier")["links"].is_empty() and ws.archetype_id == "soldier"
+		and ws._id_note.text.contains("soldier") and ws._pick.text == "Soldier", "its name typed, its id is made from it; its list is empty", ws._id_note.text)
+	if not w.archetypes.has("soldier"):
 		return
-	_click_group(ed, ws, "soldier")
-	_click(ed, ws._buttons["New under"])
-	_type(ed, "South")
+	t.check((ws._buttons["Unlink"] as Button).disabled and (ws._buttons["Unlink"] as Button).tooltip_text == ArchetypesWorkspace.NO_POLICY
+		and (ws.rows["skin_tone"] as ChoiceRow).tick.disabled, "with no policy the pages are grayed out, and say what to press")
+	var plain := CharacterDef.create("p", "p")
+	t.check(ws.people.size() == 8 and ws.people.all(func(who: CharacterDef) -> bool: return who.body_id == plain.body_id and who.skin_tone == plain.skin_tone),
+		"an archetype with no policies rolls eight people alike: what a new character has")
+	_click(ed, ws._buttons["New policy"])
+	t.check(ws.policy_id == "new_policy" and ws._policy_name.has_focus(), "New policy makes one and puts the keys in its name")
+	_type(ed, "Fit men")
 	_key(ed, KEY_ENTER)
-	t.check(w.archetype("south") != null and w.archetype("south").parent == "soldier", "and a second beside it")
-	t.check(not ws._common.disabled and ws._common_note.text.contains("50%") and ws._common_note.text.contains("Soldier"),
-		"a group under another says its share of it", ws._common_note.text)
-	_click(ed, ws._common)
-	t.check(_pick_step(ed, ws._common_menu, 1) and is_equal_approx(w.archetype("south").common, 0.25)
-		and ws._common_note.text.contains("20%"), "set to Rare with the pointer: one in five soldiers", ws._common_note.text)
-	var south := 0
-	for n in range(1, 401):
-		south += 1 if Archetype.landed(w.archetypes, "soldier", n).id == "south" else 0
-	t.check(south > 40 and south < 130, "and about that many of 400 land in it", str(south))
-	# What a group says is its own; the rest is as its parent, by name.
+	var fit := w.policy("fit_men")
+	t.check(fit != null and fit.name == "Fit men" and w.policy("new_policy") == null and _order(ws) == ["fit_men"], "named, its id made from the name; it is in the list")
+	if fit == null:
+		return
+
+	# Body type: ticked, it is the policy's own; a handle of its range is dragged.
+	_click_page(ed, ws, ArchetypesWorkspace.BODY)
 	var type_row: ChoiceRow = ws.rows["body_type"]
-	t.check(not type_row.tick.button_pressed and type_row.bars[0].from_value == 60 and type_row.bars[0].tooltip_text.contains("Soldier"),
-		"South shows Soldier's body types, grayed out, as Soldier's", type_row.bars[0].tooltip_text)
-	# A rename after the first keeps the id.
-	_click(ed, ws._name)
-	ws._name.select_all()
-	_type(ed, "Southern")
-	_key(ed, KEY_ENTER)
-	t.check(w.archetype("south") != null and w.archetype("south").name == "Southern" and w.archetype("southern") == null,
-		"renamed again, its name changes and its id stays")
-	# Copy and Delete.
-	_click(ed, ws._buttons["Copy"])
-	var copy_id := ws.archetype_id
-	t.check(copy_id != "south" and w.archetype(copy_id) != null and w.archetype(copy_id).parent == "soldier"
-		and w.archetype(copy_id).name == "Southern copy", "Copy makes another like it beside it", copy_id)
-	_click(ed, ws._buttons["Delete"])
-	t.check(w.archetype(copy_id) == null and ws.archetype_id == "soldier", "Delete takes it out, and shows the group above")
-	_click(ed, ws._buttons["Delete"])
-	t.check(w.archetype("soldier") == null and w.archetype("north") == null and w.archetype("south") == null,
-		"Delete on Soldier takes every group under it too")
+	t.check(not type_row.tick.button_pressed and type_row.bars.size() == 1 and not type_row.bars[0].editable, "body type is not set yet: its range stands grayed out")
+	_show(ed, type_row.tick)
+	_click(ed, type_row.tick, Vector2(0.1, 0.5))
+	t.check(fit.people.has("body_type") and type_row.tick.button_pressed and type_row.bars[0].editable, "a click on its tick: set here", str(fit.people.get("body_type")))
+	var was := int(type_row.bars[0].from_value)
+	_drag_handle(ed, type_row.bars[0], type_row.bars[0].to_value, 100)
+	_drag_handle(ed, type_row.bars[0], was, 60)
+	t.check(ArchetypesWorkspace.as_ranges(fit.people.get("body_type"))[0].slice(0, 2) == [60, 100], "its two handles dragged: body types from 60 to 100", str(fit.people.get("body_type")))
+	var types := {}
+	for n in range(1, 41):
+		types[w.roll("soldier", n).body_type] = true
+	t.check(types.keys().min() >= 60 and types.size() > 1, "forty soldiers are all of those body types, and not all one", str(types.keys()))
+	t.check(_undo_text(ed).contains("Fit men") and _undo_text(ed).contains("body type"), "the Edit menu names the change", _undo_text(ed))
+	_show(ed, type_row.add_range)
+	_click(ed, type_row.add_range)
+	t.check(type_row.bars.size() == 2, "+ Range adds one more range")
+	t.check(_set_step(ed, type_row, type_row.chips[1], 1) and float(fit.people["body_type"][1][1]) == float(HowCommon.weight(1)), "its how common is picked from the steps under it: Rare")
+	t.check(_set_step(ed, type_row, type_row.chips[1], HowCommon.NEVER) and type_row.bars.size() == 1, "set to Never, the range is gone")
+
+	# Skin: ticked, then choices switched on and off by their chips.
+	_click_page(ed, ws, ArchetypesWorkspace.FACE)
+	var skin: ChoiceRow = ws.rows["skin_tone"]
+	_show(ed, skin.tick)
+	_click(ed, skin.tick, Vector2(0.1, 0.5))
+	var other := "deep" if plain.skin_tone != "deep" else "pale"
+	t.check((fit.people.get("skin_tone", []) as Array).size() == 1 and skin.chip_of(other).flat and skin.chip_of(other).icon != null,
+		"skin ticked: it starts as what was shown, one tone; the others are faint chips, each with a square of its color")
+	t.check(_set_step(ed, skin, skin.chip_of(other), HowCommon.USUAL) and skin.chip_of(other).text.contains("50%"), "switched on as Usual, it is half of the two", skin.chip_of(other).text)
+	t.check(_set_step(ed, skin, skin.chip_of(other), 5) and skin.chip_of(other).text.contains("80%"), "set to Most, it is four in five", skin.chip_of(other).text)
+	t.check(_set_step(ed, skin, skin.chip_of(plain.skin_tone), HowCommon.NEVER) and ws.people.all(func(who: CharacterDef) -> bool: return who.skin_tone == other),
+		"the first set to Never: everybody in the view has the other tone")
+	t.check(_set_step(ed, skin, skin.chip_of(other), HowCommon.NEVER) and not fit.people.has("skin_tone") and not skin.tick.button_pressed,
+		"the last choice set to Never: skin is not set here any more")
+	var hair: ChoiceRow = ws.rows["hair"]
+	_show(ed, hair.tick)
+	_click(ed, hair.tick, Vector2(0.1, 0.5))
+	t.check(_set_step(ed, hair, hair.chip_of(HairSettings.style_names()[2]), HowCommon.USUAL) and (fit.people["hair"] as Array).size() == 2, "a hair style switched on")
+	_show(ed, hair.tick)
+	_click(ed, hair.tick, Vector2(0.1, 0.5))
+	t.check(not fit.people.has("hair") and hair.chips[0].disabled, "hair unticked: not set here, and grayed out again")
+	ed.undo()
+	t.check(ed.game_file.policy("fit_men").people.has("hair"), "Ctrl+Z brings the hair back")
+
+
+## The list: policies linked, dragged into order, switched off, shared, copied, taken out.
+static func _list(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("archetypes tab: the list of policies")
+	var ws := ed.archetypes
+	var w := ed.game_file
+	if w.policy("fit_men") == null:
+		t.check(false, "the policy of the check before is there")
+		return
+	for id in ["everyone", "villagers"]:
+		_click(ed, ws._buttons["Link..."])
+		t.check(_pick_step(ed, ws._link_menu, ws._linkable.find(id)) and _order(ws)[0] == id and ws.policy_id == id, "Link..., and %s picked: it is at the top of the list" % id)
+	t.check(_order(ws) == ["villagers", "everyone", "fit_men"] and ws._policy_note.text.contains("Shared with Villager"), "a policy of another archetype says it is shared", ws._policy_note.text)
+	t.check(ws.people.any(func(who: CharacterDef) -> bool: return who.body_type < 60), "Everyone, above Fit men, has the say of the body type")
+	_drag_line(ed, ws, "fit_men", "villagers", false)
+	t.check(_order(ws) == ["fit_men", "villagers", "everyone"] and ws.policy_id == "fit_men", "Fit men dragged to the top", str(_order(ws)))
+	t.check(ws.people.all(func(who: CharacterDef) -> bool: return who.body_type >= 60) and _undo_text(ed).contains("Fit men"), "now it has: everybody in the view is 60 or over")
+	_drag_line(ed, ws, "fit_men", "villagers", true)
+	t.check(_order(ws) == ["villagers", "fit_men", "everyone"], "dragged to just under Villager clothes", str(_order(ws)))
+	_drag_line(ed, ws, "villagers", "everyone", true)
+	t.check(_order(ws) == ["fit_men", "everyone", "villagers"], "the top one dragged to the end", str(_order(ws)))
+	_click_at(ed, _line_point(ws, "fit_men", 0))
+	t.check(ws.links()[0].get("off", false) and not _line(ws, "fit_men").is_checked(0) and ws.people.any(func(who: CharacterDef) -> bool: return who.body_type < 60),
+		"its tick taken away: it stays in the list and does nothing", str(ws.links()))
+	_click_at(ed, _line_point(ws, "fit_men", 0))
+	t.check(ws.links()[0] == {"policy": "fit_men"} and ws.people.all(func(who: CharacterDef) -> bool: return who.body_type >= 60), "ticked again, it counts again")
+	# The same policy is one policy: changed here, changed there.
+	_click_policy(ed, ws, "everyone")
+	_click_page(ed, ws, ArchetypesWorkspace.BODY)
+	var short_row: ChoiceRow = ws.rows["body_short"]
+	_show(ed, short_row.tick)
+	_set_step(ed, short_row, short_row.chip_of(false), HowCommon.NEVER)
+	t.check(range(1, 21).all(func(n: int) -> bool: return w.roll("villager", n).body_short), "a shared policy changed here: every villager is short too")
 	ed.undo()
 	w = ed.game_file
-	t.check(w.archetype("soldier") != null and w.archetype("north") != null and w.archetype("south") != null,
-		"and Ctrl+Z brings them all back")
+	# Copy policy: one of its own, above it.
+	_click_policy(ed, ws, "everyone")
+	_click(ed, ws._buttons["Copy policy"])
+	t.check(ws.policy_id == "everyone_copy" and _order(ws).find("everyone_copy") == _order(ws).find("everyone") - 1 and w.archetypes_with("everyone_copy") == ["Soldier"],
+		"Copy policy puts one of its own above it", str(_order(ws)))
+	_click(ed, ws._buttons["Unlink"])
+	t.check(not _order(ws).has("everyone_copy") and w.policy("everyone_copy") != null and ws._linkable.has("everyone_copy"), "Unlink takes it out of the list; it can be linked again")
+	_click_policy(ed, ws, "villagers")
+	_click(ed, ws._buttons["Delete policy"])
+	t.check(w.policy("villagers") == null and not w.archetype("villager")["links"].any(func(l: Dictionary) -> bool: return l["policy"] == "villagers"), "Delete policy takes it out of every archetype")
+	ed.undo()
+	w = ed.game_file
+	t.check(w.policy("villagers") != null and w.archetypes_with("villagers") == ["Soldier", "Villager"], "and Ctrl+Z brings it back to both")
+	_click(ed, ws._policy_name)
+	ws._policy_name.select_all()
+	_type(ed, "Clothes")
+	_key(ed, KEY_ENTER)
+	t.check(ws.policy().name == "Clothes" and ws.policy().id == ws.policy_id and w.policy("clothes") == null, "renamed later, a policy keeps its id")
+	# The archetype's own buttons.
+	_click(ed, ws._buttons["Copy"])
+	t.check(ws.archetype_id == "soldier_copy" and w.archetype("soldier_copy")["links"] == w.archetype("soldier")["links"], "Copy makes another with the same list")
+	_click(ed, ws._buttons["Delete"])
+	t.check(not w.archetypes.has("soldier_copy") and w.policy("fit_men") != null, "Delete takes it out, and leaves the policies")
+	t.check(_choose(ed, ws._pick, "villager") and ws.archetype_id == "villager" and _choose(ed, ws._pick, "soldier") and ws.archetype_id == "soldier", "another archetype is picked at the top")
 
 
 ## One of the people chosen with a click, and kept as a saved character.
@@ -536,7 +533,6 @@ static func _keeping(t: TestReport, ed: CharacterEditor) -> void:
 	var ws := ed.archetypes
 	var w := ed.game_file
 	TestEditor._lay_out(ws)
-	_click_group(ed, ws, "villager")
 	t.check(_reachable(ed, ws._roll) and _reachable(ed, ws._keep) and _reachable(ed, ws._back), "Roll again, < and Keep are in the bar, in sight")
 	t.check(ws._keep.disabled and ws._keep.tooltip_text.contains("Click one"), "Keep is grayed out until somebody is chosen, and says so",
 		ws._keep.tooltip_text)
@@ -611,7 +607,6 @@ static func _more_people(t: TestReport, ed: CharacterEditor) -> void:
 	var ws := ed.archetypes
 	var w := ed.game_file
 	TestEditor._lay_out(ws)
-	_click_group(ed, ws, "villager")
 	ws.view.camera.look_from(0.0, -8.0)
 	ws.view.camera.moved_by_user = false
 	ws.view.fit_view()
@@ -707,22 +702,22 @@ static func _nothing_there(t: TestReport, ed: CharacterEditor) -> void:
 	TestEditor._fresh(ed)
 	ed.show_tab("Archetypes")
 	var ws := ed.archetypes
-	var w := ed.game_file
 	TestEditor._lay_out(ws)
-	_click(ed, ws._buttons["Delete"])                    # People, and Villager under it
-	t.check(w.archetypes.is_empty() and ws.archetype_id.is_empty(), "the last archetype deleted: there is none")
+	_click(ed, ws._buttons["Delete"])
+	t.check(ed.game_file.archetypes.is_empty() and ws.archetype_id.is_empty(), "the last archetype deleted: there is none")
 	var row: ChoiceRow = ws.rows["body_short"]
-	t.check(row.tick.disabled and row.tick.is_visible_in_tree() and row.tick.tooltip_text == ArchetypesWorkspace.NO_ARCHETYPE
-		and (ws._buttons["Copy"] as Button).disabled and not (ws._buttons["New"] as Button).disabled and ws._roll.disabled,
-		"the rows and buttons stay, grayed out, saying to press New", row.tick.tooltip_text)
+	t.check(row.tick.disabled and row.tick.tooltip_text == ArchetypesWorkspace.NO_POLICY and (ws._buttons["Copy"] as Button).disabled
+		and (ws._buttons["New policy"] as Button).disabled and (ws._buttons["New policy"] as Button).tooltip_text == ArchetypesWorkspace.NO_ARCHETYPE
+		and not (ws._buttons["New"] as Button).disabled and ws._roll.disabled, "the rows and buttons stay, grayed out, saying what to press", row.tick.tooltip_text)
 	t.check(ed._status.text.contains("no archetype"), "and the status line says so", ed._status.text)
 	ed.undo()
-	t.check(ed.game_file.archetype("people") != null and ws.archetype_id == "people" and ws.people.size() == ArchetypesWorkspace.CROWD,
-		"Ctrl+Z brings them back, and the people with them")
+	t.check(ed.game_file.archetypes.has("villager") and ws.archetype_id == "villager" and ws.people.size() == ArchetypesWorkspace.CROWD,
+		"Ctrl+Z brings it back, and the people with it")
 	ed.show_tab("Clothes")
 
 
-## The example soldier's kit made again from nothing: slots, items picked from the game file, palettes ticked.
+## The example soldier's kit made again from nothing: slots, items picked from the game file, palettes ticked; and a second
+## policy above it that says some of it otherwise.
 static func _kit(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("archetypes tab: a kit made by hand")
 	ed.cancel_pending()
@@ -732,36 +727,24 @@ static func _kit(t: TestReport, ed: CharacterEditor) -> void:
 	var w := ed.game_file
 	ws.on_shown()
 	TestEditor._lay_out(ws)
-	t.check(_click_group(ed, ws, "soldier"), "the example file's Soldier is in the tree")
-	_click(ed, ws._buttons["Delete"])
-	t.check(w.archetype("soldier") == null and w.archetype("soldier_north") == null, "deleted, with the two groups under it")
-	_click_group(ed, ws, "people")
-	_click(ed, ws._buttons["New under"])
-	_type(ed, "Soldier")
+	t.check(w.archetypes.has("soldier") and w.archetypes.has("farmer") and w.policy("soldier") != null, "the example file, from before policies, opens as policies", str(w.archetype_ids()))
+	_click(ed, ws._buttons["New"])
+	_type(ed, "Guard")
 	_key(ed, KEY_ENTER)
-	var soldier := w.archetype("soldier")
-	t.check(soldier != null and soldier.parent == "people" and soldier.kit.is_empty(), "made again under People, with nothing of its own")
-	if soldier == null:
-		return
+	var guard := _new_policy(ed, ws, "Guard kit")
 	t.check(_click_page(ed, ws, ArchetypesWorkspace.KIT), "a click on the Kit page's tab shows it")
-	t.check(ws.kit.slots.is_empty() and _reachable(ed, ws.kit.add_slot) and ws.kit.palette_note.text == KitPage.NO_KIT,
-		"no slots yet: + Slot is in sight", ws.kit.palette_note.text)
-
-	# The uniform: one choice of three items, two of them in the two armies' palettes.
+	t.check(ws.kit.slots.is_empty() and _reachable(ed, ws.kit.add_slot) and ws.kit.palette_note.text == KitPage.NO_KIT, "no slots yet: + Slot is in sight", ws.kit.palette_note.text)
 	_press(ed, ws.kit.add_slot)
-	t.check(soldier.kit.size() == 1 and not _slot(ws, KitPage.NEW_SLOT).is_empty()
-		and (_slot(ws, KitPage.NEW_SLOT)["name_box"] as LineEdit).has_focus(), "+ Slot makes one, and puts the keys in its name")
+	t.check(_pick_step(ed, ws.kit.slots_menu, 0) and guard.kit.size() == 1 and (_slot(ws, KitPage.NEW_SLOT)["name_box"] as LineEdit).has_focus(),
+		"+ Slot, New slot: one, with the keys in its name")
 	_type(ed, "uniform")
 	_key(ed, KEY_ENTER)
-	t.check(soldier.kit.size() == 1 and String(soldier.kit[0]["slot"]) == "uniform" and not _slot(ws, "uniform").is_empty(),
-		"its name typed", str(soldier.kit))
+	t.check(not _slot(ws, "uniform").is_empty(), "its name typed", str(guard.kit))
 	t.check(_add_item(ed, ws, "uniform", 0, "tunic") and _add_item(ed, ws, "uniform", 0, "trousers") and _add_item(ed, ws, "uniform", 0, "boots"),
 		"+ Item, three times, each picked from the game file's clothes")
-	var pieces: Array = soldier.kit[0]["choices"][0][0] if soldier.kit.size() == 1 else []
-	t.check(pieces.size() == 3 and String(pieces[0]["item"]) == "tunic" and String(pieces[1]["item"]) == "trousers"
-		and String(pieces[2]["item"]) == "boots", "the choice is a tunic, trousers and boots", str(pieces))
-	var chips: Array = _slot(ws, "uniform")["choices"][0]["pieces"]
-	t.check(chips.size() == 3 and (chips[0] as Button).text == "Tunic", "each a chip by its name", (chips[0] as Button).text if chips.size() > 0 else "")
+	var pieces: Array = guard.kit[0]["choices"][0][0] if guard.kit.size() == 1 else []
+	t.check(pieces.map(func(p: Dictionary) -> String: return p["item"]) == ["tunic", "trousers", "boots"] and (_slot(ws, "uniform")["choices"][0]["pieces"][0] as Button).text == "Tunic",
+		"the choice is a tunic, trousers and boots, each a chip by its name", str(pieces))
 	if pieces.size() != 3:
 		return
 	for n in [0, 1]:
@@ -769,237 +752,211 @@ static func _kit(t: TestReport, ed: CharacterEditor) -> void:
 		_press(ed, _slot(ws, "uniform")["choices"][0]["pieces"][n])
 		var ticked := _pick_step(ed, ws.kit.piece_menu, 1 + names.find("north"))
 		ticked = ticked and ws.kit.piece_menu.visible and _pick_step(ed, ws.kit.piece_menu, 1 + names.find("south"))
-		var stayed := ws.kit.piece_menu.visible
 		ws.kit.piece_menu.hide()                             # (a click beside it, which a window with no screen does not see)
-		t.check(ticked and stayed and pieces[n].get("palettes") == ["north", "south"],
-			"%s: north and south ticked in its menu, which stays open for the second" % String(pieces[n]["item"]), str(pieces[n]))
-	t.check((_slot(ws, "uniform")["choices"][0]["pieces"][0] as Button).text == "Tunic: north, south", "the chip says so",
-		(_slot(ws, "uniform")["choices"][0]["pieces"][0] as Button).text)
+		t.check(ticked and pieces[n].get("palettes") == ["north", "south"], "%s: north and south ticked in its menu, which stays open for the second" % String(pieces[n]["item"]), str(pieces[n]))
+	t.check((_slot(ws, "uniform")["choices"][0]["pieces"][0] as Button).text == "Tunic: north, south", "the chip says so")
 
 	# The right hand: a spear, or less often a sword.
 	_press(ed, ws.kit.add_slot)
+	_pick_step(ed, ws.kit.slots_menu, 0)
 	_type(ed, "right hand")
 	_key(ed, KEY_ENTER)
-	t.check(_choose(ed, _slot(ws, "right hand").get("place"), "right_hand") and String(soldier.kit[1]["at"]) == "right_hand",
-		"a second slot, its place picked: the right hand", str(soldier.kit[1]) if soldier.kit.size() > 1 else "")
+	t.check(_choose(ed, _slot(ws, "right hand").get("place"), "right_hand") and String(guard.kit[1]["at"]) == "right_hand", "a second slot, its place picked: the right hand")
 	t.check(_add_item(ed, ws, "right hand", 0, "spear"), "its items are the game file's held ones: a spear")
 	_press(ed, _slot(ws, "right hand")["add_choice"])
 	t.check(_add_item(ed, ws, "right hand", 1, "sword"), "+ Choice, and a sword in it")
 	_press(ed, _slot(ws, "right hand")["choices"][1]["chip"])
-	t.check(_pick_step(ed, ws.kit.steps, 2), "the sword set to Less")
-	t.check_equal(JSON.stringify(soldier.kit[1]), JSON.stringify({"slot": "right hand", "at": "right_hand", "choices": [
-		[[{"item": "spear"}], 4], [[{"item": "sword"}], 2]]}), "the slot is as the example file's")
-	t.check((_slot(ws, "right hand")["choices"][1]["chip"] as Button).text.contains("33%"), "and the chip says one in three",
-		(_slot(ws, "right hand")["choices"][1]["chip"] as Button).text)
+	t.check(_pick_step(ed, ws.kit.steps, 2) and (_slot(ws, "right hand")["choices"][1]["chip"] as Button).text.contains("33%"), "the sword set to Less: one in three")
 	var dressed := true
 	var swords := 0
 	for n in range(1, 201):
-		var who := w.roll("soldier", n)
-		var worn: Array[String] = []
+		var who := w.roll("guard", n)
 		for entry in who.worn:
-			worn.append("%s/%s" % [entry["item"], entry["palette"]])
 			dressed = dressed and (String(entry["item"]) == "boots" or String(entry["palette"]) in ["north", "south"])
 		dressed = dressed and who.worn.size() == 3 and who.right_hand_id in ["spear", "sword"]
 		swords += 1 if who.right_hand_id == "sword" else 0
-	t.check(dressed and swords > 40 and swords < 95, "200 soldiers wear it, in north or south, a third with swords", str(swords))
-	t.check(ws.people[0].worn.size() == 3 and not ws.people[0].right_hand_id.is_empty(), "and so do the people in the view")
+	t.check(dressed and swords > 40 and swords < 95, "200 guards wear it, in north or south, a third with swords", str(swords))
 
-	# A group under it: the same kit, grayed out, narrowed to one palette.
-	_click(ed, ws._buttons["New under"])
-	_type(ed, "North")
-	_key(ed, KEY_ENTER)
-	var north := w.archetype("north")
-	t.check(north != null and ws.section() == ArchetypesWorkspace.KIT, "a group under it, the Kit page still showing")
-	if north == null:
-		return
-	var uniform := _slot(ws, "uniform")
-	t.check(ws.kit.slots.size() == 2 and not bool(uniform["own"]) and not (uniform["name_box"] as LineEdit).editable
-		and (uniform["button"] as Button).text == "Change here" and (uniform["choices"][0]["chip"] as Button).disabled
-		and (uniform["choices"][0]["chip"] as Button).tooltip_text.contains("Soldier"),
-		"Soldier's slots stand grayed out, each with Change here", (uniform["choices"][0]["chip"] as Button).tooltip_text)
-	t.check(ws.kit.palette_chips.has("north") and ws.kit.palette_note.text == "any", "the kit's palettes are there to tick")
+	# A policy above it: a palette for all of it, and one slot said otherwise.
+	var north := _new_policy(ed, ws, "North")
+	t.check(ws.section() == ArchetypesWorkspace.KIT and ws.kit.slots.is_empty() and ws.kit.palette_chips.has("north") and ws.kit.palette_note.text == "not said here",
+		"a second policy: no slots, and the palettes of what the archetype wears to tick", ws.kit.palette_note.text)
 	_press(ed, ws.kit.palette_chips["north"])
-	t.check(north.palettes == ["north"] and ws.kit.palette_note.text == "said here" and (ws.kit.palette_chips["north"] as Button).button_pressed,
-		"north ticked: the group's kit is narrowed to it", str(north.palettes))
-	var all_north := true
-	for n in range(1, 101):
-		for entry in w.roll("north", n).worn:
-			all_north = all_north and (String(entry["item"]) == "boots" or String(entry["palette"]) == "north")
-	t.check(all_north, "100 of them wear north, where an item has it")
+	t.check(north.palettes == ["north"] and range(1, 101).all(func(n: int) -> bool:
+		return w.roll("guard", n).worn.all(func(e: Dictionary) -> bool: return e["item"] == "boots" or e["palette"] == "north")), "north ticked: 100 of them wear north, where an item has it")
+	_press(ed, ws.kit.add_slot)
+	t.check(ws.kit.slots_menu.item_count == 3 and ws.kit.slots_menu.get_item_text(2) == "right hand, in place of Guard kit" and _pick_step(ed, ws.kit.slots_menu, 2)
+		and north.kit.size() == 1 and north.kit[0]["at"] == "right_hand", "+ Slot offers the slots of the others: right hand, in place of Guard kit's", str(north.kit))
+	t.check(_add_item(ed, ws, "right hand", 0, "spear") and range(1, 41).all(func(n: int) -> bool: return w.roll("guard", n).right_hand_id == "spear")
+		and (guard.kit[1]["choices"] as Array).size() == 2, "a spear put in it: every guard has one, and Guard kit keeps its two choices")
 	_press(ed, _slot(ws, "right hand")["button"])
-	t.check(north.kit.size() == 1 and bool(_slot(ws, "right hand")["own"]) and (_slot(ws, "right hand")["button"] as Button).text == "Remove",
-		"Change here makes the slot the group's own")
-	_press(ed, _slot(ws, "right hand")["choices"][1]["chip"])
-	t.check(_pick_step(ed, ws.kit.steps, HowCommon.NEVER) and (north.kit[0]["choices"] as Array).size() == 1
-		and w.roll("north", 7).right_hand_id == "spear" and (soldier.kit[1]["choices"] as Array).size() == 2,
-		"its sword set to Never: gone here, and still Soldier's")
-	_press(ed, _slot(ws, "right hand")["button"])
-	t.check(north.kit.is_empty() and not bool(_slot(ws, "right hand")["own"]), "Remove: the slot is Soldier's again")
-	t.check(_undo_text(ed).contains("North") and _undo_text(ed).contains("right hand"), "the Edit menu names the change", _undo_text(ed))
+	t.check(north.kit.is_empty() and _undo_text(ed).contains("North") and _undo_text(ed).contains("right hand"), "Remove: the slot is Guard kit's again; the Edit menu names it", _undo_text(ed))
 
 
-## Rules, by hand: the example soldier's "no second sword", and the owner's "no beards on feminine bodies".
-static func _rules(t: TestReport, ed: CharacterEditor) -> void:
-	t.group("archetypes tab: rules made by hand")
+## Limits, by hand, and what a policy is for.
+static func _limits(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("archetypes tab: limits and conditions made by hand")
 	var ws := ed.archetypes
 	var w := ed.game_file
-	var soldier := w.archetype("soldier")
-	if soldier == null or soldier.kit.size() < 2:
-		t.check(false, "the soldier of the check before is there")
+	if w.policy("north") == null:
+		t.check(false, "the guard of the check before is there")
 		return
-	_click_group(ed, ws, "soldier")
-	t.check(_click_page(ed, ws, ArchetypesWorkspace.RULES), "a click on the Rules page's tab shows it")
-	var above := ws.rules.rules.size()
-	var grayed := above > 0
-	for shown in ws.rules.rules:
-		grayed = grayed and not bool(shown["own"]) and (shown["remove"] as Button).disabled and (shown["remove"] as Button).is_visible_in_tree() \
-			and (shown["remove"] as Button).tooltip_text.contains("People") and (shown["target"] as OptionButton).disabled
-	t.check(grayed, "People's rules hold here too: they stand grayed out, each saying it is People's", "%d rules" % above)
-	t.check(ws.rules.headings.size() == 1 and ws.rules.headings[0].text == "From People (changed there)"
-		and ws.rules.headings[0].is_visible_in_tree(), "a line above them says whose they are, in words",
-		str(ws.rules.headings.map(func(l: Label) -> String: return l.text)))
-
-	# A new rule starts as the owner's example: no facial hair on the feminine half.
-	_press(ed, ws.rules.add_rule)
-	t.check_equal(JSON.stringify(soldier.rules), JSON.stringify([{"when": {"body_type": {"from": 0, "to": 50}},
-		"aspect": "facial_hair", "only": [{}]}]), "+ Rule: when body type is 0 to 50, facial hair is only None")
-	t.check(ws.rules.headings.size() == 2 and ws.rules.headings[1].text == "Soldier's own rules",
-		"the group's own stand under a line of their own", str(ws.rules.headings.map(func(l: Label) -> String: return l.text)))
-	if soldier.rules.size() != 1:
+	_click(ed, ws._buttons["Link..."])
+	t.check(_pick_step(ed, ws._link_menu, ws._linkable.find("people")), "the example's People linked")
+	var limit := _new_policy(ed, ws, "No beards")
+	_click_page(ed, ws, ArchetypesWorkspace.WHO)
+	_press(ed, ws.who_page.add_condition)
+	t.check(limit.target["when"].size() == 1, "+ Condition adds one", str(limit.target))
+	t.check(_choose(ed, ws.who_page.conditions[0]["aspect"], "body_type") and limit.target["when"] == {"body_type": {"from": 0, "to": 50}}, "body type picked: the feminine half at first")
+	_drag_handle(ed, ws.who_page.conditions[0]["bar"], 50, 40)
+	t.check(limit.target["when"] == {"body_type": {"from": 0, "to": 40}} and _line(ws, "no_beards").get_text(2) == "body type 0 to 40", "its upper handle dragged to 40; the list says so",
+		_line(ws, "no_beards").get_text(2))
+	_click_page(ed, ws, ArchetypesWorkspace.LIMITS)
+	_press(ed, ws.limits.add_limit)
+	t.check(limit.limits == [{"aspect": "facial_hair", "only": [{}]}], "+ Limit: facial hair is only None", str(limit.limits))
+	if limit.limits.size() != 1:
 		return
-	var box: Dictionary = ws.rules.rules[above]
-	t.check(bool(box["own"]) and ws.rules.rules.size() == above + 1 and (box["conditions"][0]["ends"] as Label).text == "0 to 50",
-		"it is a box of its own, after People's, its range said beside its bar")
-	_drag_handle(ed, box["conditions"][0]["bar"], 50, 40)
-	t.check_equal(JSON.stringify(soldier.rules[0]["when"]), JSON.stringify({"body_type": {"from": 0, "to": 40}}),
-		"its upper handle dragged to 40")
-	# What the rule does, on a group of its own (under People, People's own rule already keeps beards off them).
-	var lone := Archetype.create("lone", "Lone")
-	lone.people = {"body_type": {"from": 0, "to": 100}, "facial_hair": [[{}, 4], [ArchetypesWorkspace.FACIAL_STYLES[6][1], 4]]}
-	lone.rules = soldier.rules.duplicate(true)
-	w.archetypes["lone"] = lone
-	var feminine := 0
-	var bearded_feminine := 0
-	var bearded := 0
+	var box: Dictionary = ws.limits.boxes[0]
+	t.check(_choose(ed, box["kind"], "is rare") and limit.limits[0].get("times") == Archetype.RULE_TIMES["rare"]
+		and (limit.limits[0]["not"] as Array).size() == ArchetypesWorkspace.FACIAL_STYLES.size() - 1 and not (limit.limits[0]["not"] as Array).has({}),
+		"is rare, picked: every facial hair but None is named, a tenth as often", str(limit.limits[0]))
+	for step in [["is uncommon", "uncommon"], ["is less common", "less"], ["is never", ""]]:
+		var picked := _choose(ed, ws.limits.boxes[0]["kind"], step[0])
+		t.check(picked and limit.limits[0].get("times", 0.0) == Archetype.RULE_TIMES.get(step[1], 0.0) and ed.history.undo_label().contains(step[0]), "%s, picked" % step[0])
+	w.policy("north").people["facial_hair"] = [[{}, 4], [ArchetypesWorkspace.FACIAL_STYLES[6][1], 4]]
+	var bearded := [0, 0]
 	for n in range(1, 401):
-		var who := w.roll("lone", n)
-		var has: bool = who.facial().get("cheeks", "none") != "none"
-		bearded += 1 if has else 0
-		if who.body_type <= 40:
-			feminine += 1
-			bearded_feminine += 1 if has else 0
-	t.check(feminine > 40 and bearded_feminine == 0 and bearded > 60, "of 400 people under that rule, none of body type 40 or under has a beard; others do",
-		"%d feminine, %d of them bearded, %d bearded in all" % [feminine, bearded_feminine, bearded])
-
-	# What it does, picked: rare names the others; instead says what it is.
-	box = ws.rules.rules[above]
-	t.check(_choose(ed, box["kind"], "is rare") and soldier.rules[0].get("times") == Archetype.RULE_TIMES["rare"]
-		and (soldier.rules[0]["not"] as Array).size() == ArchetypesWorkspace.FACIAL_STYLES.size() - 1
-		and not (soldier.rules[0]["not"] as Array).has({}) and not soldier.rules[0].has("only"),
-		"is rare, picked: every facial hair but None is named, a tenth as often", str(soldier.rules[0]))
-	var named_rare: Array = (soldier.rules[0]["not"] as Array).duplicate(true)
-	for step in [["is uncommon", "uncommon", "a third"], ["is less common", "less", "two thirds"], ["is never", "", ""], ["is rare", "rare", "a tenth"]]:
-		box = ws.rules.rules[above]
-		var picked := _choose(ed, box["kind"], step[0])
-		box = ws.rules.rules[above]
-		var menu: OptionButton = box["kind"]
-		t.check(picked and soldier.rules[0].get("times", 0.0) == Archetype.RULE_TIMES.get(step[1], 0.0) and soldier.rules[0].has("times") == (step[1] != "")
-			and soldier.rules[0]["not"] == named_rare and menu.get_item_text(menu.selected) == step[0]
-			and ed.history.undo_label().contains(step[0]),
-			"%s, picked: the same ones named, %s; one undo step that says so" % [step[0], "%s as often" % step[2] if step[1] != "" else "never"],
-			"%s / %s" % [str(soldier.rules[0].get("times")), ed.history.undo_label()])
-	lone.rules = soldier.rules.duplicate(true)
-	bearded_feminine = 0
-	for n in range(1, 401):
-		var who := w.roll("lone", n)
-		bearded_feminine += 1 if who.body_type <= 40 and who.facial().get("cheeks", "none") != "none" else 0
-	t.check(bearded_feminine > 0 and bearded_feminine < feminine / 4, "and a few of the feminine ones have a beard now",
-		"%d of %d" % [bearded_feminine, feminine])
-	w.archetypes.erase("lone")
-	box = ws.rules.rules[above]
-	t.check(_choose(ed, box["kind"], "is instead") and soldier.rules[0].has("is")
-		and JSON.stringify(soldier.rules[0]["is"]) == JSON.stringify({"facial_hair": [[{}, 4]]}),
-		"is instead, picked: what can still happen (None) is what it is", str(soldier.rules[0]))
-	box = ws.rules.rules[above]
-	var row: ChoiceRow = box["row"]
-	t.check(row != null and _set_step(ed, row, row.chip_of(ArchetypesWorkspace.FACIAL_STYLES[1][1]), 1)
-		and (soldier.rules[0].get("is", {}).get("facial_hair", []) as Array).size() == 2, "its choices have how common each is: stubble, Rare",
-		str(soldier.rules[0].get("is")))
-	box = ws.rules.rules[above]
-	row = box["row"]
-	if row != null:
-		_set_step(ed, row, row.chip_of(ArchetypesWorkspace.FACIAL_STYLES[1][1]), HowCommon.NEVER)
-		box = ws.rules.rules[above]
-		row = box["row"]
-		_set_step(ed, row, row.chip_of({}), HowCommon.NEVER)
-	t.check(JSON.stringify(soldier.rules[0].get("is", {})) == JSON.stringify({"facial_hair": [[{}, 4]]}) and ed._toast.text == RulesPage.NEEDS_ONE,
-		"its last choice cannot be set to Never: the rule says why", "%s / %s" % [soldier.rules[0].get("is"), ed._toast.text])
-	ws.rules.show_rules()
-
-	# The example's own: with a sword in the right hand, no sword in the kit after it.
-	box = ws.rules.rules[above]
-	t.check(_choose(ed, box["target"], RulesPage.KIT_ITEMS) and soldier.rules[0].has("items") and not soldier.rules[0].has("is"),
-		"the rule put about the kit's items instead", str(soldier.rules[0]))
-	box = ws.rules.rules[above]
-	var first := String(soldier.rules[0]["items"][0]) if soldier.rules[0].has("items") else ""
-	_press(ed, _tick_of(box["chips"], box["values"], "sword"))
-	box = ws.rules.rules[above]
+		var who := w.roll("guard", n)
+		bearded[1 if who.body_type > 40 else 0] += 1 if not who.facial().is_empty() else 0
+	t.check(bearded[0] == 0 and bearded[1] > 30, "of 400 none of body type 40 or under has facial hair; others do", str(bearded))
+	t.check(_choose(ed, ws.limits.boxes[0]["target"], LimitsPage.KIT_ITEMS) and limit.limits[0].has("items"), "the limit put about the kit's items instead", str(limit.limits[0]))
+	var first := String(limit.limits[0].get("items", [""])[0])
+	_press(ed, _tick_of(ws.limits.boxes[0]["chips"], ws.limits.boxes[0]["values"], "sword"))
 	if first != "sword":
-		_press(ed, _tick_of(box["chips"], box["values"], first))
-	t.check(soldier.rules[0].get("items") == ["sword"], "the sword ticked, the first item unticked", str(soldier.rules[0].get("items")))
-	for step in [["is less common", "less"], ["is uncommon", "uncommon"], ["is never", ""]]:
-		box = ws.rules.rules[above]
-		var picked := _choose(ed, box["kind"], step[0])
-		t.check(picked and soldier.rules[0].get("items") == ["sword"] and soldier.rules[0].get("times", 0.0) == Archetype.RULE_TIMES.get(step[1], 0.0)
-			and soldier.rules[0].has("times") == (step[1] != ""),
-			"a rule about the kit's items: %s, picked" % step[0], str(soldier.rules[0]))
-	box = ws.rules.rules[above]
-	var kit_menu: OptionButton = box["kind"]
-	t.check(kit_menu.item_count == RulesPage.KINDS.size() and kit_menu.is_item_disabled(RulesPage.KINDS.find("only"))
-		and kit_menu.get_item_tooltip(RulesPage.KINDS.find("only")) == RulesPage.KIT_CANNOT and not kit_menu.is_item_disabled(RulesPage.KINDS.find("less")),
-		"for the kit's items, only and instead are grayed out where they stand and say why; the four that thin are not")
-	box = ws.rules.rules[above]
-	_press(ed, _tick_of(box["chips"], box["values"], "sword"))
-	t.check(soldier.rules[0].get("items") == ["sword"] and ed._toast.visible and ed._toast.text == RulesPage.NEEDS_ONE,
-		"the last one cannot be unticked: the rule says why", ed._toast.text)
-	ws.rules.show_rules()
-	box = ws.rules.rules[above]
-	t.check(_choose(ed, box["conditions"][0]["aspect"], "right_hand_id") and soldier.rules[0]["when"].has("right_hand_id")
-		and not soldier.rules[0]["when"].has("body_type"), "its condition picked: what the right hand holds", str(soldier.rules[0]["when"]))
-	box = ws.rules.rules[above]
-	var held_first := String(soldier.rules[0]["when"]["right_hand_id"][0]) if soldier.rules[0]["when"].has("right_hand_id") else ""
-	_press(ed, _tick_of(box["conditions"][0]["chips"], box["conditions"][0]["values"], "sword"))
-	box = ws.rules.rules[above]
-	if held_first != "sword":
-		_press(ed, _tick_of(box["conditions"][0]["chips"], box["conditions"][0]["values"], held_first))
-	t.check_equal(JSON.stringify(soldier.rules[0]), JSON.stringify({"when": {"right_hand_id": ["sword"]}, "items": ["sword"]}),
-		"the rule is the example file's: holding a sword, no sword in the kit after")
-	t.check_equal(JSON.stringify(Archetype.cleaned_rule(soldier.rules[0])), JSON.stringify(soldier.rules[0]), "and is as a file would hold it")
+		_press(ed, _tick_of(ws.limits.boxes[0]["chips"], ws.limits.boxes[0]["values"], first))
+	t.check(limit.limits == [{"items": ["sword"]}], "the sword ticked, the first item unticked", str(limit.limits))
+	var menu: OptionButton = ws.limits.boxes[0]["kind"]
+	t.check(menu.is_item_disabled(LimitsPage.KINDS.find("only")) and menu.get_item_tooltip(LimitsPage.KINDS.find("only")) == LimitsPage.KIT_CANNOT, "for the kit's items, only is grayed out and says why")
+	_press(ed, _tick_of(ws.limits.boxes[0]["chips"], ws.limits.boxes[0]["values"], "sword"))
+	t.check(limit.limits == [{"items": ["sword"]}] and ed._toast.visible and ed._toast.text == LimitsPage.NEEDS_ONE, "the last one cannot be unticked, and it says why", ed._toast.text)
+	# Something asked that is settled too late says so.
+	_click_page(ed, ws, ArchetypesWorkspace.BODY)
+	var build: ChoiceRow = ws.rows["body_type"]
+	_show(ed, build.tick)
+	_click(ed, build.tick, Vector2(0.1, 0.5))
+	_click_page(ed, ws, ArchetypesWorkspace.WHO)
+	t.check(ws.who_page.warning.visible and ws.who_page.warning.text.contains("Order"), "a policy that asks about what it sets itself says it cannot be in force for it", ws.who_page.warning.text)
+	_press(ed, ws.who_page.conditions[0]["drop"])
+	t.check(limit.target["when"].is_empty() and not ws.who_page.warning.visible, "the condition taken away with its x: for everybody, and no warning")
 
-	# One more condition, and away again.
-	box = ws.rules.rules[above]
-	_press(ed, box["add_condition"])
-	t.check((soldier.rules[0]["when"] as Dictionary).size() == 2, "+ Condition adds one that must also hold", str(soldier.rules[0]["when"]))
-	box = ws.rules.rules[above]
-	t.check((box["conditions"] as Array).size() == 2 and not (box["conditions"][1]["drop"] as Button).disabled, "each has an x")
-	_press(ed, box["conditions"][1]["drop"])
-	box = ws.rules.rules[above]
-	t.check((soldier.rules[0]["when"] as Dictionary).size() == 1 and (box["conditions"][0]["drop"] as Button).disabled
-		and (box["conditions"][0]["drop"] as Button).is_visible_in_tree(), "taken away; the last one's x is grayed out")
 
-	# A rule the wrong way round says so.
-	_press(ed, ws.rules.add_rule)
-	box = ws.rules.rules[above + 1]
-	t.check(not (box["warning"] as Label).visible, "a rule that can see what it asks about has no warning")
-	t.check(_choose(ed, box["conditions"][0]["aspect"], "mask"), "its condition put on the mask, which is rolled after facial hair")
-	box = ws.rules.rules[above + 1]
-	t.check((box["warning"] as Label).visible and (box["warning"] as Label).text.contains("Order"), "it says it is the wrong way round",
-		(box["warning"] as Label).text)
-	_press(ed, box["remove"])
-	t.check(soldier.rules.size() == 1 and ws.rules.rules.size() == above + 1, "Remove takes the rule out")
-	ed.undo()
-	t.check(ed.game_file.archetype("soldier").rules.size() == 2, "and Ctrl+Z brings it back")
+## The owner's three examples (2026-12): everybody in a job wears a piece, in their region's colors; a job split between
+## three outfits; the men of a job in one thing and the women in another. Made from the start file with the pointer.
+static func _examples(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("archetypes tab: the owner's three examples, made by hand")
+	TestEditor._fresh(ed)
+	var w := ed.game_file
+	# Two palettes that are two regions' colors, as the Clothes tab would make them.
+	for id in ["tunic", "skirt"]:
+		for region in ["North", "South"]:
+			w.item(id).palettes[region] = (w.item(id).palettes[w.item(id).first_palette()] as Dictionary).duplicate(true)
+	ed.show_tab("Archetypes")
+	var ws := ed.archetypes
+	TestEditor._lay_out(ws)
+	_click_page(ed, ws, ArchetypesWorkspace.FACTS)
+	for name in ["North", "South"]:
+		_new_fact(ed, ws, "region", name)
+	_new_fact(ed, ws, "city", "Frostport")
+	_new_fact(ed, ws, "city", "Sunhaven")
+	t.check(_choose(ed, ws.facts_page.boxes["city"]["values"]["sunhaven"]["in"], "south"), "Sunhaven is put in the South")
+	for name in ["Miner", "Cook", "Guard"]:
+		_new_fact(ed, ws, "job", name)
+	t.check(PersonRoll.values_of(w.facts, "job") == ["miner", "cook", "guard"] and PersonRoll.values_of(w.facts, "region") == ["north", "south"]
+		and w.facts[1]["values"][1] == {"id": "sunhaven", "name": "Sunhaven", "common": 4, "in": "south"}, "regions, cities and jobs are made by typing their names", str(w.facts))
+
+	# 1. Every miner in a tunic; and their region's colors.
+	_new_policy(ed, ws, "Miner uniform")
+	_click_page(ed, ws, ArchetypesWorkspace.WHO)
+	_tick_fact(ed, ws, "job", "miner")
+	_click_page(ed, ws, ArchetypesWorkspace.KIT)
+	_press(ed, ws.kit.add_slot)
+	var names := range(ws.kit.slots_menu.item_count).map(func(i: int) -> String: return ws.kit.slots_menu.get_item_text(i))
+	t.check(names[0] == "New slot" and names.has("clothes, in place of Villager clothes") and _pick_step(ed, ws.kit.slots_menu, names.find("clothes, in place of Villager clothes")),
+		"+ Slot offers the villagers' clothes, to put a uniform in their place", str(names))
+	_add_item(ed, ws, "clothes", 0, "tunic")
+	for region in ["North", "South"]:
+		_new_policy(ed, ws, "%s colors" % region)
+		_click_page(ed, ws, ArchetypesWorkspace.WHO)
+		_tick_fact(ed, ws, "region", region.to_lower())
+		_click_page(ed, ws, ArchetypesWorkspace.KIT)
+		_press(ed, ws.kit.palette_chips[region])
+	var right := 0
+	for n in range(1, 201):
+		var city: String = ["frostport", "sunhaven"][n % 2]
+		for entry in w.roll("villager", n, {"job": "miner", "city": city}).worn:
+			right += 1 if entry == {"item": "tunic", "palette": ["North", "South"][n % 2]} else 0
+	t.check(right == 200, "every one of 200 miners wears the tunic, in the colors of their city's region", str(right))
+
+	# 2. Cooks split between three.
+	_new_policy(ed, ws, "Cook outfits")
+	_click_page(ed, ws, ArchetypesWorkspace.WHO)
+	_tick_fact(ed, ws, "job", "cook")
+	_click_page(ed, ws, ArchetypesWorkspace.KIT)
+	_press(ed, ws.kit.add_slot)
+	_pick_slot(ed, ws, "clothes")
+	var kept: Array = w.policy("no_skirts").limits[0]["items"]  # (a skirt would come up less: men are kept from them by another policy)
+	var three: Array = w.item_ids_by_draw_order(GarmentItem.CLOTHES).filter(func(id: String) -> bool: return not kept.has(id)).slice(0, 3)
+	for i in 3:
+		if i > 0:
+			_press(ed, _slot(ws, "clothes")["add_choice"])
+		_add_item(ed, ws, "clothes", i, three[i])
+	var split := {}
+	for n in range(1, 601):
+		var came: Array = PersonRoll.roll(w, "villager", n, {"job": "cook"})["why"]["kit:clothes"]["came"]
+		split[came[0]["item"]] = int(split.get(came[0]["item"], 0)) + 1
+	t.check(split.size() == 3 and split.values().min() > 150 and split.values().max() < 250 and not split.has(""), "cooks are split between three outfits, a third each", str(split))
+
+	# 3. Guards: the men in one thing, the women in another.
+	for spec in [["Guard men", 50, 100, "trousers"], ["Guard women", 0, 50, "skirt"]]:
+		var p := _new_policy(ed, ws, spec[0])
+		_click_page(ed, ws, ArchetypesWorkspace.WHO)
+		_tick_fact(ed, ws, "job", "guard")
+		_press(ed, ws.who_page.add_condition)
+		_choose(ed, ws.who_page.conditions[0]["aspect"], "body_type")
+		if spec[1] > 0:
+			_drag_handle(ed, ws.who_page.conditions[0]["bar"], 50, 100)
+			_drag_handle(ed, ws.who_page.conditions[0]["bar"], 0, 50)
+		t.check(p.target == {"facts": {"job": ["guard"]}, "when": {"body_type": {"from": spec[1], "to": spec[2]}}}, "%s: for guards of body type %d to %d" % spec.slice(0, 3), str(p.target))
+		_click_page(ed, ws, ArchetypesWorkspace.KIT)
+		_press(ed, ws.kit.add_slot)
+		_pick_slot(ed, ws, "clothes")
+		_add_item(ed, ws, "clothes", 0, spec[3])
+	var wrong := 0
+	for n in range(1, 201):
+		var rolled := PersonRoll.roll(w, "villager", n, {"job": "guard"})
+		var item: String = rolled["why"]["kit:clothes"]["came"][0]["item"]
+		wrong += 0 if item == ("skirt" if rolled["who"].body_type <= 50 else "trousers") else 1
+	t.check(wrong == 0, "every man among 200 guards wears the one, every woman the other", "%d wrong" % wrong)
+
+	# As: the people of a job and a city, and why one of them came out so.
+	t.check(_choose(ed, ws.as_picks["city"], "sunhaven") and ws.given == {"city": "sunhaven", "region": "south"}, "As: Sunhaven picked in the bar, and the South goes with it", str(ws.given))
+	t.check(_choose(ed, ws.as_picks["job"], "miner") and ws.rolls.all(func(one: Dictionary) -> bool: return one["facts"] == {"region": "south", "city": "sunhaven", "job": "miner"})
+		and ws.people.all(func(who: CharacterDef) -> bool: return who.worn.has({"item": "tunic", "palette": "South"})), "and Miner: eight miners of Sunhaven stand there in its colors")
+	_click_at(ed, _person_point(ws, 3))
+	t.check(ws.chosen == 3 and ws.section() == ArchetypesWorkspace.WHY and ws.why_page.head.text == "Villager 4" and ed._status.text.contains("Miner"), "a click on one of them shows why it came out so", ws.why_page.head.text)
+	var line: Dictionary = ws.why_page.lines.get("kit:clothes", {})
+	t.check(not line.is_empty() and line["came"].text == "%s in South (South colors)" % w.item("tunic").name and line["by"].text == "Miner uniform",
+		"their clothes: what, in whose colors, by which policy", line["came"].text if not line.is_empty() else "")
+	_press(ed, line["by"])
+	t.check(ws.policy_id == "miner_uniform" and ws.section() == ArchetypesWorkspace.KIT, "a press on the policy goes to it, on the page that sets it")
+	_choose(ed, ws.as_picks["region"], "north")
+	t.check(ws.given == {"region": "north", "job": "miner"}, "another region picked: the city, which is not in it, is any again", str(ws.given))
 	ed.show_tab("Clothes")
+	ed.show_tab("Archetypes")
+	t.check(ws.given == {"region": "north", "job": "miner"}, "and after a visit to another tab it is as it was")
+	var back := GameFile.from_json(JSON.parse_string(JSON.stringify(w.to_json())))
+	t.check(back.roll("villager", 4, {"job": "miner", "region": "north"}).same_as(w.roll("villager", 4, {"job": "miner", "region": "north"})), "saved and read back, they are the same people")
+	TestEditor._fresh(ed)
 
 
 ## An edit elsewhere builds again only the people it touches: an item nobody wears changed, nobody; an item some wear
@@ -1010,7 +967,6 @@ static func _kept_figures(t: TestReport, ed: CharacterEditor) -> void:
 	ed.show_tab("Archetypes")
 	var ws := ed.archetypes
 	var w := ed.game_file
-	_click_group(ed, ws, "villager")
 	var before: Array = []
 	for rig in ws.view.crowd:
 		before.append(rig.figure)

@@ -87,6 +87,8 @@ func _hair_parts() -> Dictionary:
 		styles.append({"name": name, "chosen": chosen, "built": HairSettings.clean(chosen)})
 	return {"areas": HairSettings.AREAS, "keys": HairSettings.KEYS, "lengths": HairSettings.LENGTHS,
 		"steps": HairSettings.STEPS, "stands": HairSettings.STANDS, "fronts": HairSettings.FRONTS,
+		"locks": HairSettings.LOCKS, "lock_head": LowpolyHair.LOCK_HEAD, "lock_rows": LowpolyHair.LOCK_ROWS,
+		"lock": [LowpolyHair.LOCK_U, LowpolyHair.LOCK_CLEAR, LowpolyHair.LOCK_BACK],
 		"backs": HairSettings.BACKS, "hangs": HairSettings.HANGS, "on_top": HairSettings.ON_TOP,
 		"draw_order": HairSettings.DRAW_ORDER, "owner": HairSettings.OWNER, "default_tie": HairSettings.DEFAULT_TIE,
 		"own_shapes": HairSettings.OWN_SHAPES, "start_style": HairSettings.START_STYLE, "styles": styles,
