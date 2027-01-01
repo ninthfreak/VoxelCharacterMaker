@@ -196,6 +196,7 @@ extends RefCounted
 ##  69  Policies, archetypes and facts are in a file of their own, "people.json" (owner, 2027-01; SharedPeople), no longer in "game.json":
 ##      the game saves them too. An older file has them in "game.json", and they are read from there.
 ##  70  Something worn may be open "to_hem", unzipped, and so may an open front (owner, 2027-01; ClothWear, LowpolyFront).
+##      In a policy each garment is open or closed on its own, "open.<its id>"; the one "open" for all of 67 is no longer read (no file had it).
 ##      Nothing to change in an older file.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.

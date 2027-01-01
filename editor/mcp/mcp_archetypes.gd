@@ -109,6 +109,10 @@ func reference_topic() -> Dictionary:
 		if not thing.get("child", true):                     # the roll gives a child none of these
 			entry["is"] = String(entry["is"]) + " A child gets none, whatever is said."
 		aspects.append(entry)
+	aspects.append({"aspect": ClothWear.ASPECT + "<a garment's id>", "is": "How that one garment is worn, if it has a 'closing' (a zip or buttons) over the chest: "
+		+ "open.uniform_jacket says nothing of the shirt under it. 'to_hem' is unzipped, the two sides hanging apart (not for what has legs). 'as_made' is "
+		+ "as the garment is, whatever an outfit says. Settled last, after the kit; no target can ask about it.",
+		"a_choice_is": "one of the words", "words": [ClothWear.AS_MADE_CHOICE] + Array(ClothWear.WAYS)})
 	var places: Array = [Archetype.WORN]
 	places.append_array(Archetype.PLACES.keys())
 	return McpTools.answer(McpTools.as_json({
@@ -157,7 +161,7 @@ func reference_topic() -> Dictionary:
 			"what_is_held": "right_hand_id and the like: a list of held item ids. Only a policy of kit or of symbols can ask it, and a kit "
 				+ "sees only the slots filled before.",
 			"order": "A target sees only what is settled before the thing the policy sets: facts, then aspects_in_the_order_rolled, then "
-				+ "the kit, then the symbols on what is worn (symbol.back and the like) and whether it is open or closed (open).",
+				+ "the kit, then the symbols on what is worn (symbol.back and the like) and whether each garment is open or closed (open.<id>).",
 		},
 		"limit_forms": {
 			"never": "{\"aspect\": name, \"not\": [choices]}: these choices are never chosen",
@@ -296,10 +300,22 @@ func _check_choice(aspect: String, value: Variant, fields: Dictionary, where: St
 		", or a set of its values" if not keys.is_empty() else ""])
 
 
+## Whether an aspect is about a garment that opens, or about none.
+func _check_garment(aspect: String, where: String, out: Array[String]) -> bool:
+	var id := ClothWear.item_of(aspect)
+	if id.is_empty() or ClothWear.ever(_w().item(id)):
+		return true
+	out.append("%s: %s: %s." % [where, aspect, "'%s' has no zip or buttons over the chest (set_item's 'closing' gives it one)" % id if _w().item(id) != null
+		else "there is no item '%s' (list_game has them)" % id])
+	return false
+
+
 ## What an aspect can be: a range (for a number), or a list of [choice, how common].
 func _check_spec(aspect: String, spec: Variant, fields: Dictionary, where: String, out: Array[String]) -> void:
 	if not Catalog.has(aspect):
-		out.append("%s: '%s' is no aspect of a person. The aspects are: %s." % [where, aspect, McpTools._quote(Catalog.ids())])
+		out.append("%s: '%s' is no aspect of a person. The aspects are: %s." % [where, aspect, McpTools._quote(Catalog.ids(_w()))])
+		return
+	if not _check_garment(aspect, where, out):
 		return
 	if spec is Dictionary:
 		if not Catalog.is_number(aspect):
@@ -443,8 +459,8 @@ func _check_limits(limits: Variant, fields: Dictionary, about: Array, out: Array
 			var aspect: Variant = limit.get("aspect")
 			if not (aspect is String) or not Catalog.has(aspect) or Catalog.is_number(aspect):
 				out.append("%s: '%s' needs 'aspect': one of %s (a number is set in people)." % [where, form, McpTools._quote(
-					Catalog.ids().filter(func(a: String) -> bool: return not Catalog.is_number(a)))])
-			else:
+					Catalog.ids(_w()).filter(func(a: String) -> bool: return not Catalog.is_number(a)))])
+			elif _check_garment(aspect, where, out):
 				about.append(aspect)
 				for choice in limit[form]:
 					_check_choice(aspect, choice, fields, "%s, %s" % [where, form], out)
@@ -875,10 +891,9 @@ func roll_archetype(args: Dictionary) -> Dictionary:
 			var on := ClothSymbols.worn_with(w, who, place)
 			if not on.is_empty():
 				_count(tally, ClothSymbols.ASPECT + place, ClothSymbols.clean(on[0].get("symbols")).get(place, ClothSymbols.NONE))
-		var opens := ClothWear.worn_with(w, who)
-		if not opens.is_empty():
-			var way := ClothWear.clean(opens[0].get("open"))
-			_count(tally, ClothWear.ASPECT, way if not way.is_empty() else ClothWear.AS_MADE_CHOICE)
+		for e: Dictionary in who.worn.filter(func(one: Dictionary) -> bool: return ClothWear.can(w.worn_item(one))):
+			var way := ClothWear.clean(e.get("open"))
+			_count(tally, ClothWear.ASPECT + e["item"], way if not way.is_empty() else ClothWear.AS_MADE_CHOICE)
 		for place in Archetype.PLACES:
 			var item_id := String(who.get(String(Archetype.PLACES[place][0])))
 			_count(tally, String(place), item_id if w.item(item_id) != null else "nothing")

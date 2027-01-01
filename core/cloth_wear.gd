@@ -14,8 +14,9 @@ const CLOSED := "closed"
 const HEM := "to_hem"
 const WAYS: Array[String] = [CLOSED, "to_chest", "to_belly", "to_waist", HEM]
 const WORDS := {AS_MADE: "As made", CLOSED: "Closed", "to_chest": "Open to the chest", "to_belly": "Open to the belly", "to_waist": "Open to the waist", HEM: "Unzipped"}
-## What a policy sets (Catalog).
-const ASPECT := "open"
+## What a policy sets (Catalog): each garment's on its own (owner, 2027-01: "Every piece of clothing should have its own options for
+## how it's worn"), "open." and the garment's id: a jacket worn open says nothing of the shirt under it.
+const ASPECT := "open."
 ## The region a garment must cover to have something to open.
 const ON := "upper_chest.L.F"
 ## What one that is also trousers covers (coveralls): its front stops at the crotch, so it has no two sides to hang apart.
@@ -56,17 +57,27 @@ static func way_of(it: GarmentItem, chosen: Variant) -> String:
 	return way if can_be(it, way) else "to_waist"
 
 
-## What somebody wears that can be opened and closed, as worn entries.
-static func worn_with(game: GameFile, c: CharacterDef) -> Array:
-	return c.worn.filter(func(e: Dictionary) -> bool: return can(game.worn_item(e)))
+## The garment a policy's setting is about; "" if it is no such setting.
+static func item_of(aspect: String) -> String:
+	return aspect.trim_prefix(ASPECT) if aspect.begins_with(ASPECT) else ""
 
 
-## Open or close everything somebody wears that can be.
-static func give(game: GameFile, c: CharacterDef, way: String) -> void:
-	for e: Dictionary in worn_with(game, c):
-		e.erase("open")
-		if not clean(way).is_empty():
-			e["open"] = way
+## The ways a garment can be worn in any of its versions, as a policy's words: as made first.
+static func ways_of(it: GarmentItem) -> Array:
+	var out: Array = [AS_MADE_CHOICE]
+	if it != null:
+		out.append_array(WAYS.filter(func(way: String) -> bool:
+			return it.version_names().any(func(name: String) -> bool: return can_be(it.in_version(name), way))))
+	return out
+
+
+## Open or close one thing somebody wears.
+static func give(c: CharacterDef, item_id: String, way: String) -> void:
+	for e: Dictionary in c.worn:
+		if e["item"] == item_id:
+			e.erase("open")
+			if not clean(way).is_empty():
+				e["open"] = way
 
 
 ## The garment's special shapes worn that way, [{"type", "params"}]: its own (not copies: not to be changed) where it is as made.

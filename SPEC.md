@@ -1406,9 +1406,11 @@ fully zipped up or partially open." Split by whose the choice is, so that polici
   - **Unzipped** is a depth of the open front, `to_hem` (owner, 2027-01: "add unzipped"): no V, but one opening from the neck to the hem, the two sides
     hanging 2.1 units from the middle (`HEM_APART`), whatever the cutaway; a skirt on the item parts as far. It has a Python twin (`lowpoly/front.py`).
     What has legs (coveralls) opens to the waist at most: its Worn page grays the choice out, and a policy's `to_hem` is worn as `to_waist`.
-  - Chosen on the Clothes tab's Worn page ("Worn"). An outfit keeps it. In a policy, `"open": [["closed", 4], ["to_chest", 1]]` (Kit page, "Open or
-    closed"): rolled once a person, for everything worn that can be, after the kit, over an outfit's own; `as_made` undoes an outfit's.
-  - In the game: `GameCharacter.wear_open(way, item, later)`, and `put_on(..., open)`; left out, it stays as it was.
+  - Chosen on the Clothes tab's Worn page ("Worn"). An outfit keeps it. In a policy, each garment has its own, by its id: `"open.uniform_jacket": [["closed", 4], ["to_hem", 1]]`
+    (owner, 2027-01: "Every piece of clothing should have its own options for how it's worn"; until then one setting was for all they wore, so a jacket worn
+    open had the shirt under it open too). Each is rolled on its own and won on its own, after the kit, over an outfit's; `as_made` undoes an outfit's. The
+    Kit page has a row for each garment of the kit that opens; a limit can be about one. A garment deleted takes its settings along.
+  - In the game: `GameCharacter.wear_open(way, item, later)`, always about one garment, and `put_on(..., open)`; left out, it stays as it was.
 - **How it is made is the garment's. Built** (`GarmentItem.versions`; file version 68): a short list of versions on an item, each its own front and pockets, the same
   cloth and palettes. A different shape (short sleeves) is another item.
   - In the file: the item's own `closing` and `pockets` are its first version, named by `"version"`; the others are `"versions": {"buttons": {"closing": "buttons",

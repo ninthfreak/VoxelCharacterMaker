@@ -7630,4 +7630,5 @@ SPEC.md 7.7d. An open front's new depth, `to_hem` (`lowpoly/front.py`, `core/low
 - Why: open to the waist, a V still meets at the belt, and on a body with a bust it pinches to a slit below it. A straight-sided opening does neither.
 - Looked at on slim, average and heavy bodies of both types: a waist-length jacket with a zip and with buttons, and a hip-length one.
 - Left: a V to the belly or the waist still pinches below a bust.
-- Left: a policy's "Open or closed" goes for everything worn that opens, so a jacket worn open has the shirt under it open as well.
+- A policy's "Open or closed" went for everything worn that opens, so a jacket worn open had the shirt under it open as well. Now each garment has its
+  own setting, "open.<its id>" (`Catalog.entry` makes the entry when asked): rolled, won and limited on its own.
