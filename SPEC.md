@@ -1808,9 +1808,14 @@ editor** (settings in the game file, export), then **an icon roster** from PNGs;
   tray and folding back to the carriage; rivets and seam straps on the frame. The carriage is drawn no nearer an
   end than 6.4 cm, inside the end caps, so where it is drawn and the column it acts on differ by up to two columns
   at the ends (behind the board). Colors by name (`FRAME_COLOR` and the rest in `sweep_sign.gd`). The origin is the middle of
-  the floor of the first block (the viewer's left), the face at the block's front (Godot -z), further blocks toward
+  the floor of the first block (the viewer's left), the sign looking toward Godot -z, further blocks toward
   -x, a meter each. The face is 0.9 of the block's height, so a column is 1/ppb m wide and a row 0.9/ppb m tall;
   the tiles are square, so the gaps between columns are a little wider than between rows.
+- **It hangs on a wall** (owner, 2027-01: "it needs to sit at the back side of the blockspace so it can actually be mounted on
+  a wall"): a sign stands at the back of its block, `SweepSign.DEPTH` (42.6 cm) deep, the straps and rivets on its back touching
+  the block behind. The back stays open, so the mechanism shows through a window or on poles. The static sign does the same
+  (`StaticSign.DEPTH`, 12 cm). A game's collider is that deep, at the back of the block. Until then both hung at the
+  front of their block, with most of a meter of air behind them.
 - **Joining**: blocks side by side with the same facing and height join into one sign with one carriage, up to
   `max_merge` (16) blocks; never upward. `join(right)` takes in the sign at this one's right end (each part keeps
   what it shows; the joined sign's carriage is parked and runs to each part's newest content). `split_at(block)`:
@@ -1902,8 +1907,8 @@ in three steps: the sign, the icons in the game file with the export, and a page
   `runtime/sign_icons.gd` (SignIcons), `runtime/sign_paint.gdshader`, and `runtime/sweep_icons.gd` for the slots.
   Placing, joining and splitting in the world are the game's (`join`, `split_at`).
 - **One block is a whole sign**, the same outline as the sweep board's face so the two line up: a board 0.9 of the
-  block tall at the block's front (Godot -z, the face at z -0.44), a frame band above and below and a cap at each
-  end standing to the block's front, and two battens across the back. The face is all slots; the board's back and
+  block tall at the back of the block (7.11, "It hangs on a wall"; the face at `FACE_Z`), a frame band above and below and a cap at
+  each end standing proud of the face, and two battens across the back. The face is all slots; the board's back and
   the frame are warm grays (`BACKING_COLOR`, `FRAME_COLOR`). The origin and the way further blocks go are the
   sweep board's.
 - **Slots** are the sweep board's: small (two rows of two a block, numbered along the top row across the whole

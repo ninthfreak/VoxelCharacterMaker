@@ -26,6 +26,7 @@ static func run(t: TestReport) -> void:
 	_default(t)
 	_sounds(t)
 	_pointing(t)
+	_on_a_wall(t)
 	_game_file(t)
 	_roster(t)
 	_set_icon(t)
@@ -347,6 +348,48 @@ static func _sounds(t: TestReport) -> void:
 	_finish(mute)
 	t.check(mute.sound() == null and mute.shown == content, "sound: off, the sign works the same")
 	mute.free()
+
+
+## Front to back, the meshes a sign draws (its MultiMeshes lie inside them), in the sign's own space: x the nearest to
+## the front, y the farthest back.
+static func reach(s: Node3D) -> Vector2:
+	var out := Vector2(INF, -INF)
+	for node: MeshInstance3D in s.find_children("*", "MeshInstance3D", true, false):
+		var into := Transform3D.IDENTITY
+		var up: Node = node
+		while up != s:
+			into = (up as Node3D).transform * into
+			up = up.get_parent()
+		for point in node.mesh.get_faces():
+			var z := (into * point).z
+			out = Vector2(minf(out.x, z), maxf(out.y, z))
+	return out
+
+
+## It hangs on a wall (owner, 2027-01): its back is the back of its block, and nothing goes through it.
+static func _on_a_wall(t: TestReport) -> void:
+	t.group("sweep board: at the back of its block")
+	var is_there := func(s: Node3D, depth: float) -> bool:
+		return reach(s).is_equal_approx(Vector2(0.5 - depth, 0.5))
+	for park in ["right", "left"]:
+		var s := SweepSign.make(2, {"sound": false, "park_side": park})
+		var was: bool = is_there.call(s, SweepSign.DEPTH)
+		s.set_content(_columns(s, [0, 20]))
+		s.advance(0.4)
+		t.check(was and is_there.call(s, SweepSign.DEPTH), "parked %s: from the front of its frame to the wall, at rest and under way" % park,
+			str(reach(s)))
+		_finish(s)
+		var more := SweepSign.make(1, {"sound": false, "park_side": park})
+		var joined := s.join(more)
+		var rest := s.split_at(1)
+		t.check(joined and is_there.call(s, SweepSign.DEPTH) and is_there.call(rest, SweepSign.DEPTH) and is_equal_approx(rest.position.z, s.position.z),
+			"and so when joined and split")
+		for each: Node in [s, more, rest]:
+			each.free()
+	for long in [1, 3]:
+		var sign := StaticSign.make(long)
+		t.check(is_there.call(sign, StaticSign.DEPTH), "a static sign %d long too" % long, str(reach(sign)))
+		sign.free()
 
 
 ## Which pixel a point of the face is (a click on the sign), and which icon slot holds a pixel.
