@@ -6,16 +6,17 @@ can on its own -- the handshake, and the list of tools, from editor/mcp/tools.js
 too) -- and passes each tool call to the editor, which listens on this computer only (127.0.0.1), on the port in
 tools.json or CHARACTER_MAKER_PORT. With the editor closed, a tool call says so, and Claude can tell the person.
 
-Python 3.8 or newer, and nothing to install. In Claude Desktop's settings (Developer, Edit Config), add:
+Python 3.8 or newer, and nothing to install. Once, to add it to Claude Desktop (then quit Claude Desktop fully and
+start it again):
 
-    {"mcpServers": {"character-maker": {"command": "python3",
-                                        "args": ["/full/path/to/VoxelCharacterMaker/tools/mcp_bridge.py"]}}}
+    python3 tools/mcp_bridge.py --setup
 
-and restart Claude Desktop. Claude Code: claude mcp add character-maker -- python3 /full/path/to/tools/mcp_bridge.py
+Claude Code: claude mcp add character-maker -- python3 /full/path/to/tools/mcp_bridge.py
 """
 
 import json
 import os
+import shutil
 import socket
 import sys
 
@@ -23,6 +24,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.join(HERE, "..", "editor", "mcp", "tools.json")
 # How long a tool call may take in the editor (a picture is a frame or two; a big save, a moment).
 TIMEOUT = 120.0
+NAME = "character-maker"                             # what Claude calls the editor
+NEW = "2026-07-28"                                   # this version of MCP has no handshake: each request says its version
+OLD = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]   # those that begin with "initialize"
+VERSION_KEY = "io.modelcontextprotocol/protocolVersion"
+FRESH = {"resultType": "complete", "ttlMs": 0, "cacheScope": "private"}   # what NEW wants said; older ones skip it
 CLOSED = ("The Character Maker editor is not open (nothing is listening on port {port}). "
           "Start the editor, or ask the person to, then try again.")
 
@@ -84,7 +90,7 @@ class Editor:
                         raise ConnectionError("the editor closed the connection")
                     reply = json.loads(raw.decode("utf-8"))
                     if reply.get("id") == wanted:
-                        return {"content": reply.get("content", []), "isError": bool(reply.get("isError", False))}
+                        return {"resultType": "complete", "content": reply.get("content", []), "isError": bool(reply.get("isError", False))}
             except ConnectionRefusedError:
                 self.close()
                 return error_result(CLOSED.format(port=self.port))
@@ -98,7 +104,7 @@ class Editor:
 
 
 def error_result(text):
-    return {"content": [{"type": "text", "text": text}], "isError": True}
+    return {"resultType": "complete", "content": [{"type": "text", "text": text}], "isError": True}
 
 
 def handle(message, spec, editor):
@@ -108,20 +114,23 @@ def handle(message, spec, editor):
         return None                                  # notifications/initialized, cancelled, ...; or a stray reply
     mid = message["id"]
     params = message.get("params") or {}
+    server = dict(spec.get("server", {}))
+    about = {"capabilities": {"tools": {"listChanged": False}}, "instructions": spec.get("instructions", "")}
     if method == "initialize":
-        # Only tools, with text and pictures in their results: unchanged in every version of MCP so far, so the
-        # version the client asks for is answered as it is.
-        server = dict(spec.get("server", {}))
-        return {"jsonrpc": "2.0", "id": mid, "result": {
-            "protocolVersion": params.get("protocolVersion", "2025-06-18"),
-            "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": server,
-            "instructions": spec.get("instructions", ""),
-        }}
+        wanted = params.get("protocolVersion")
+        return {"jsonrpc": "2.0", "id": mid, "result": dict(
+            about, protocolVersion=wanted if wanted in OLD else OLD[0], serverInfo=server)}
+    version = (params.get("_meta") or {}).get(VERSION_KEY)
+    if version and version != NEW and version not in OLD:
+        return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32022, "message": "Unsupported protocol version",
+                                                       "data": {"supported": [NEW], "requested": version}}}
+    if method == "server/discover":
+        return {"jsonrpc": "2.0", "id": mid, "result": dict(
+            about, supportedVersions=[NEW], _meta={"io.modelcontextprotocol/serverInfo": server}, **FRESH)}
     if method == "ping":
         return {"jsonrpc": "2.0", "id": mid, "result": {}}
     if method == "tools/list":
-        return {"jsonrpc": "2.0", "id": mid, "result": {"tools": spec.get("tools", [])}}
+        return {"jsonrpc": "2.0", "id": mid, "result": dict(FRESH, tools=spec.get("tools", []))}
     if method == "tools/call":
         name = params.get("name", "")
         arguments = params.get("arguments") or {}
@@ -159,5 +168,49 @@ def main():
     editor.close()
 
 
+def config_path():
+    """Claude Desktop's list of servers."""
+    if sys.platform == "darwin":
+        folder = os.path.expanduser("~/Library/Application Support/Claude")
+    elif os.name == "nt":
+        folder = os.path.join(os.environ["APPDATA"], "Claude")
+    else:
+        folder = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "Claude")
+    return os.path.join(folder, "claude_desktop_config.json")
+
+
+def setup():
+    """Add the editor to Claude Desktop's list of servers, keeping everything else that is there."""
+    path = config_path()
+    folder = os.path.dirname(path)
+    config = {}
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8-sig") as f:
+                text = f.read()
+            config = json.loads(text) if text.strip() else {}
+            servers = config.setdefault("mcpServers", {})
+            entry = dict(servers.get(NAME) or {})          # a port set by hand in its "env" stays
+        except (ValueError, AttributeError, TypeError):
+            sys.exit("Nothing was changed: %s is not in order. Mend it first." % path)
+    else:
+        if not os.path.isdir(folder):
+            print("Note: there is no %s yet. Is Claude Desktop installed, and was it started once?" % folder)
+        servers = config.setdefault("mcpServers", {})
+        entry = {}
+    before = dict(entry)
+    entry.update(command=sys.executable, args=[os.path.abspath(__file__)])
+    if entry == before:
+        print("%s is already in %s. Nothing was changed." % (NAME, path))
+        return
+    servers[NAME] = entry
+    os.makedirs(folder, exist_ok=True)
+    if os.path.exists(path):
+        shutil.copyfile(path, path + ".before-" + NAME)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(config, f, indent=2, ensure_ascii=False)
+    print("Added %s to %s\nNow quit Claude Desktop completely and start it again." % (NAME, path))
+
+
 if __name__ == "__main__":
-    main()
+    setup() if "--setup" in sys.argv[1:] else main()
