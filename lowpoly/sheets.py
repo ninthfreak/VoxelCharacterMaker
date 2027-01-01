@@ -1509,6 +1509,9 @@ def sheet_hair():
     tl = [tile(dict(short, hair_front=f), *v) for f in hp.FRONTS for v in (front, turned)]
     rows.append(("3. The front: bangs", "the top's hair brought down over the forehead to an edge of its own. They need hair on top that stands off the head (short or longer).",
                  band(tl, [x for f in hp.FRONTS for x in (f, "turned")], gap_after=(1, 3, 5))))
+    tl = [tile(dict(full, hair_front="parted", hair_back="long", hair_locks=k), *v) for k in hp.LOCKS for v in (front, turned)]
+    rows.append(("3b. Beside the face: locks", "one on each side, in front of the ear: to the chin, the shoulder or the chest, where they lie in front of what is worn. They need hair on top, as bangs do.",
+                 band(tl, [x for k in hp.LOCKS for x in (k, "turned")], gap_after=(1, 3))))
     tl = [tile(dict(full, hair_front="straight", hair_back=k), *v) for k in hp.BACKS for v in (side, behind)]
     rows.append(("4. Behind: a bob, shoulder length, long, a ponytail, a bun",
                  "a bob covers the ears; shoulder length and long hair hang from behind the ears, clear of the back and of what is worn. Under hair that hangs the sides and the back are long, whatever the cut says.",

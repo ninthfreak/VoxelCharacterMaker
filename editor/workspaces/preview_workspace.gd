@@ -175,7 +175,7 @@ const WORDS := {"body_id": "body", "head_shape": "head", "skin_tone": "skin tone
 	"eye_color": "eye color", "eye_size": "eye size", "long_lashes": "eyelashes", "ears": "ears", "age_lines": "age lines", "muscle": "muscle lines", "eye_set_id": "eyes",
 	"eye_palette": "eye colors", "brow_hair": "brows", "lids": "eyelids", "mouth": "mouth", "cut_top": "hair length on top",
 	"cut_sides": "hair length on the sides", "cut_back": "hair length at the back", "cut_nape": "hair length at the nape",
-	"hair_front": "bangs", "hair_back": "hair behind", "hair_on_top": "spikes or crest", "hair_tie": "hair tie color",
+	"hair_front": "bangs", "hair_locks": "face locks", "hair_back": "hair behind", "hair_on_top": "spikes or crest", "hair_tie": "hair tie color",
 	"mustache": "mustache", "mustache_shape": "mustache shape", "beard_hang": "beard length", "beard_tip": "beard tip", "sideburns": "sideburns", "goatee": "goatee",
 	"cheeks": "cheeks", "accessory_id": "face accessory", "accessory_palette": "face accessory colors", "right_hand_id": "right hand",
 	"right_hand_palette": "right hand colors", "left_hand_id": "left hand", "left_hand_palette": "left hand colors",
@@ -291,7 +291,7 @@ func _build() -> void:
 	note(face, "The cut: how long the hair is on each part of the head.")
 	for key in HairSettings.KEYS:
 		if key == "hair_front":
-			note(face, "The parts: in front, behind, and on top of the head.")
+			note(face, "The parts: in front, beside the face, behind, and on top.")
 		var options: Array = HairSettings.CHOICES[key]
 		var hair_pick := picker(face, HairSettings.label(key), options,
 			options.map(func(o: String) -> String: return HairSettings.option_label(key, o)),
@@ -695,7 +695,7 @@ func _choose_all_facial(length: String) -> void:
 ## Choices that change what a menu offers (an eye set's colors; the hair's values, which gray out what no longer
 ## applies; a skin or a brow that is one of the game's colors, which is then an entry of its own): after these
 ## the menus are filled again; after any other, only the summary changes.
-const REFILLS: Array[String] = ["eye_set_id", "cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_back",
+const REFILLS: Array[String] = ["eye_set_id", "cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_locks", "hair_back",
 	"hair_on_top", "hair_tie", "accessory_id", "right_hand_id", "left_hand_id", "left_hip_id",
 	"right_hip_id", "back_id", "glasses", "glasses_lenses", "glasses_frame", "glasses_lens", "mask", "mask_color",
 	"mask_texture", "mask_palette",

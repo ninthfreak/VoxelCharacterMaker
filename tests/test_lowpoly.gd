@@ -602,6 +602,7 @@ static func _tail_in_the_rig(t: TestReport, library: LowpolyLibrary, game_file: 
 	# Shoulder-length and long hair: what of it follows the chest follows two bones of its own, under the chest.
 	for style in ["Long, parted", "Shoulder length"]:
 		req.hair = HairSettings.style_values(style)
+		req.hair["hair_locks"] = HairSettings.NONE             # the locks beside the face do not swing: they follow the chest
 		var g := LowpolyAssembler.assemble(library, req)
 		var on := {}
 		var chest_in_hair := false

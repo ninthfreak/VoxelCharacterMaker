@@ -377,8 +377,8 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   (`lowpoly/renders/beards_hanging.png`; `docs/NOTES.md` 4zzzu). A first mock-up that made a beard fuller instead
   (standing out further, spreading wider below the jaw and then narrowing) was rejected: "a bulging area in the
   middle, which looks wrong under any circumstances", and it still tapered.
-- **Hair is the character's own too: a cut, and three parts** (owner, 2026-12, after asking whether hair should
-  "be treated completely differently" and seeing mock-ups: "Go ahead and build it"; NOTES 4zzn). Seven values and a
+- **Hair is the character's own too: a cut, and four parts** (owner, 2026-12, after asking whether hair should
+  "be treated completely differently" and seeing mock-ups: "Go ahead and build it"; NOTES 4zzn). Eight values and a
   tie color on a saved character (`HairSettings`, `CharacterDef`), in its hair color:
   - **The cut**: how long the hair is on each of four areas of the scalp, **top** (above the hairline, over the
     crown), **sides** (from the temples back, above and behind the ears), **back** (down to the bottom of the ears)
@@ -388,6 +388,9 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
     balding head.
   - **Front**: bangs, the top's hair brought down over the forehead: straight, swept (longer on one side), parted
     or spiky. It needs hair on top that stands off the head (short or longer).
+  - **Face locks** (owner, 2026-12-31): a lock beside each side of the face, in front of the ear, to the chin, the
+    shoulder or the chest. They go with any front and any back, and need hair on top as bangs do. They hang clear of
+    what is worn, are left off under a raised hood, and do not swing.
   - **Behind**: a bob, shoulder length or long hair, which hang from the head and cover the sides and the back (the
     hair is long under them, whatever the cut says); or a ponytail (with a tie, in a color of the character's
     choosing) or a bun.
@@ -2344,8 +2347,8 @@ Features (roughly in priority order):
     (section 0). Eye sets and face accessories are a fixed handful that comes with the game file: chosen on the
     Character tab, not made. A session left on the Hair tab opens on the Character tab.
   - **Hair on the Character tab's Face & hair page**: Hair color, then Style (the stock styles; "(Custom)" when the
-    hair is no stock style), then a menu for each value: Top, Sides, Back, Nape; Front, Behind, On top; and Tie
-    color. A style chosen sets all of them as one undo step; any one changed after is one undo step. A menu that
+    hair is no stock style), then a menu for each value: Top, Sides, Back, Nape; Front, Face locks, Behind, On top; and
+    Tie color. A style chosen sets all of them as one undo step; any one changed after is one undo step. A menu that
     does not apply is grayed out where it stands and says why (Sides and Back under hair that hangs, where they show
     what is built: long; Front with no hair standing on top; Tie color without a ponytail), and so is an entry of a
     menu (Spikes with no hair standing on top). What was chosen is kept, and comes back when it applies again.

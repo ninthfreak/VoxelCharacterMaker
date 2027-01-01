@@ -168,7 +168,8 @@ items.)
   hair: a Style, one of 13 stock ones, which sets the menus under it, each of
   which can be changed after: Top, Sides, Back and Nape, each None, Stubble,
   Buzz, Short, Medium or Long; Front, the bangs: Straight, Swept, Parted or
-  Spiky; Behind: Bob, Shoulder length, Long hair, Ponytail or Bun; On top:
+  Spiky; Face locks: To the chin, To the shoulder or To the chest;
+  Behind: Bob, Shoulder length, Long hair, Ponytail or Bun; On top:
   Spikes or Crest; and Tie color, a ponytail's;
   face accessory, facial hair: Mustache, Sideburns, Goatee and Cheeks,
   each None, Stubble, Short, Medium or Long, and glasses: Round or Square,

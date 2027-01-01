@@ -3,7 +3,7 @@ class_name HairSettings
 extends RefCounted
 
 ## Hair is the character's own (owner, 2026-12), as facial hair is: a few values, with no hair item and nothing to
-## make. A character has seven values and a tie color (CharacterDef), and the low-poly figure builds them
+## make. A character has eight values and a tie color (CharacterDef), and the low-poly figure builds them
 ## (LowpolyHair): the cut, the front and a bob from the head's own polygons, what hangs and what stands on top on the
 ## dressed figure.
 ##
@@ -20,6 +20,8 @@ extends RefCounted
 ##               long      by two
 ##   hair_front  bangs: the top's hair brought down over the forehead (straight, swept, parted, spiky). It needs
 ##               hair on top that stands off the head: short or longer
+##   hair_locks  a lock beside each side of the face, in front of the ear, down to the chin, the shoulder or the chest.
+##               They need hair on top that stands off the head, as bangs do
 ##   hair_back   a bob, shoulder length or long hair, which hang from the head; a ponytail or a bun. Hair that hangs
 ##               covers the sides and the back: they are long under it, whatever the cut says
 ##   hair_on_top spikes (they need hair on top that stands off the head), or a crest along the middle of the head
@@ -31,7 +33,8 @@ extends RefCounted
 const NONE := "none"
 const AREAS: Array[String] = ["top", "sides", "back", "nape"]
 ## The values, as CharacterDef's fields are named.
-const KEYS: Array[String] = ["cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_back", "hair_on_top"]
+const KEYS: Array[String] = ["cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_locks", "hair_back",
+	"hair_on_top"]
 const CUT_KEYS: Array[String] = ["cut_top", "cut_sides", "cut_back", "cut_nape"]
 const LENGTHS: Array[String] = ["stubble", "buzz", "short", "medium", "long"]
 ## How far each length stands out, in steps of bulk.
@@ -39,6 +42,7 @@ const STEPS := {"stubble": 0.0, "buzz": 0.0, "short": 0.5, "medium": 1.0, "long"
 ## The lengths that stand off the head.
 const STANDS: Array[String] = ["short", "medium", "long"]
 const FRONTS: Array[String] = ["straight", "swept", "parted", "spiky"]
+const LOCKS: Array[String] = ["chin", "shoulder", "chest"]
 const BACKS: Array[String] = ["bob", "shoulder", "long", "ponytail", "bun"]
 ## The backs that hang from the head.
 const HANGS: Array[String] = ["bob", "shoulder", "long"]
@@ -50,6 +54,7 @@ const CHOICES := {
 	"cut_back": ["none", "stubble", "buzz", "short", "medium", "long"],
 	"cut_nape": ["none", "stubble", "buzz", "short", "medium", "long"],
 	"hair_front": ["none", "straight", "swept", "parted", "spiky"],
+	"hair_locks": ["none", "chin", "shoulder", "chest"],
 	"hair_back": ["none", "bob", "shoulder", "long", "ponytail", "bun"],
 	"hair_on_top": ["none", "spikes", "crest"],
 }
@@ -74,25 +79,27 @@ const STYLES := [
 	["Bob with bangs", {"cut_top": "long", "cut_sides": "long", "cut_back": "long", "cut_nape": "medium",
 		"hair_front": "straight", "hair_back": "bob"}],
 	["Shoulder length", {"cut_top": "long", "cut_sides": "long", "cut_back": "long", "cut_nape": "medium",
-		"hair_front": "straight", "hair_back": "shoulder"}],
+		"hair_front": "straight", "hair_locks": "chin", "hair_back": "shoulder"}],
 	["Long, parted", {"cut_top": "long", "cut_sides": "long", "cut_back": "long", "cut_nape": "medium",
-		"hair_front": "parted", "hair_back": "long"}],
+		"hair_front": "parted", "hair_locks": "chest", "hair_back": "long"}],
 	["Ponytail", {"cut_top": "long", "cut_sides": "long", "cut_back": "long", "cut_nape": "medium",
-		"hair_front": "swept", "hair_back": "ponytail"}],
-	["Bun", {"cut_top": "long", "cut_sides": "long", "cut_back": "long", "cut_nape": "medium", "hair_back": "bun"}],
+		"hair_front": "swept", "hair_locks": "chin", "hair_back": "ponytail"}],
+	["Bun", {"cut_top": "long", "cut_sides": "long", "cut_back": "long", "cut_nape": "medium",
+		"hair_locks": "shoulder", "hair_back": "bun"}],
 ]
 ## What the back's shapes of their own are built with (SpecialItem's settings for a ponytail and a bun).
 const OWN_SHAPES := {"ponytail": {"height": 1, "length": 3, "thickness": 2, "tie": true}, "bun": {"position": "back", "size": 2}}
 
 const LABELS := {"cut_top": "Top", "cut_sides": "Sides", "cut_back": "Back", "cut_nape": "Nape", "hair_front": "Front",
-	"hair_back": "Behind", "hair_on_top": "On top"}
+	"hair_locks": "Face locks", "hair_back": "Behind", "hair_on_top": "On top"}
 const OPTION_LABELS := {"none": "None", "stubble": "Stubble", "buzz": "Buzz", "short": "Short", "medium": "Medium",
 	"long": "Long", "straight": "Straight", "swept": "Swept", "parted": "Parted",
 	"spiky": "Spiky", "bob": "Bob", "shoulder": "Shoulder length", "ponytail": "Ponytail", "bun": "Bun",
-	"spikes": "Spikes", "crest": "Crest"}
+	"spikes": "Spikes", "crest": "Crest", "chin": "To the chin", "chest": "To the chest"}
 const TIPS := {"cut_top": "Above the hairline, over the crown.", "cut_sides": "From the temples back, above and behind the ears.",
 	"cut_back": "The back of the head, down to the bottom of the ears.", "cut_nape": "Under that, down the back of the neck.",
 	"hair_front": "Bangs: the top's hair, brought down over the forehead.",
+	"hair_locks": "A lock beside each side of the face, in front of the ear.",
 	"hair_back": "Hair that hangs from the head (a bob, shoulder length, long), a ponytail or a bun.",
 	"hair_on_top": "Spikes on the top's hair, or a crest along the middle of the head."}
 
@@ -106,6 +113,8 @@ static func label(key: String) -> String:
 static func option_label(key: String, option: String) -> String:
 	if key == "hair_back" and option == "long":
 		return "Long hair"
+	if key == "hair_locks" and option == "shoulder":
+		return "To the shoulder"
 	return String(OPTION_LABELS.get(option, option.capitalize()))
 
 
@@ -129,6 +138,7 @@ static func clean(values: Dictionary, masked: bool = false) -> Dictionary:
 		out["cut_back"] = "long"
 	if not STANDS.has(out["cut_top"]):
 		out["hair_front"] = NONE
+		out["hair_locks"] = NONE
 		if out["hair_on_top"] == "spikes":
 			out["hair_on_top"] = NONE
 	if masked:
@@ -150,6 +160,8 @@ static func why_not(values: Dictionary, key: String, option: String = "", masked
 		return "The mask covers the forehead: bangs are left off under it."
 	if key == "hair_front" and not stands:
 		return "Bangs are the top's hair brought forward: set Top to short or longer first."
+	if key == "hair_locks" and not stands:
+		return "The locks grow from the top's hair: set Top to short or longer first."
 	if key == "hair_on_top" and option == "spikes" and masked:
 		return "The mask's top edge would cut through them: spikes are left off under a mask."
 	if key == "hair_on_top" and option == "spikes" and not stands:
@@ -205,9 +217,9 @@ static func describe(values: Dictionary) -> String:
 	for area in AREAS:
 		if v["cut_" + area] != NONE:
 			said.append("%s %s" % [area, v["cut_" + area]])
-	for key in ["hair_front", "hair_back", "hair_on_top"]:
+	for key in ["hair_front", "hair_locks", "hair_back", "hair_on_top"]:
 		if v[key] != NONE:
-			said.append(option_label(key, v[key]).to_lower())
+			said.append(("face locks " if key == "hair_locks" else "") + option_label(key, v[key]).to_lower())
 	return ", ".join(said) if not said.is_empty() else "bald"
 
 

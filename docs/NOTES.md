@@ -7445,3 +7445,17 @@ bump into goes about a thing's still parts only; seen from the front quarter, lo
 
 **The starter car is gone from new games** (2026-12-31; the owner: "Remove old car"). It was a stand-in from before the Vehicles tab. A saved game that has it keeps it. The tests lean on it
 (it is the one object with a piece on a piece, and with seats), so it is theirs now: `tests/test_car.gd`.
+
+## Locks beside the face (2026-12-31)
+
+The owner, on the stock styles seen from the front: start with the locks. Shoulder length, Long, parted, Ponytail and Bun differed only
+behind the head. `hair_locks` on the character: none, chin, shoulder or chest (SPEC.md section 0; `hair.py` `locks`, `LowpolyHair.locks`).
+
+- **Four stock styles have them now**: Shoulder length and Ponytail to the chin, Long, parted to the chest, Bun to the shoulder. A
+  character saved before keeps its hair as it was, so its Style reads "(Custom)". An archetype that names one of these styles
+  gets the locks.
+- **Three sides, not four**: with four, the starter traveler was 1,020 polygons, over the warning limit of 1,000.
+- They follow the head down to the chin and the chest from the shoulder. They have no bones and do not swing.
+
+Weak spots: on a slim body the chest length hangs near the inside of the arms (the head is wider than the body); to the chin, in front of
+long hair, they are hard to see from straight ahead; an arm that reaches across the chest goes through them.
