@@ -1711,6 +1711,8 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   every new game and in `examples/Works.chargame` for an older one:
   - **Ladder**: 1 block, 50 cm wide, 17 cm out from the wall behind it. Rungs 25 cm apart, the same into the next one up. A
     stand spot, "Climb". Climbing is the game's.
+  - **Ladder, half height and quarter height** (owner, 2027-01: "for better flexibility reaching a variety of building tops"): 50 and 25 cm, two
+    rungs and one, for the top of a climb. Their rungs are where the whole one's are, so the step goes on from the ladder below.
   - **Fuel drum**: the 200 liter one, 58 cm across and 88 tall. Five palettes: blue, green, red, tar black, violet.
   - **Pipe, pipe corner, pipe valve**: 1 block each, 33 cm wide, flanges 50 cm, resting on the floor. Every end is the same
     flange in the middle of its block's side, so any two side by side join. The game turns an object about up only, so they run
@@ -1718,6 +1720,9 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
     a stand spot, "Operator".
   - **Pump jack**: 3 blocks across, 7 deep, 6 tall; a small one, with its well and engine. Its clip "Pump" goes round in 6
     seconds, a stroke of 1.2 m. The well's outlet is a pipe's end, in the middle of the front.
+- **Belt wheels and a generator** (owner, 2027-01; `tools/belts/make_game.gd`, `examples/Belts.chargame`; not in a new game): a small and a
+  big wheel on a shaft in line with the block "post" on its side, and a generator 2 blocks deep. The game draws the belts, by the
+  wheels' sizes and centers, so those never change: groove 10 and 20 across, rims 12 and 22, 8 wide, 12 up.
 - **A light** can be on an object, and move with one of its pieces (section 7.15).
 - **No Python twin**: an object is not a character.
 

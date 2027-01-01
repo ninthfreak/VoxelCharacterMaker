@@ -13,7 +13,7 @@ static func run(t: TestReport) -> void:
 	var game := GameFile.create_default()
 	var ids := game.item_ids_made_on(GarmentItem.OBJECT)
 	ids.sort()
-	t.check_equal(ids, ["chair", "door", "fuel_drum", "ladder", "pipe", "pipe_corner",
+	t.check_equal(ids, ["chair", "door", "fuel_drum", "ladder", "ladder_half", "ladder_quarter", "pipe", "pipe_corner",
 		"pipe_valve", "pump_jack", "telephone", "window", "window_four_pane"] as Array[String],
 		"a new game has the starter objects: the telephone, the furniture and the works")
 	game.add_item(TestCar.make())
@@ -217,6 +217,16 @@ static func _works(t: TestReport) -> void:
 	rungs.append(rungs[0] + 24.0)
 	var steps := range(1, rungs.size()).map(func(i: int) -> float: return rungs[i] - rungs[i - 1])
 	t.check(steps.min() == 6.0 and steps.max() == 6.0, "a ladder's rungs are 25 cm apart, the same from one block to the next", str(steps))
+	for want: Array in [["ladder_half", 12.0, 2], ["ladder_quarter", 6.0, 1]]:
+		var short := ObjectShape.starter(want[0])
+		var its: Array = short.parts.filter(func(p: Dictionary) -> bool: return p["role"] == "rungs").map(func(p: Dictionary) -> float: return p["position"][2])
+		var high := 0.0
+		for q in HeldItemShape.polygons(short, {}):
+			var flat: PackedFloat64Array = q["pts"]
+			for k in range(2, flat.size(), 3):
+				high = maxf(high, flat[k])
+		t.check(its == rungs.slice(0, want[2]) and high == want[1] and short.spots == ladder.spots and short.palettes == ladder.palettes,
+			"%s: as high as its name says, its rungs where the whole one's are, climbed from the same place" % short.name, "%s %s" % [its, high])
 
 	# round the whole stroke: the arms' lower end stays on the crank's pin, the rod goes up as far as the horse head's
 	# face does, and nothing moving goes under the floor or out of the space
