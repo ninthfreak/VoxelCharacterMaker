@@ -1724,6 +1724,8 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   a generator 2 blocks deep, and three **driveshafts** of one block: plain, on a bearing, and through a wall (a housing that fills the block).
   Every shaft runs across, 12 units up, 6 thick and ten-sided (owner: "driveshafts will be decagons"), to both sides of its block; a driveshaft has
   a coupling 12 across at each end, which hides the step to an engine's thicker shaft.
+  - **Gearbox** (1 block, for corners, tees and crossings): a coupled end in the middle of all four sides and a housing between, with no foot, as it
+    hangs on its shafts. Its second shaft, front to back, is the piece "Turn 2". Its gears are 1 to 1: all four ends turn at one speed.
   - **What turns is one piece, "Turn"**, about the shaft's line: the game turns it by that name. Keys, bolts and holes show that it does.
   - The game draws the belts, by the wheels' sizes and centers, so those never change: groove 10 and 20 across, rims 12 and 22, 8 wide, 12 up.
 - **The power an object needs** (owner, 2027-01; file version 73; `GarmentItem.needs_kw`): "Needs, kW" on the Object page, 0 for none, `needs_kw` in its

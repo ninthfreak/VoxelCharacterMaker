@@ -1074,6 +1074,31 @@ static func _run_power(t: TestReport) -> void:
 		elif (turns.size() == it.parts.size()) != (id in ["belt_wheel_small", "belt_wheel_big", "driveshaft"]):
 			wrong.append("%s: what stands still turns" % id)
 	t.check(wrong.is_empty(), "belt wheels, the generator and the driveshafts: what turns is one piece on the shaft's line, from side to side, and stands stay out of it", str(wrong))
+	# the gearbox: a shaft across and one front to back, each to both sides of the block, and as they turn they meet neither the
+	# housing nor each other. How far each part is from the shaft's line, where it is past the seals, says so.
+	var gear := game.item("gearbox")
+	var off: Array[String] = []
+	if gear.pieces.map(func(p: Dictionary) -> Array: return [p["name"], p["axis"], p["pivot"]]) != [["Turn", "across", [0.0, 0.0, 12.0]], ["Turn 2", "deep", [0.0, 0.0, 12.0]]]:
+		off.append("its pieces")
+	if gear.palettes != game.item("driveshaft_bearing").palettes or not ObjectShape.parts_outside(gear).is_empty():
+		off.append("its palettes or its room")
+	for deep: bool in [false, true]:
+		var far := [0.0, 0.0]                             # how far the shaft goes along its line, each way
+		var wide := 0.0                                   # and out from it
+		var still := 99.0                                 # how near its line anything else comes, past where its couplings begin
+		for p: Dictionary in gear.parts:
+			for flat: PackedFloat64Array in HeldItemShape.part_polygons(p):
+				for k in range(0, flat.size(), 3):
+					var along := flat[k + 1] if deep else flat[k]
+					var out := Vector2(flat[k] if deep else flat[k + 1], flat[k + 2] - 12.0).length()
+					if p.get("piece", "") == ("Turn 2" if deep else "Turn"):
+						far = [minf(far[0], along), maxf(far[1], along)]
+						wide = maxf(wide, out)
+					elif absf(along) > 8.3:
+						still = minf(still, out)
+		if not is_equal_approx(far[0], -12.0) or not is_equal_approx(far[1], 12.0) or wide > 6.4 or still < wide:
+			off.append("the shaft %s: %s, %.2f out, the rest %.2f" % ["front to back" if deep else "across", far, wide, still])
+	t.check(off.is_empty(), "the gearbox: two shafts on one middle, each to both sides of its block, turning clear of the housing and each other", str(off))
 	var made := game.item("belt_generator")
 	var back := GameFile.from_json(game.to_json()).item("belt_generator")
 	t.check(made.needs_kw == 5.0 and back.needs_kw == 5.0 and ObjectGlb.facts_of(back)["needs_kw"] == 5.0 and not ObjectGlb.facts_of(game.item("driveshaft")).has("needs_kw"),

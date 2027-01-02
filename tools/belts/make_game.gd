@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## What carries power, as a game file of its own, examples/Belts.chargame, to bring in from (File > Bring in items): a small and a big
-## belt wheel, a generator with a small wheel, and three driveshafts: a plain one, one on a bearing, one through a wall (owner, 2027-01).
+## belt wheel, a generator with a small wheel, three driveshafts (a plain one, one on a bearing, one through a wall) and a gearbox (owner, 2027-01).
 ## Every shaft runs across, 12 units up, 6 thick and ten-sided ("driveshafts will be decagons"), to both sides of its block, so any two
 ## side by side join. What turns is one piece, "Turn", about the shaft: the game turns it. The game draws the belts by the wheels' sizes
 ## and centers, and its maps hold the ids, so neither changes. 24 units to a block, the front at -y:
@@ -12,13 +12,14 @@ const COLORS := {"wheel": "brown 2", "groove": "red 1", "shaft": "cool gray 3", 
 const STEEL := {"shaft": "cool gray 3", "coupling": "cool gray 2", "marks": "warm gray 1", "stand": "cool gray 1"}
 const RUST := {"shaft": "cool gray 3", "coupling": "red 1", "marks": "warm gray 1", "stand": "brown 2"}
 const TURN := "Turn"                 ## the piece that turns: the game looks for it by this name
+const TURN_2 := "Turn 2"             ## and a gearbox's other shaft, front to back
 const UP := 12.0                     ## the shaft's line over the floor
 const GENERATOR_KW := 5.0
 
 
 func _initialize() -> void:
 	var game := GameFile.new()
-	for it: GarmentItem in [small(), big(), generator(), driveshaft(), on_bearing(), through_wall()]:
+	for it: GarmentItem in [small(), big(), generator(), driveshaft(), on_bearing(), through_wall(), gearbox()]:
 		assert(ObjectShape.parts_outside(it).is_empty())
 		game.add_item(it)
 	var err := game.save_to("res://examples/Belts.chargame")
@@ -117,6 +118,49 @@ static func through_wall() -> GarmentItem:
 				it.parts.append(StarterWorks._bar("marks", "cylinder", [side * 6.9, edge * 6.8, z], [side * 7.8, edge * 6.8, z], 1.7, 6))
 		it.parts.append(StarterWorks._bar("marks", "cylinder", [side * 6.9, 0.0, UP], [side * 7.6, 0.0, UP], 10.0, 10))         # the seal
 	return it
+
+
+## A gearbox, for corners, tees and crossings: a shaft across ("Turn") and one front to back ("Turn 2"), a coupled end in the middle of
+## each side, and an eight-sided housing between them with a bolted lid and bottom. It hangs on its shafts up in the air, so it has no foot.
+## Its gears are 1 to 1: the game turns both at one speed.
+static func gearbox() -> GarmentItem:
+	var it := _driveshaft("gearbox", "Gearbox")
+	it.parts = _ends(false)
+	it.parts.append_array(_ends(true))
+	it.pieces.append(ObjectShape._piece(TURN_2, "", [0.0, 0.0, UP], ObjectShape.SPIN, "deep"))
+	it.parts.append(StarterWorks._bar("stand", "cylinder", [0.0, 0.0, 5.0], [0.0, 0.0, 19.0], 14.0, 8))
+	for z: Array in [[3.6, 5.2], [18.8, 20.4]]:                  # the bottom and the lid, a little past the sides
+		it.parts.append(StarterWorks._bar("stand", "cylinder", [0.0, 0.0, z[0]], [0.0, 0.0, z[1]], 15.6, 8))
+	it.parts.append(StarterWorks._bar("stand", "cylinder", [0.0, 0.0, 20.2], [0.0, 0.0, 21.4], 9.0, 8))
+	it.parts.append(StarterWorks._bar("marks", "cylinder", [0.0, 0.0, 21.2], [0.0, 0.0, 22.6], 2.6, 6))                    # where it is filled
+	it.parts.append(StarterWorks._bar("marks", "cylinder", [0.0, 0.0, 2.6], [0.0, 0.0, 3.8], 2.6, 6))                      # and drained
+	for k in 8:
+		var a := TAU * (k + 0.5) / 8.0
+		for z: Array in [[20.2, 21.1], [2.9, 3.8]]:
+			it.parts.append(StarterWorks._bar("marks", "cylinder", [6.5 * cos(a), 6.5 * sin(a), z[0]], [6.5 * cos(a), 6.5 * sin(a), z[1]], 1.7, 6))
+	for side: float in [-1.0, 1.0]:                              # the seals the shafts go in by
+		it.parts.append(StarterWorks._bar("marks", "cylinder", [side * 6.8, 0.0, UP], [side * 7.8, 0.0, UP], 10.0, 10))
+		it.parts.append(StarterWorks._bar("marks", "cylinder", [0.0, side * 6.8, UP], [0.0, side * 7.8, UP], 10.0, 10))
+	return it
+
+
+## One of a gearbox's shafts, with its couplings: as a driveshaft's, but for the face of each, which is let in round the shaft's end, its
+## bolts showing there, so that an end with nothing on it looks finished. Against another it is hidden.
+static func _ends(deep: bool) -> Array:
+	var at := func(along: float, aside: float, up: float) -> Array: return [aside, along, UP + up] if deep else [along, aside, UP + up]
+	var out := [StarterWorks._bar("shaft", "cylinder", at.call(-11.0, 0.0, 0.0), at.call(11.0, 0.0, 0.0), 6.0, 10)]
+	for side: float in [-1.0, 1.0]:
+		var face := StarterWorks._bar("coupling", "spin", at.call(side * 10.2, 0.0, 0.0), at.call(side * 12.0, 0.0, 0.0), 12.0, 10)
+		face["points"] = [[0, 0], [16, 0], [16, 16], [13, 16], [13, 9], [7, 9], [7, 14], [0, 14]]
+		out.append(face)
+		out.append(StarterWorks._bar("coupling", "cylinder", at.call(side * 8.4, 0.0, 0.0), at.call(side * 10.4, 0.0, 0.0), 7.8, 10))
+		for k in 5:
+			var a := TAU * k / 5.0
+			out.append(StarterWorks._bar("marks", "cylinder", at.call(side * 9.5, 4.85 * cos(a), 4.85 * sin(a)), at.call(side * 10.4, 4.85 * cos(a), 4.85 * sin(a)), 1.5, 6))
+			out.append(StarterWorks._bar("marks", "cylinder", at.call(side * 11.0, 3.75 * cos(a), 3.75 * sin(a)), at.call(side * 11.75, 3.75 * cos(a), 3.75 * sin(a)), 1.5, 6))
+	for part in out:
+		part["piece"] = TURN_2 if deep else TURN
+	return out
 
 
 ## A wheel 8 wide at a depth, its middle 12 up: a groove 10 across and 6 wide, a rim 12 across and 1 wide at each side, and a
