@@ -50,6 +50,7 @@ static func run(t: TestReport) -> void:
 	_pieces(t)
 	_spots(t)
 	_beds(t)
+	_belt_machines(t)
 	_clips(t)
 	_furniture(t)
 	_works(t)
@@ -562,6 +563,82 @@ static func _clips(t: TestReport) -> void:
 
 
 ## Spots: where a person stands to use an object or sits on it; how a body sits on a seat.
+## The household machines a belt drives (examples/Belts.chargame): the big wheel where the game draws its belt to, and each turned all the way
+## round, the pump's plunger with it: nothing leaves the blocks, and nothing that turns goes into what stands still, or the pin into the crosshead.
+static func _belt_machines(t: TestReport) -> void:
+	var game := GameFile.load_from("res://examples/Belts.chargame")
+	var wrong: Array[String] = []
+	var wheel := _reach_of(game.item("belt_wheel_big"), ["wheel", "groove"])
+	for id: String in ["belt_washer", "belt_pump", "belt_grindstone"]:
+		var it := game.item(id)
+		var names := it.pieces.map(func(p: Dictionary) -> String: return p["name"])
+		if names != (["Turn", "Turn 2", "Stroke"] if id == "belt_pump" else ["Turn", "Turn 2"]) or it.pieces[0]["pivot"] != [0.0, 12.0, 12.0] \
+				or it.pieces[0]["axis"] != "across" or it.pieces[1]["axis"] != "across" or it.needs_kw != (1.0 if id == "belt_pump" else 0.5) \
+				or it.palettes.keys() != ["rust", "steel"] or Array(it.blocks_size) != [1, 2, 1]:
+			wrong.append("%s: its pieces, size, power or palettes" % id)
+		var own := _reach_of(it, ["wheel", "groove"], "Turn")
+		if not own.position.is_equal_approx(wheel.position + Vector3(0, 12, 0)) or not own.size.is_equal_approx(wheel.size):
+			wrong.append("%s: its wheel is %s" % [id, own])
+		var still: Array = []                                   # each: its role, and the planes of its faces (those that bulge everywhere)
+		var moving: Array = []                                  # each: its role, its piece, its points and its planes
+		for p: Dictionary in it.parts:
+			var points := PackedVector3Array()
+			var planes: Array[Plane] = []
+			for flat: PackedFloat64Array in HeldItemShape.part_polygons(p):
+				var face: Array[Vector3] = []
+				for k in range(0, flat.size(), 3):
+					face.append(Vector3(flat[k], flat[k + 1], flat[k + 2]))
+				for k in face.size():
+					points.append_array([face[k], 0.5 * (face[k] + face[(k + 1) % face.size()]), 0.5 * (face[k] + face[(k + 2) % face.size()])])
+				planes.append(Plane(face[0], face[1], face[2]))
+			var mid := Vector3.ZERO
+			for v in points:
+				mid += v / points.size()
+			for k in planes.size():
+				planes[k] = planes[k] if planes[k].distance_to(mid) < 0.0 else -planes[k]
+			var one := {"role": p["role"], "piece": p.get("piece", ""), "points": points, "planes": planes}
+			(still if String(one["piece"]).is_empty() else moving).append(one)
+		var head := moving.filter(func(m: Dictionary) -> bool: return m["piece"] == "Stroke")
+		for step in 16:
+			var turn := TAU * step / 16.0
+			var up := Vector3(0, 0, -4.0 * sin(turn))
+			for m: Dictionary in moving:
+				var pivot: Array = it.pieces[names.find(m["piece"])]["pivot"]
+				var about := Vector3(pivot[0], pivot[1], pivot[2])
+				for v: Vector3 in m["points"]:
+					var at: Vector3 = v + up if m["piece"] == "Stroke" else about + (v - about).rotated(Vector3.RIGHT, turn)
+					if absf(at.x) > 12.001 or absf(at.y) > 24.001 or at.z < -0.001 or at.z > 24.001:
+						wrong.append("%s: %s leaves its blocks" % [id, m["role"]])
+					if m["role"] != "shaft":                    # a shaft goes into its bearings, a rod into the pump
+						for s: Dictionary in still:
+							if s["role"] != "water" and _inside(at, s["planes"]):
+								wrong.append("%s: %s goes into %s" % [id, m["role"], s["role"]])
+					if m["piece"] == "Turn 2":
+						for s: Dictionary in head:
+							if _inside(at - up, s["planes"]):
+								wrong.append("%s: %s goes into the crosshead" % [id, m["role"]])
+			if not wrong.is_empty():
+				break
+	t.check(wrong.is_empty(), "a washer, a pump and a grindstone a belt drives: the big wheel in its place, and nothing out of its blocks or into what stands still at any point of a turn",
+		str(wrong.slice(0, 4)))
+
+
+static func _inside(at: Vector3, planes: Array[Plane]) -> bool:
+	return planes.all(func(p: Plane) -> bool: return p.distance_to(at) < -0.02)
+
+
+## The box round the parts of some roles (and of one piece, if said).
+static func _reach_of(it: GarmentItem, roles: Array, piece: String = "") -> AABB:
+	var out := AABB()
+	for p: Dictionary in it.parts:
+		if p["role"] in roles and (piece.is_empty() or p.get("piece", "") == piece):
+			for flat: PackedFloat64Array in HeldItemShape.part_polygons(p):
+				for k in range(0, flat.size(), 3):
+					var at := Vector3(flat[k], flat[k + 1], flat[k + 2])
+					out = AABB(at, Vector3.ZERO) if out == AABB() else out.expand(at)
+	return out
+
+
 ## The five beds (tools/beds/make_game.gd).
 static func _beds(t: TestReport) -> void:
 	var g := GameFile.load_from("res://examples/Beds.chargame")

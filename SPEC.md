@@ -1743,6 +1743,12 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   - **Gearbox** (1 block, for corners, tees and crossings): a coupled end in the middle of all four sides and a housing between, with no foot, as it
     hangs on its shafts. Its second shaft, front to back, is the piece "Turn 2". Its gears are 1 to 1: all four ends turn at one speed.
   - **What turns is one piece, "Turn"**, about the shaft's line: the game turns it by that name. Keys, bolts and holes show that it does.
+  - **Household machines** (1 wide, 2 deep; a belt does the work itself, as homes have no electricity): a washer, a water pump and a grindstone,
+    `belt_washer`, `belt_pump`, `belt_grindstone`. Laid out as the generator is, but with the big wheel, its middle at y 12. A chain in a closed case along
+    one side turns the front shaft, "Turn 2", which here runs across, at the wheel's speed. The pump has a third piece, "Stroke", a slide up from -4 to 4 units:
+    at rest the crank's pin is straight out to the front, and the slide is at 4 x sin(Turn 2's turn), in the game `position.y = sin(rotation.x) / 6`
+    meters over its rest. At no point of a turn does anything leave the blocks or go into what stands still (`tests/test_objects.gd`). Nothing stands over
+    or behind the wheel. They need 0.5, 1 and 0.5 kW: suggestions.
   - The game draws the belts, by the wheels' sizes and centers, so those never change: groove 10 and 20 across, rims 12 and 22, 8 wide, 12 up.
 - **The power an object needs** (owner, 2027-01; file version 73; `GarmentItem.needs_kw`): "Needs, kW" on the Object page, 0 for none, `needs_kw` in its
   `.json`. What an engine in it drives has its mount's own. The generator needs 5 kW: a suggestion, one home's power.
