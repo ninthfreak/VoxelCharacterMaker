@@ -110,6 +110,83 @@ static func run(t: TestReport) -> void:
 
 
 ## Engines in other objects: linked, saved, brought in, deleted, and run from the exported files as the game does it.
+## Engines by their codes, which the game keeps in place of engines saved and exported (docs/ENGINE_CODES.md).
+static func run_codes(t: TestReport) -> void:
+	t.group("engines: codes")
+	var codes := {}
+	var wrong: Array[String] = []
+	for layout: String in EngineShape.LAYOUTS:
+		for n: int in EngineShape.COUNTS[layout]:
+			for bore: float in EngineShape.BORES:
+				for valves: String in EngineShape.VALVES:
+					for cooling: String in EngineShape.COOLINGS:
+						for fuel: String in EngineShape.FUELS:
+							for feed: String in EngineShape.FEEDS:
+								for mount: String in EngineShape.MOUNTS:
+									if fuel == "duty" and feed == "carburetor":
+										continue
+									var values := {"layout": layout, "cylinders": n, "bore": bore, "valves": valves, "cooling": cooling, "fuel": fuel, "feed": feed, "mount": mount}
+									var code := EngineShape.code_of(values)
+									codes[code] = true
+									if EngineShape.from_code(code) != values:
+										wrong.append(code)
+	t.check(codes.size() == 11880 and wrong.is_empty(), "all 11,880 engines have a code of their own, and each code gives its engine back", "%d %s" % [codes.size(), wrong.slice(0, 3)])
+	var code := "engine-v8-100-dohc-water-spec-injection-bare"
+	t.check(EngineShape.code_of({"layout": "vee", "cylinders": 8, "bore": 10.0, "valves": "dohc", "cooling": "water", "fuel": "spec", "feed": "injection", "mount": "bare"}) == code
+		and EngineShape.code_of(EngineShape.START) == "engine-i1-65-pushrod-air-standard-carburetor-feet", "maps hold codes: what these two say never changes")
+	var bad := ["", "v8", "engine-", "engine-v8", "engine-v7-100-dohc-water-spec-injection-bare", "engine-v8-101-dohc-water-spec-injection-bare", "engine-x8-100-dohc-water-spec-injection-bare",
+		"engine-v8-100-dohc-water-duty-carburetor-bare", code + "-", code + "-x", code.to_upper(), "engine-v08-100-dohc-water-spec-injection-bare"]
+	t.check(bad.all(func(one: String) -> bool: return EngineShape.from_code(one).is_empty() and EngineShape.make_coded(one) == null), "what is not exactly a code is none")
+	var it := EngineShape.make_coded(code)
+	t.check(it.id == code and ObjectGlb.base_name(code) == code and it.name == "V8 DOHC, 10 cm" and EngineShape.size_of(it) == "medium", "it is the engine it says, by name too", it.name)
+
+	# as the game has it: the same as from its files, in a mount, in its palette, running
+	var was := ObjectGlb.export(it, OUT)
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	doc.append_from_file(OUT.path_join(code + ".glb"), state)
+	var filed := doc.generate_scene(state) as Node3D
+	var facts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OUT.path_join(code + ".json")))
+	var task_says := []
+	var task := WorkerThreadPool.add_task(func() -> void: task_says.append(ObjectGlb.packed_of(EngineShape.make_coded(code))))
+	while not WorkerThreadPool.is_task_completed(task):                       # never stand still for it: making a mesh there needs this thread
+		RenderingServer.force_sync()
+		OS.delay_msec(1)
+	WorkerThreadPool.wait_for_task_completion(task)
+	var got: Array = task_says[0]
+	var built := (got[0] as PackedScene).instantiate() as Node3D
+	t.check(was.is_empty() and got[1] == facts, "built on another thread, its facts are those its .json has")
+	var names := func(of: Node) -> Array:
+		var out := []
+		for node in of.find_children("*", "Node3D", true, false):
+			if not node is MeshInstance3D:
+				out.append([String(node.name), (node as Node3D).transform.origin.snappedf(0.001)])
+		out.sort()
+		return out
+	t.check(names.call(built) == names.call(filed) and _box(built).position.distance_to(_box(filed).position) < 0.001 and _box(built).end.distance_to(_box(filed).end) < 0.001,
+		"and its nodes and its size are those its .glb has", "%s %s" % [_box(built), _box(filed)])
+	var holder := Node3D.new()
+	var mount := Node3D.new()
+	mount.name = "Engine"
+	holder.add_child(mount)
+	mount.owner = holder
+	(Engine.get_main_loop() as SceneTree).root.add_child(holder)
+	t.check(EngineMount.put(holder, "Engine", built, got[1]) and ObjectPalette.wear(built, got[1], ObjectPalette.names(got[1])[0]), "it goes in a mount, and wears its palette")
+	EngineMount.start(holder, {"engine_mounts": [{"name": "Engine", "clip": "", "turns": 1.0, "needs_kw": 0.0}]})
+	var player := built.get_node(ObjectGlb.PLAYER) as AnimationPlayer
+	t.check(player.is_playing() and player.current_animation == EngineShape.RUN, "and runs")
+	holder.free()
+	filed.free()
+
+
+static func _box(of: Node3D) -> AABB:
+	var out := AABB()
+	for mesh: MeshInstance3D in of.find_children("*", "MeshInstance3D", true, false):
+		var its := _from(of, mesh) * mesh.mesh.get_aabb()
+		out = its if out.size == Vector3.ZERO else out.merge(its)
+	return out
+
+
 static func run_linked(t: TestReport) -> void:
 	t.group("engines in objects (EngineMount)")
 	var game := TestCar.game()

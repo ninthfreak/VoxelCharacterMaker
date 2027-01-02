@@ -257,7 +257,7 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   `EngineMount`, in the game). Four sizes, small, medium, large and huge, worked out from the room an engine takes (`EngineShape.ROOMS`), never
   chosen; a mount takes its own size and any smaller. They meet at the end of the shaft. The clip an engine drives never runs by itself. Its power is worked out by a few constants there, simple on purpose and to be revised
   (owner, 2026-12), and set against today's best engines, never the 1940s: 30% oxygen, Spec fuel, people remarkably good at engines (the inline six is
-  their performance engine, as the V8 is on Earth; a V8 is normally push-rod, for tight spaces); a mount says how much it needs. What looks through an object's nodes in the game uses `EngineMount.own`, so as to leave its
+  their performance engine, as the V8 is on Earth; a V8 is normally push-rod, for tight spaces); a mount says how much it needs. The game builds any engine from its code (`EngineShape.code_of`; `docs/ENGINE_CODES.md`): what a code means never changes, and engines are never saved in bulk. What looks through an object's nodes in the game uses `EngineMount.own`, so as to leave its
   engines alone.
 - **Vehicles** (owner, 2026-12-31; SPEC.md section 7.17): body on frame; a few values and eight outline points (`GarmentItem.vehicle`) on an object, one rule
   makes the rest (`core/vehicle_shape.gd`, `VehicleShape`; its parts are of the kind "faces", never written to a file), as with engines. Wheels are always plain

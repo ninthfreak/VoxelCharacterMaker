@@ -2138,6 +2138,11 @@ is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `Engin
 - **The file holds only the values**, the name, the palettes and the roles' looks (version 53). The parts are made again when it
   is read, so a change to the rule changes every engine. Its color roles are the rule's: they are not added to, renamed or removed.
 - **A new game has one**, the pump jack's. `examples/Engines.chargame` has seven to bring in (`tools/engines/make_game.gd`).
+- **Every engine has a code** (owner, 2027-01-01: the game builds engines itself, rather than have all 11,880 saved): all its values in one id,
+  "engine-v8-100-dohc-water-spec-injection-bare" (`EngineShape.code_of`, `from_code`, `make_coded`), and what the game needs of one with no files,
+  `ObjectGlb.packed_of`. Maps hold codes, so what one means never changes. The game's side is in `docs/ENGINE_CODES.md`. Measured: all of them
+  saved would make a game file take minutes to open, and their export some 5 GB. Only special engines are saved: named, in colors of
+  their own, or the one something comes with.
 - **No Python twin**: it makes no character shape.
 - **Four sizes** (owner, 2026-12-31): small, medium, large, huge. "A small engine goes in anything"; every vehicle takes a medium
   one; only a large chassis takes a large one; huge is for things bigger than vehicles. Motors smaller than that are drawn into
