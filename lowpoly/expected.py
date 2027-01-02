@@ -147,6 +147,8 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("mix_75_short", "boxy", "dress", "Bob with bangs", "auburn"),
            ("female_heavy", "diamond", [("test_skirt_two", "default"), ("test_straps_wide", "default")], "Long, parted", "blond"),
            ("male_slim", "heart", [("test_wrap_two", "default"), ("test_cape_wide", "default")], "Undercut, swept", "black"),
+           # cloth in front only (an apron), on a short body
+           ("male_short", "round", [("trousers", "default"), ("shirt", "default"), ("test_apron", "default")], SHORT),
            # body armor over a shirt, over a jacket, and with a belt and a cape
            ("female_heavy", "round", [("trousers", "default"), ("shirt", "default"), ("test_armor", "default")], SHORT),
            ("male_slim", "boxy", [("trousers", "default"), ("shirt", "default"), ("suit_jacket", "charcoal"), ("test_armor_full", "default")], SHORT),
@@ -304,6 +306,7 @@ def test_items(game_file):
     return {
         "test_skirt_two": like("skirt", "skirt", panels="two", opening="none", length="to_knee", flare=3, slant=3, side="right",
                                waistband=False, hem_trim=False),
+        "test_apron": like("skirt", "skirt", panels="front", waistband=False, hem_trim=False),
         "test_wrap_two": like("skirt", "skirt", panels="two", opening="wrap", side="right", slant=2, length="to_shin"),
         # hard (drawn flat): a skirt (its hanging cloth), the pauldrons, the plate
         "test_front_two": {**like("skirt", "skirt", panels="two", opening="front", flare=0, length="to_knee"), "edge_style": "hard"},

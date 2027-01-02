@@ -651,7 +651,7 @@ All of these are the owner's to settle. Recommendations are recommendations.
      face with a small texture or a shader are the ways out.
 9. **Calls made in the special shapes** that differ from the voxel ones; each is easy to change:
    - a skirt hangs from the waist line, not from below the hips (a lap needs the cloth to lift off the hips);
-   - "four panels" is one cloth all round; "two panels" is a front cloth and a back cloth with the sides open (the
+   - "four panels" is one cloth all round; "two panels" is a front cloth and a back cloth with the sides open, "front" the front cloth alone, an apron's (the
      voxel four were separate slabs that parted at the corners when they swung);
    - an open front starts as a point at the hips and widens to the hem, instead of starting two units wide;
    - straps run from the shoulder straight to the front of the waist. The voxel rule, a plumb line from the shoulder,

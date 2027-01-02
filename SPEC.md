@@ -529,7 +529,8 @@ different from 7.4:
   `docs/NOTES.md` 4zh.) Sitting, the cloth cuts the corner where the lap meets the belly by up to about 2 units.
 - A skirt hangs from the waist line (the top of the hips band), over the hips. Its waistband is still the waist band
   covered as a garment would cover it.
-- "Four panels" is one cloth all round; "two panels" is a front cloth and a back cloth with the sides open.
+- "Four panels" is one cloth all round; "two panels" is a front cloth and a back cloth with the sides open; "front" is the front cloth alone, an
+  apron's (owner, 2027-01; game file version 76).
 - An open front starts as a point at the hips and widens to the hem.
 - Straps are flat bands on the chest. Over the shoulder they sit where 7.4 puts them (halfway between the neck and
   the edge of the chest's top row); from there they run straight to the front of the waist.
@@ -1083,7 +1084,7 @@ in Clothes.
 shape, with its waistband on so no skin shows under a top that stops short. A *dress* is a bodice (a top that ends at
 the waist) and a skirt in one color — voxel for voxel the figure a one-piece dress would be — and the same holds for a
 toga (one-shouldered top + wrap skirt) and a robe (long-sleeved top + open skirt). Each half also goes with anything
-else. The skirt's settings: length (to knee / shin / ankle), flare, two or four panels, waistband, hem trim, and two
+else. The skirt's settings: length (to knee / shin / ankle), flare, panels (four, two or the front alone), waistband, hem trim, and two
 that make it asymmetric, both aimed at one **side** (the character's own left or right):
 
 - **Hem slant** 0–6: the hem rises that many rows from the other side to this one, and the trim follows it. The high

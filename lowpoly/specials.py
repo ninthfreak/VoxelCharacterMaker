@@ -106,7 +106,7 @@ def skirt(fit, params, colors, name="skirt"):
     hem_z = fit.band(SKIRT_LENGTH.get(str(p["length"]), "knee"))[0]
     # flare: the hem is that much wider than the hips, all round, widening evenly below them
     flare = float(np.arctan2(float(np.clip(int(p["flare"]), 0, 3)), z_hip - hem_z))
-    four = str(p["panels"]) == "four"
+    four = str(p["panels"]) == "four"; alone = str(p["panels"]) == "front"      # alone: two panels, the back one left off (an apron)
     opening = str(p["opening"])
     if opening not in ("none", "wrap", "front"):
         notes.append(f"{name}: unknown opening '{opening}'"); opening = "none"
@@ -170,19 +170,19 @@ def skirt(fit, params, colors, name="skirt"):
         return made
 
     half = 0.5
-    back_two = lambda: [add(SL, BL[0], half)] + [add(k) for k in BL + [R] + BR] + [add(BR[-1], SR, half)]
+    back_two = lambda: [] if alone else [([add(SL, BL[0], half)] + [add(k) for k in BL + [R] + BR] + [add(BR[-1], SR, half)], False)]
     if opening == "none":
         if four:
             sheets = [([add(k) for k in range(n)], True)]
         else:                                                        # front and back cloths, the sides open
-            sheets = [([add(SR, AR, half), add(AR), add(F), add(AL), add(AL, SL, half)], False), (back_two(), False)]
+            sheets = [([add(SR, AR, half), add(AR), add(F), add(AL), add(AL, SL, half)], False)] + back_two()
     elif opening == "wrap":
         if four:
             run = [add(near(k)) for k in range(SL, n)] + [add(F)] + open_front(2, 2, 0.0)      # side, round the back, to the front
             sheets = [(run, False)]
         else:
             run = [add(near(SR), near(AR), half), add(near(AR)), add(F)] + open_front(1, 2, half)
-            sheets = [(run, False), (back_two(), False)]
+            sheets = [(run, False)] + back_two()
     elif gap <= 0.0:                                                 # open down the front: two flaps
         flap = lambda s: add(F, hem=hem_at(s * OPEN_AT_HEM), spread=(z_hip, OPEN_AT_HEM), side=[s, 0.0, 0.0])
     else:                                                            # the flaps already apart at the waist line, as an open
@@ -197,7 +197,7 @@ def skirt(fit, params, colors, name="skirt"):
             sheets = [([flap(1.0)] + [add(k) for k in range(AL, n) if not ((k == AL and past_l) or (k == AR and past_r))] + [flap(-1.0)], False)]
         else:
             sheets = [([flap(1.0)] + ([] if past_l else [add(AL)]) + [add(AL, SL, half)], False),
-                      ([add(SR, AR, half)] + ([] if past_r else [add(AR)]) + [flap(-1.0)], False), (back_two(), False)]
+                      ([add(SR, AR, half)] + ([] if past_r else [add(AR)]) + [flap(-1.0)], False)] + back_two()
     cloth = hang.Cloth(name, cols, sheets, colors, "pelvis", _skirt_over)
     hang.settle(cloth, rest, P, Z0)
     return cloth, notes

@@ -598,6 +598,7 @@ static func skirt(fit: Fit, params: Dictionary, colors: Dictionary, name: String
 	# flare: the hem is that much wider than the hips, all round, widening evenly below them
 	var flare := atan2(float(clampi(_whole(p["flare"], 1), 0, 3)), z_hip - hem_z)
 	var four := _text(p["panels"]) == "four"
+	var alone := _text(p["panels"]) == "front"            # two panels, the back one left off (an apron)
 	var opening := _text(p["opening"])
 	if not (opening in ["none", "wrap", "front"]):
 		notes.append("%s: unknown opening '%s'" % [name, opening])
@@ -686,12 +687,14 @@ static func skirt(fit: Fit, params: Dictionary, colors: Dictionary, name: String
 		return made
 
 	var half := 0.5
-	var back_two := func() -> Array:
+	var back_two := func() -> Array:                       # the back cloth, a sheet: none with the front alone
+		if alone:
+			return []
 		var made: Array = [add.call(SL, BL[0], half)]
 		for k in BL + [R] + BR:
 			made.append(add.call(k))
 		made.append(add.call(BR[-1], SR, half))
-		return made
+		return [[made, false]]
 	var sheets: Array = []
 	if opening == "none":
 		if four:
@@ -701,7 +704,7 @@ static func skirt(fit: Fit, params: Dictionary, colors: Dictionary, name: String
 			sheets = [[ring_cols, true]]
 		else:                                              # front and back cloths, the sides open
 			var front_cols: Array = [add.call(SR, AR, half), add.call(AR), add.call(F), add.call(AL), add.call(AL, SL, half)]
-			sheets = [[front_cols, false], [back_two.call(), false]]
+			sheets = [[front_cols, false]] + (back_two.call() as Array)
 	elif opening == "wrap":
 		if four:
 			var run: Array = []                            # side, round the back, to the front
@@ -713,7 +716,7 @@ static func skirt(fit: Fit, params: Dictionary, colors: Dictionary, name: String
 		else:
 			var run: Array = [add.call(near.call(SR), near.call(AR), half), add.call(near.call(AR)), add.call(F)]
 			run.append_array(open_front.call(1, 2, half))
-			sheets = [[run, false], [back_two.call(), false]]
+			sheets = [[run, false]] + (back_two.call() as Array)
 	else:                                                  # open down the front: two flaps
 		var flap := func(s: float) -> int:
 			if gap <= 0.0:
@@ -750,7 +753,7 @@ static func skirt(fit: Fit, params: Dictionary, colors: Dictionary, name: String
 			if not past_r:
 				two.append(add.call(AR))
 			two.append(flap.call(-1.0))
-			sheets = [[one, false], [two, false], [back_two.call(), false]]
+			sheets = [[one, false], [two, false]] + (back_two.call() as Array)
 	var cloth := LowpolyCloth.make(name, cols, sheets, colors, "pelvis", LowpolyCloth.OVER_SKIRT)
 	cloth.settle(rest, pp, z0)
 	return [cloth, notes]
