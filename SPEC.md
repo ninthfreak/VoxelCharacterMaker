@@ -1745,7 +1745,13 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
 - **What carries power** (owner, 2027-01; `tools/belts/make_game.gd`, `examples/Belts.chargame`; not in a new game): a small and a big belt wheel,
   a generator 2 blocks deep, and three **driveshafts** of one block: plain, on a bearing, and through a wall (a housing that fills the block).
   Every shaft runs across, 12 units up, 6 thick and ten-sided (owner: "driveshafts will be decagons"), to both sides of its block; a driveshaft has
-  a coupling 12 across at each end, which hides the step to an engine's thicker shaft.
+  half a coupling 12 across at each end, which hides the step to an engine's thicker shaft.
+  - **A line of driveshafts** has as few couplings as it can (owner, 2027-01: "they would use longer driveshafts and fewer couplings when possible";
+    `runtime/shaft_run.gd`, `ShaftRun`, which the game copies in and calls when its objects change). A run is plain driveshafts end to end; what is at
+    an end of it, a gearbox, a bearing, a wall's housing, a belt wheel, an engine or nothing, counts as a coupling. No length is over 3 blocks, with the
+    fewest couplings for that, the same from the run's middle both ways: 4 blocks are 2 and 2, 7 are 2, 3 and 2, 8 are 3, 2 and 3. In a run of 5,
+    11, 17 the middle one is in the middle of its block. The shaft goes bare through bearings, walls and wheels, and is bolted to gearboxes and
+    engines. The halves are the pieces "Coupling left" and "Coupling right", on "Turn"; maps keep the same ids.
   - **Gearbox** (1 block, for corners, tees and crossings): a coupled end in the middle of all four sides and a housing between, with no foot, as it
     hangs on its shafts. Its second shaft, front to back, is the piece "Turn 2". Its gears are 1 to 1: all four ends turn at one speed.
   - **What turns is one piece, "Turn"**, about the shaft's line: the game turns it by that name. Keys, bolts and holes show that it does.

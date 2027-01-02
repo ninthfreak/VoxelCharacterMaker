@@ -201,6 +201,8 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   (`MountedGun`) mans and aims it from its `.glb` and `.json`. The arms are one rule for every body with a Python twin
   (`HeldItemShape.gripped`), worked out ahead every 6 degrees and blended by Godot: never solved while it plays. The large
   guns are `tools/guns/mounted.gd` and `cannons.gd`.
+- **A line of driveshafts** (owner, 2027-01; SPEC.md section 7.10): couplings at most 3 blocks apart, as few as that takes, the same from the run's middle both ways; bearings, gearboxes,
+  wheels and engines count as couplings. One rule, a runtime piece (`runtime/shaft_run.gd`, `ShaftRun`), never another kind of block.
 - **The sweep board** (owner, 2026-12; SPEC.md section 7.11): a sign block of flip pixels, set column by column by a
   carriage behind the face; blocks side by side join into one sign. A runtime piece the game copies in
   (`runtime/sweep_sign.gd`, `sweep_icons.gd`, `sweep_pixels.gdshader`); placing, joining and splitting in the world

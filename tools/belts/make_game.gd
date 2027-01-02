@@ -61,24 +61,22 @@ static func shaft(from: float, to: float = 11.0, end: float = 12.0) -> Array:
 	return out
 
 
-## The shaft with a coupling at each end: a flange 12 across whose face is the block's side, bolts round the back of it, and its hub. Two
-## side by side look bolted together, and it hides the step to an engine's shaft, which may be thicker.
-static func coupled() -> Array:
-	var out := shaft(5.0, 8.6, 11.0)                                             # its ends are in the couplings
-	for side: float in [-1.0, 1.0]:
-		out.append(StarterWorks._bar("coupling", "cylinder", [side * 10.2, 0.0, UP], [side * 12.0, 0.0, UP], 12.0, 10))
-		out.append(StarterWorks._bar("coupling", "cylinder", [side * 8.4, 0.0, UP], [side * 10.4, 0.0, UP], 7.8, 10))
-		for k in 5:
-			var a := TAU * k / 5.0
-			out.append(StarterWorks._bar("marks", "cylinder", [side * 9.5, 4.85 * cos(a), UP + 4.85 * sin(a)], [side * 10.4, 4.85 * cos(a), UP + 4.85 * sin(a)], 1.5, 6))
-	return out
-
-
+## The shaft from side to side, a key all along it, and half a coupling at each side, each a piece of its own on "Turn", which ShaftRun shows, hides
+## or moves: a line of shafts has one only where it needs it, and the shaft goes on through. A half is a flange 12 across whose face is the block's
+## side, bolts round the back of it, and its hub. Two together look bolted, and it hides the step to an engine's shaft, which may be thicker.
 static func _driveshaft(id: String, name: String) -> GarmentItem:
 	var it := _object(id, name, RUST)
 	it.palettes["steel"] = STEEL.duplicate()
-	it.parts = coupled()
-	return turning(it)
+	it.parts = [StarterWorks._bar("shaft", "cylinder", [-12.0, 0.0, UP], [12.0, 0.0, UP], 6.0, 10),
+		ObjectShape._box("marks", [-12.0, 12.0], [-0.7, 0.7], [UP + 2.5, UP + 3.5])]
+	turning(it)
+	for side: float in [-1.0, 1.0]:
+		var half := ShaftRun.LEFT if side > 0.0 else ShaftRun.RIGHT                  # +x is the figure's left, and Godot's -x
+		it.pieces.append(ObjectShape._piece(half, TURN, [0.0, 0.0, UP], ObjectShape.SPIN, "across"))
+		for part: Dictionary in _half(false, side):
+			part["piece"] = half
+			it.parts.append(part)
+	return it
 
 
 static func driveshaft() -> GarmentItem:
@@ -125,7 +123,9 @@ static func through_wall() -> GarmentItem:
 ## each side, and an eight-sided housing between them with a bolted lid and bottom. It hangs on its shafts up in the air, so it has no foot.
 ## Its gears are 1 to 1: the game turns both at one speed.
 static func gearbox() -> GarmentItem:
-	var it := _driveshaft("gearbox", "Gearbox")
+	var it := _object("gearbox", "Gearbox", RUST)
+	it.palettes["steel"] = STEEL.duplicate()
+	it.pieces.append(ObjectShape._piece(TURN, "", [0.0, 0.0, UP], ObjectShape.SPIN, "across"))
 	it.parts = _ends(false)
 	it.parts.append_array(_ends(true))
 	it.pieces.append(ObjectShape._piece(TURN_2, "", [0.0, 0.0, UP], ObjectShape.SPIN, "deep"))
@@ -145,22 +145,31 @@ static func gearbox() -> GarmentItem:
 	return it
 
 
-## One of a gearbox's shafts, with its couplings: as a driveshaft's, but for the face of each, which is let in round the shaft's end, its
-## bolts showing there, so that an end with nothing on it looks finished. Against another it is hidden.
+## One of a gearbox's shafts, with its couplings, which it always has.
 static func _ends(deep: bool) -> Array:
-	var at := func(along: float, aside: float, up: float) -> Array: return [aside, along, UP + up] if deep else [along, aside, UP + up]
-	var out := [StarterWorks._bar("shaft", "cylinder", at.call(-11.0, 0.0, 0.0), at.call(11.0, 0.0, 0.0), 6.0, 10)]
+	var out := [StarterWorks._bar("shaft", "cylinder", _at(deep, -11.0), _at(deep, 11.0), 6.0, 10)]
 	for side: float in [-1.0, 1.0]:
-		var face := StarterWorks._bar("coupling", "spin", at.call(side * 10.2, 0.0, 0.0), at.call(side * 12.0, 0.0, 0.0), 12.0, 10)
-		face["points"] = [[0, 0], [16, 0], [16, 16], [13, 16], [13, 9], [7, 9], [7, 14], [0, 14]]
-		out.append(face)
-		out.append(StarterWorks._bar("coupling", "cylinder", at.call(side * 8.4, 0.0, 0.0), at.call(side * 10.4, 0.0, 0.0), 7.8, 10))
-		for k in 5:
-			var a := TAU * k / 5.0
-			out.append(StarterWorks._bar("marks", "cylinder", at.call(side * 9.5, 4.85 * cos(a), 4.85 * sin(a)), at.call(side * 10.4, 4.85 * cos(a), 4.85 * sin(a)), 1.5, 6))
-			out.append(StarterWorks._bar("marks", "cylinder", at.call(side * 11.0, 3.75 * cos(a), 3.75 * sin(a)), at.call(side * 11.75, 3.75 * cos(a), 3.75 * sin(a)), 1.5, 6))
+		out.append_array(_half(deep, side))
 	for part in out:
 		part["piece"] = TURN_2 if deep else TURN
+	return out
+
+
+## A place `along` a shaft across, or front to back, and off its line.
+static func _at(deep: bool, along: float, aside: float = 0.0, up: float = 0.0) -> Array:
+	return [aside, along, UP + up] if deep else [along, aside, UP + up]
+
+
+## Half a coupling, at one side of the block. Its face is let in round the shaft's end, its bolts showing there, so that an end with nothing on
+## it looks finished. Against another it is hidden.
+static func _half(deep: bool, side: float) -> Array:
+	var face := StarterWorks._bar("coupling", "spin", _at(deep, side * 10.2), _at(deep, side * 12.0), 12.0, 10)
+	face["points"] = [[0, 0], [16, 0], [16, 16], [13, 16], [13, 9], [7, 9], [7, 14], [0, 14]]
+	var out := [face, StarterWorks._bar("coupling", "cylinder", _at(deep, side * 8.4), _at(deep, side * 10.4), 7.8, 10)]
+	for k in 5:
+		var a := TAU * k / 5.0
+		out.append(StarterWorks._bar("marks", "cylinder", _at(deep, side * 9.5, 4.85 * cos(a), 4.85 * sin(a)), _at(deep, side * 10.4, 4.85 * cos(a), 4.85 * sin(a)), 1.5, 6))
+		out.append(StarterWorks._bar("marks", "cylinder", _at(deep, side * 11.0, 3.75 * cos(a), 3.75 * sin(a)), _at(deep, side * 11.75, 3.75 * cos(a), 3.75 * sin(a)), 1.5, 6))
 	return out
 
 

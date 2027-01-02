@@ -23,6 +23,7 @@ static func run(t: TestReport) -> void:
 		"the car is an object (not a feature, a block or held), 2 blocks across, 4 deep and 2 tall, in two palettes, "
 		+ "inside its space")
 	_run_power(t)
+	_shaft_runs(t)
 	t.check(ObjectShape.clean_size([0, 9, 2.6]) == [1, 8, 2] and ObjectShape.clean_size("x") == [1, 1, 1],
 		"a size is three whole numbers from 1 to 8")
 
@@ -1207,12 +1208,49 @@ static func _gui_move(c: Control, at: Vector2) -> void:
 
 
 ## What carries power (examples/Belts.chargame): what turns is the piece "Turn", on the shaft's line, and the belts' sizes are the game's.
+## Where a line of driveshafts has its couplings (ShaftRun).
+static func _shaft_runs(t: TestReport) -> void:
+	var wrong: Array[String] = []
+	for blocks in range(1, 61):
+		var all := Array(ShaftRun.lengths(blocks))
+		var back := all.duplicate()
+		back.reverse()
+		if all.reduce(func(a: float, b: float) -> float: return a + b) != float(blocks) or all.max() > 3.0 or (all.size() > 1 and all.min() < 2.0) or all != back or all.size() != ceili(blocks / 3.0):
+			wrong.append("%d: %s" % [blocks, all])
+	t.check(wrong.is_empty() and ShaftRun.lengths(0).is_empty() and ShaftRun.couplings(3).is_empty(), "a run of 1 to 60 driveshafts: the fewest couplings that leave no length over 3 blocks, none under 2 blocks between two, the same from its middle both ways", str(wrong))
+	# a line along x, and one along z beside its end: a gearbox, 5 shafts, a bearing, 4 shafts, nothing; the other, 7
+	var shafts := {Vector3i(6, 0, 0): [Vector3i(1, 0, 0), false]}
+	for x in [1, 2, 3, 4, 5, 7, 8, 9, 10]:
+		shafts[Vector3i(x, 0, 0)] = [Vector3i(1, 0, 0), true]
+	for z in range(1, 8):
+		shafts[Vector3i(11, 0, z)] = [Vector3i(0, 0, 1), true]
+	var faces := ShaftRun.faces(shafts, func(at: Vector3i, way: Vector3i) -> bool: return at + way == Vector3i.ZERO)
+	var row := func(from: Vector3i, way: Vector3i, many: int) -> Array: return range(many).map(func(i: int) -> Array: return faces[from + way * i])
+	t.check(row.call(Vector3i(1, 0, 0), Vector3i(1, 0, 0), 10) == [[1, 0], [0, 0], [2, 2], [0, 0], [0, 0], [0, 0], [0, 0], [0, 1], [1, 0], [0, 0]]
+		and row.call(Vector3i(11, 0, 1), Vector3i(0, 0, 1), 7) == [[0, 0], [0, 1], [1, 0], [0, 0], [0, 1], [1, 0], [0, 0]] and faces.size() == shafts.size(),
+		"a bearing ends a run as a coupling does, with none beside it; a gearbox has one; a run of 5 has its one in the middle block", str(faces))
+	var one := ObjectGlb.scene_of(GameFile.load_from("res://examples/Belts.chargame").item("driveshaft"))
+	var left := one.find_child(ShaftRun.LEFT, true, false) as Node3D
+	var right := one.find_child(ShaftRun.RIGHT, true, false) as Node3D
+	var reach := func(half: Node3D) -> float: return ((half.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).get_aabb()).get_center().x + half.position.x
+	ShaftRun.dress(one, [ShaftRun.FACE, ShaftRun.NONE])
+	var shown := [left.visible, right.visible, reach.call(left) < -0.3]
+	one.rotation_degrees.y = 180.0
+	ShaftRun.dress(one, [ShaftRun.FACE, ShaftRun.NONE])
+	shown.append_array([left.visible, right.visible, reach.call(right) > 0.3])
+	ShaftRun.dress(one, [ShaftRun.MIDDLE, ShaftRun.MIDDLE])
+	shown.append_array([left.visible, right.visible, absf(reach.call(left)) < 0.1, absf(reach.call(right)) < 0.1])
+	t.check(shown == [true, false, true, false, true, true, true, true, true, true], "a driveshaft's halves are shown at the side asked for, whichever way it is turned, and meet in its middle", str(shown))
+	one.free()
+
+
 static func _run_power(t: TestReport) -> void:
 	var game := GameFile.load_from("res://examples/Belts.chargame")
 	var wrong: Array[String] = []
 	for id: String in ["belt_wheel_small", "belt_wheel_big", "belt_generator", "driveshaft", "driveshaft_bearing", "driveshaft_wall"]:
 		var it := game.item(id)
-		var turns := it.parts.filter(func(p: Dictionary) -> bool: return p.get("piece", "") == "Turn")
+		var halves := id.begins_with("driveshaft")          # its two half couplings are pieces on the one that turns
+		var turns := it.parts.filter(func(p: Dictionary) -> bool: return p.get("piece", "") == "Turn" or halves and String(p.get("piece", "")).begins_with("Coupling"))
 		var round_it := AABB()
 		for p: Dictionary in turns:
 			for flat: PackedFloat64Array in HeldItemShape.part_polygons(p):
@@ -1221,7 +1259,7 @@ static func _run_power(t: TestReport) -> void:
 					round_it = AABB(at, Vector3.ZERO) if round_it == AABB() else round_it.expand(at)
 		var y := 12.0 if id == "belt_generator" else 0.0
 		var wide := 22.0 if id == "belt_wheel_big" else 12.0
-		if it.pieces.size() != 1 or it.pieces[0]["name"] != "Turn" or it.pieces[0]["axis"] != "across" or it.pieces[0]["pivot"] != [0.0, y, 12.0]:
+		if it.pieces.map(func(p: Dictionary) -> Array: return [p["name"], p["on"]]) != ([["Turn", ""], [ShaftRun.RIGHT, "Turn"], [ShaftRun.LEFT, "Turn"]] if halves else [["Turn", ""]]) or it.pieces[0]["axis"] != "across" or it.pieces[0]["pivot"] != [0.0, y, 12.0]:
 			wrong.append("%s: its piece" % id)
 		elif absf(round_it.size.z - wide) > 0.5 or absf(round_it.get_center().z - 12.0) > 0.3 or absf(round_it.size.x - (16.0 if y > 0.0 else 24.0)) > 0.01:
 			wrong.append("%s: what turns is %s" % [id, round_it])
