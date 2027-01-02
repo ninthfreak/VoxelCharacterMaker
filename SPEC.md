@@ -1732,6 +1732,10 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
     a stand spot, "Operator".
   - **Pump jack**: 3 blocks across, 7 deep, 6 tall; a small one, with its well and engine. Its clip "Pump" goes round in 6
     seconds, a stroke of 1.2 m. The well's outlet is a pipe's end, in the middle of the front.
+- **Beds** (owner, 2027-01; `tools/beds/make_game.gd`, `examples/Beds.chargame`): the five of the owner's first setting, at real sizes and with no wood
+  in them. `net_cot` (1 by 2 blocks: steel tube and woven cord), `molded_bunk` (2 by 1, its back to the wall), `spring_bed`, `foam_bed` and `brine_bed` (2 by 2). The head is at
+  the back, toward the wall. Bunks are a block high each, so one placed on another stands two or three high and their rungs make one ladder. Each has a
+  seat on its edge, or one on each side; lying down is not a kind of spot yet. Someone sitting on a lower bunk has their head close against the one above.
 - **What carries power** (owner, 2027-01; `tools/belts/make_game.gd`, `examples/Belts.chargame`; not in a new game): a small and a big belt wheel,
   a generator 2 blocks deep, and three **driveshafts** of one block: plain, on a bearing, and through a wall (a housing that fills the block).
   Every shaft runs across, 12 units up, 6 thick and ten-sided (owner: "driveshafts will be decagons"), to both sides of its block; a driveshaft has

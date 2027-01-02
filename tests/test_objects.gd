@@ -49,6 +49,7 @@ static func run(t: TestReport) -> void:
 
 	_pieces(t)
 	_spots(t)
+	_beds(t)
 	_clips(t)
 	_furniture(t)
 	_works(t)
@@ -561,6 +562,28 @@ static func _clips(t: TestReport) -> void:
 
 
 ## Spots: where a person stands to use an object or sits on it; how a body sits on a seat.
+## The five beds (tools/beds/make_game.gd).
+static func _beds(t: TestReport) -> void:
+	var g := GameFile.load_from("res://examples/Beds.chargame")
+	var wrong: Array[String] = []
+	var sizes := {"net_cot": [1, 2, 1], "molded_bunk": [2, 1, 1], "spring_bed": [2, 2, 1], "foam_bed": [2, 2, 1], "brine_bed": [2, 2, 1]}
+	for id: String in sizes:
+		var it := g.item(id)
+		if it == null or Array(it.blocks_size) != sizes[id] or not ObjectShape.parts_outside(it).is_empty():
+			wrong.append("%s: its size" % id)
+			continue
+		if it.spots.size() != (1 if id == "molded_bunk" else 2):
+			wrong.append("%s: %d seats" % [id, it.spots.size()])
+		for spot: Dictionary in it.spots:
+			var high := float(spot["place"][2]) / 24.0
+			if spot["kind"] != ObjectShape.SEAT or high < 0.4 or high > 0.6:
+				wrong.append("%s: a seat %.2f m high" % [id, high])
+		for palette: Dictionary in it.palettes.values():
+			if palette.size() != it.roles.size():
+				wrong.append("%s: a palette without all its roles" % id)
+	t.check(wrong.is_empty() and g.items.size() == sizes.size(), "the five beds: each inside its blocks, its seats 40 to 60 cm high, every palette whole", str(wrong))
+
+
 static func _spots(t: TestReport) -> void:
 	var car := TestCar.make()
 	t.check(car.spots.size() == 3 and car.spots[0]["name"] == "Driver" and car.spots[0]["kind"] == ObjectShape.SEAT
