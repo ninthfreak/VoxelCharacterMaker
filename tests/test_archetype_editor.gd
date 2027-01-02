@@ -1034,8 +1034,9 @@ static func _something_new(t: TestReport, first: CharacterEditor) -> void:
 	t.check(TargetPage.condition_keys().has("lucky") and ws.choices_of("lucky").map(func(c: Dictionary) -> String: return c["label"]) == ["A coin", "A bean"],
 		"a limit and a target can name it, with its choices")
 	var told: Array = TestMcp._json(TestMcp._call(ed, "reference", {"topic": "archetypes"}))["aspects_in_the_order_rolled"]
-	t.check(told[-1]["aspect"] == "lucky" and told[-1]["words"] == ["coin", "bean"] and told[-1]["is"] == "What a person keeps in a pocket.",
-		"Claude's reference tells of it", str(told[-1]))
+	told = told.filter(func(one: Dictionary) -> bool: return one["aspect"] == "lucky")
+	t.check(told.size() == 1 and told[0]["words"] == ["coin", "bean"] and told[0]["is"] == "What a person keeps in a pocket.",
+		"Claude's reference tells of it", str(told))
 	var odd := ed.mcp.tools.archetypes.check("", {"name": "Odd", "people": {"lucky": [["horseshoe", 4]]}})
 	t.check(odd.size() == 1 and odd[0].contains("coin") and ed.mcp.tools.archetypes.check("", {"name": "Even", "people": {"lucky": [["bean", 4]]}}).is_empty(),
 		"and a wrong choice from Claude is refused, a right one taken", str(odd))

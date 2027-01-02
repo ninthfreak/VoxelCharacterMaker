@@ -165,8 +165,9 @@ hundred times the cost: "I don't want this kind of slip to happen again."
 - **Blocks** (owner, 2026-12; SPEC.md section 7.9): the game's world is made of blocks, each a shape of a few parts
   in a 1 m cell, made on the Blocks tab and exported as a `.glb` file each under PrismCraft's contract
   (`core/block_glb.gd`, whose validator is PrismCraft's, copied as it was). A block is a bare shape: shape and
-  material are apart, and the game puts the material on. A block is a `GarmentItem` of slot `block`; it makes no
-  character shape, so it has no Python twin. Claude's connection makes them too (`set_item`, kind `block`; objects it only reads). Materials (a flat color or a PNG, and how the game lays it on) are
+  material are apart, and the game puts the material on. Its parts are joined into one closed shape as it is exported, by Godot's CSG
+  (`BlockShape.joined_faces`). A block is a `GarmentItem` of slot `block`; it makes no
+  character shape, so it has no Python twin. Claude's connection makes them too (`set_item`, kind `block`; `set_material`; objects it only reads). Materials (a flat color or a PNG, and how the game lays it on) are
   kept in the game file and exported into the game's `materials/` (`core/block_material.gd`); the Blocks tab tries
   them on with a copy of the game's projection (`editor/block_look.gd`), which must follow the game's shader. PNGs
   are brought in by file name on the Materials page (Import PNGs, or dropped there). Do not reuse the old voxel
@@ -181,9 +182,9 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   parts with color roles and palettes in a space 1 to 8 blocks each way, made on the Objects tab and exported as
   `objects/<id>.glb` and `.json` (`core/object_glb.gd`). An object is a `GarmentItem` of slot `object`; no Python
   twin. Its moving pieces (hinge, slide, spin about one of its three axes, nested) are made on the Pieces page and
-  exported as nodes at their pivots. Its spots (stand or seat, a facing) are made on the Spots page, exported as
-  empty nodes, and used by `GameCharacter.sit_on` and `stand_at`; every body sits on a seat by one rule
-  (`ObjectShape.seat_point`). Its keyed clips (keys over time for its pieces, steady between them) are made on the
+  exported as nodes at their pivots. Its spots (stand, seat or lie, a facing) are made on the Spots page, exported as
+  empty nodes, and used by `GameCharacter.sit_on`, `lie_on` and `stand_at`; every body sits on a seat and lies on a bed by one rule each
+  (`ObjectShape.seat_point`, `lying`). Its keyed clips (keys over time for its pieces, steady between them) are made on the
   Clips page, a piece dragged in the view keying it at the playhead, and exported as animations in the `.glb`
   (`core/object_clips.gd`). All four steps are built. An object with a clip named "Open" opens and closes in the game
   (`runtime/openable.gd`, `Openable`): one rule for doors, fridges and hatches; do not add another. One with several, as a car's doors, has clips
@@ -219,14 +220,18 @@ hundred times the cost: "I don't want this kind of slip to happen again."
 - **Symbols on clothes** (owner, 2026-12-31; SPEC.md section 7.7b): the static sign's icons, always stenciled. The garment says which places it has (back, pocket,
   left and right shoulder) and colors them by its role "symbol"; who wears it says which symbol. Something worn is made and copied with `ClothSymbols.entry`, never
   as an item and a palette alone: that loses its symbols. Policies set them by place ("symbol.back", on the Kit page), rolled after the kit. Paint, not a shape: no Python twin.
+- **Helmets** (owner, 2027-01; SPEC.md section 7.6b): a hat with five values (`GarmentItem.helmet`), its shell one rule for every head, with a Python
+  twin (`LowpolyHelmet`, `lowpoly/helmet.py`). Hair is pressed flat under it and ears it covers are left out. Its versions are other shapes of it, and its visor up or down is the wearer's ("open": "visor_up"). Never an ear plate or shell built of parts.
+- **Body armor** (owner, 2027-01; SPEC.md section 7.6c): a special shape, `armor`: a stiff panel on shoulder straps, over the uniform, with a Python twin (`LowpolyArmor`,
+  `lowpoly/armor.py`). Its item is one solid color. It presses the chest under it by one rule for every body, which asks nothing about the body type.
 - **Zips, buttons and pockets** (owner, 2027-01; SPEC.md section 7.7c): on the garment, never on who wears it (`core/cloth_details.gd`, `ClothDetails`), colored by its roles "closing" and
   "pocket". Paint, as symbols are: drawn by the shader (`LowpolyRig`, `DETAILS`), one rule for every body, no Python twin.
-- **Versions of a garment** (owner, 2027-01; SPEC.md section 7.7d): one item made more than one way, its front and pockets only (`GarmentItem.versions`); another shape is
+- **Versions of a garment** (owner, 2027-01; SPEC.md section 7.7d): one item made more than one way, its front and pockets only (`GarmentItem.versions`; a helmet's, its five values); another shape is
   another item. Who wears it says which, a worn entry's "version"; policies narrow them as they do palettes. What reads a worn garment's front or pockets asks `GameFile.worn_item`.
 - **The Clothes tab has all about clothes** (owner, 2027-01: "Clothes are their own thing"): one list, a tick is what the current character wears, and the
   Worn page (`editor/worn_panel.gd`) has how. Nothing about wearing goes on the Character tab, and there is no second list of clothes.
 - **Worn open or closed** (owner, 2027-01; SPEC.md section 7.7d): the wearer's, a worn entry's "open" (`core/cloth_wear.gd`, `ClothWear`), for what has a zip or buttons over the
-  chest. `ClothSymbols.entry` keeps it with the symbols and the version: what copies something worn passes all three.
+  chest; "to_hem" is unzipped, the two sides hanging apart (not for what has legs). In policies each garment has its own ("open.<its id>"), never one setting for all they wear (owner: "Every piece of clothing should have its own options"). `ClothSymbols.entry` keeps it with the symbols and the version: what copies something worn passes all three.
 - **Portraits** (owner, 2026-12; SPEC.md section 7.13): a painted portrait of a saved character or a rolled person,
   one 256 pixel picture, kept as a block: the picture panel stock shape with the picture as its own material. One
   renderer, a runtime piece the editor calls (`runtime/portrait.gd`, `portrait_paint.gdshader`); its arm poses are
@@ -251,10 +256,10 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   file holds only the values. A change to how engines look is made in the rule, for every mix of the values (`tests/test_engines.gd`),
   never on one engine. No Python twin. Seven are in `examples/Engines.chargame` (`tools/engines/make_game.gd`). An engine in
   another object is linked, never copied into it, at a **mount** (`GarmentItem.engines`; the Objects tab's Engine page; `runtime/engine_mount.gd`,
-  `EngineMount`, in the game). Four sizes, small, medium, large and huge, worked out from the room an engine takes (`EngineShape.ROOMS`), never
+  `EngineMount`, in the game). Five sizes, small, medium, large, huge and giant (an engine house's, which stays where it is built), worked out from the room an engine takes (`EngineShape.ROOMS`), never
   chosen; a mount takes its own size and any smaller. They meet at the end of the shaft. The clip an engine drives never runs by itself. Its power is worked out by a few constants there, simple on purpose and to be revised
   (owner, 2026-12), and set against today's best engines, never the 1940s: 30% oxygen, Spec fuel, people remarkably good at engines (the inline six is
-  their performance engine, as the V8 is on Earth; a V8 is normally push-rod, for tight spaces); a mount says how much it needs. What looks through an object's nodes in the game uses `EngineMount.own`, so as to leave its
+  their performance engine, as the V8 is on Earth; a V8 is normally push-rod, for tight spaces); a mount says how much it needs. The game builds any engine from its code (`EngineShape.code_of`; `docs/ENGINE_CODES.md`): what a code means never changes, and engines are never saved in bulk. What looks through an object's nodes in the game uses `EngineMount.own`, so as to leave its
   engines alone.
 - **Vehicles** (owner, 2026-12-31; SPEC.md section 7.17): body on frame; a few values and eight outline points (`GarmentItem.vehicle`) on an object, one rule
   makes the rest (`core/vehicle_shape.gd`, `VehicleShape`; its parts are of the kind "faces", never written to a file), as with engines. Wheels are always plain

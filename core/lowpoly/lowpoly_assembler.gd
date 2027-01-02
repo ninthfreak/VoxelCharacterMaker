@@ -95,7 +95,20 @@ static func dress_key(req: CharacterRequest) -> String:
 ## The character's hair as it is built: the values that apply, with no bangs or spikes under a mask (every mask the game has
 ## covers the whole face, the forehead too).
 static func _hair_of(req: CharacterRequest) -> Dictionary:
+	if not _helmets(req).is_empty():
+		return HairSettings.under_helmet(HairSettings.clean(req.hair, not MaskSettings.clean(req.mask).is_empty()))
 	return HairSettings.clean(req.hair, not MaskSettings.clean(req.mask).is_empty())
+
+
+## The helmet worn (LowpolyHelmet), as a list of one or none: hair lies flat under it. Of hats made of parts only the first worn is
+## built, so a helmet after another hat is not there.
+static func _helmets(req: CharacterRequest) -> Array:
+	if req.game_file != null:
+		for e: Dictionary in req.worn:
+			var it := req.game_file.worn_item(e)
+			if it != null and it.is_parts_hat() and (req.solo_item.is_empty() or it.id == req.solo_item):
+				return [it] if LowpolyHelmet.is_helmet(it) else []
+	return []
 
 
 ## The face drawn on a dressed figure (as dress() makes it), the marks on its bare skin (LowpolySkin), its glasses and
@@ -296,6 +309,8 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 		# each piece on the right cut into triangles as its mirror twin on the left is (MirrorCuts), before anything is
 		# laid on it, so that what is laid on it mirrors too; then again for the shapes, and for the face
 		MirrorCuts.figure(f)
+	if _helmets(req).any(LowpolyHelmet.covers_ears):      # ears a helmet covers are left out
+		f.polygons = f.polygons.filter(func(p: Dictionary) -> bool: return String(p["at"]) != "ear")
 	if req.game_file != null:
 		ClothSymbols.put(f, body, req)
 		ClothDetails.put(f, body, req)
@@ -720,6 +735,8 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 	if head != null:
 		var first := body.points.size()
 		fit.use_head(head, body.head_raise, first, bare_count - first)
+	if shapes.any(func(s: Array) -> bool: return String(s[4]) == "armor"):
+		LowpolyArmor.press(fit)                           # armor presses the chest under it
 	var raised_hood := func(s: Array) -> bool:
 		return String(s[4]) == "hood" and LowpolyShapes._flag(LowpolyShapes.settings("hood", s[5])["raised"])
 	var order := shapes.duplicate()
@@ -746,6 +763,10 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 				corners.push_back(f.add_point(Vec64.at(pts, i), (shares[i] as Dictionary).duplicate()))
 			f.polygons.append({"corners": corners, "color": q["color"], "region": "", "part": String(q.get("part", "chest")),
 				"piece": "shape:" + kind, "hidden": false, "by": item_id, "at": ""})
+			if q.has("see_through"):
+				f.polygons[-1]["see_through"] = q["see_through"]
+			if q.has("stiff"):
+				f.polygons[-1]["stiff"] = true
 	var hangs_long := false
 	var locks := HairSettings.NONE                        # the locks beside the face: none under a raised hood
 	var hair_color := Color.MAGENTA
@@ -784,6 +805,7 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 		var made: Array = []
 		match kind:
 			"straps": made = LowpolyShapes.straps(fit, params, colors, item_id)
+			"armor": made = LowpolyArmor.armor(fit, params, colors, item_id)
 			"skirt": made = LowpolyShapes.skirt(fit, params, colors, item_id)
 			"cape": made = LowpolyShapes.cape(fit, params, colors, item_id)
 			"hood": made = LowpolyHood.hood(fit, params, colors, item_id)
@@ -823,7 +845,8 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 		if head == null:
 			f.warnings.append("%s: no head to wear it on" % it.id)
 			continue
-		var on: Array = LowpolyHat.on_head(f, it, hats[k][1], body.head_raise)
+		var on: Array = LowpolyHelmet.on_head(f, it, hats[k][1], head, body.head_raise) if LowpolyHelmet.is_helmet(it) \
+			else LowpolyHat.on_head(f, it, hats[k][1], body.head_raise)
 		put.call(on[0], LowpolyHat.KIND, it.id)
 		for note in on[1]:
 			f.warnings.append("%s: %s" % [it.id, note])

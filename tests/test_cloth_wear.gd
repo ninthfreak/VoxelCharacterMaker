@@ -47,41 +47,69 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	jacket.specials[0]["params"]["cutaway"] = 0             # not cut away below the button, where the shirt would show too
 	for body in [[0, 0], [100, 100]]:
 		var shown := {}
-		for way in ["closed", "to_chest", "to_belly", "to_waist"]:
+		for way in ["closed", "to_chest", "to_belly", "to_waist", "to_hem"]:
 			c.body_type = body[0]
 			c.body_build = body[1]
 			c.worn = [{"item": "shirt", "palette": "default"}, ClothSymbols.entry("suit_jacket", "navy", null, way)]
 			var f := LowpolyAssembler.assemble(library, c.make_request(w))
 			var low := 99.0                                   # how far down the shirt under it shows
+			var wide := 0.0                                   # and how far from the middle at the waist
 			for p in f.polygons:
 				if p["by"] == "shirt" and not bool(p["hidden"]) and String(p["region"]).ends_with(".F") and String(p["part"]) == "chest":
 					for k in p["corners"]:
 						low = minf(low, f.points[k].z)
-			shown[way] = [low, f.warnings.size()]
+				if p["by"] == "shirt" and String(p["region"]).begins_with("belly.") and String(p["region"]).ends_with(".F"):
+					for k in p["corners"]:
+						wide = maxf(wide, absf(f.points[k].x - 12.0))
+			shown[way] = [low, f.warnings.size(), wide]
 		t.check(shown["closed"][0] == 99.0 and shown["to_chest"][0] > shown["to_belly"][0] and shown["to_belly"][0] > shown["to_waist"][0]
 			and shown.values().all(func(s: Array) -> bool: return s[1] == 0), "body type %d, build %d: closed hides the shirt, each way open shows more" % body, str(shown))
+		t.check(shown["to_hem"][2] > 1.5 and shown["to_hem"][2] > shown["to_waist"][2] + 0.5, "unzipped: the two sides hang apart down to the hem", str(shown))
+	var coveralls := GarmentItem.from_json("coveralls", jacket.to_json())
+	coveralls.coverage["upper_thigh.L"] = {"role": "cloth", "bulk": 1}
+	t.check(ClothWear.can_be(jacket, "to_hem") and ClothWear.can(coveralls) and not ClothWear.can_be(coveralls, "to_hem")
+		and ClothWear.way_of(coveralls, "to_hem") == "to_waist" and ClothWear.way_of(coveralls, "closed") == "closed", "what has legs opens to the waist at most")
 
 	# in policies
 	w = _game()
 	w.save_outfit("Crew", [ClothSymbols.entry("suit_jacket", "navy", null, "to_waist"), {"item": "tunic", "palette": "default"}])
-	w.policies = CharacterPolicy.all_from_json({"zipped": {"name": "Buttoned up", "people": {"open": [["closed", 4]]}},
+	w.policies = CharacterPolicy.all_from_json({"zipped": {"name": "Buttoned up", "people": {"open.suit_jacket": [["closed", 4]]}},
 		"uniform": {"name": "Uniform", "kit": [{"slot": "clothes", "choices": [[[{"outfit": "Crew"}], 4]]}]}})
 	w.archetypes = PersonRoll.clean_archetypes({"guard": {"name": "Guard", "links": [{"policy": "zipped"}, {"policy": "uniform"}]}})
 	var r := PersonRoll.roll(w, "guard", 1)
-	t.check(r["who"].worn[0].get("open") == "closed" and not r["who"].worn[1].has("open") and r["why"]["open"]["by"] == "zipped" and r["why"]["open"]["on"] == ["suit_jacket"],
-		"a policy closes all that can be, and why says so", str(r["who"].worn))
-	w.policies["zipped"].people["open"] = [["as_made", 4]]
+	t.check(r["who"].worn[0].get("open") == "closed" and not r["who"].worn[1].has("open") and r["why"]["open.suit_jacket"]["by"] == "zipped",
+		"a policy closes a jacket, and why says so", str(r["who"].worn))
+	w.policies["zipped"].people["open.suit_jacket"] = [["as_made", 4]]
 	t.check(not PersonRoll.roll(w, "guard", 1)["who"].worn[0].has("open"), "as made undoes an outfit's own")
-	w.policies["zipped"].people.erase("open")
+	w.policies["zipped"].people.erase("open.suit_jacket")
 	t.check(PersonRoll.roll(w, "guard", 1)["who"].worn[0]["open"] == "to_waist" and w.outfit("Crew")[0]["open"] == "to_waist", "no policy: as the outfit has it")
-	t.check(not TargetPage.condition_keys().has("open"), "it is no thing to ask about")
+	t.check(not TargetPage.condition_keys().any(func(k: String) -> bool: return k.begins_with("open")), "it is no thing to ask about")
+	# a jacket and the shirt under it, each worn its own way, by policies of their own
+	w.policies = CharacterPolicy.all_from_json({"jacket": {"name": "Jackets", "people": {"open.suit_jacket": [["to_hem", 4], ["closed", 4]], "open": [["closed", 4]]}},
+		"top": {"name": "Shirts first", "people": {"open.dress_shirt": [["closed", 4], ["to_chest", 4]]}},
+		"uniform": {"name": "Uniform", "kit": [{"slot": "clothes", "choices": [[[{"item": "dress_shirt"}, {"item": "suit_jacket"}], 4]]}]}})
+	w.archetypes = PersonRoll.clean_archetypes({"guard": {"name": "Guard", "links": [{"policy": "top"}, {"policy": "jacket"}, {"policy": "uniform"}]}})
+	t.check(w.policy("jacket").people.keys() == ["open.suit_jacket"] and CharacterPolicy.from_json("x", w.policy("top").to_json()).people == w.policy("top").people, "kept in the file, each garment by its id")
+	var both := {}
+	for i in 60:
+		r = PersonRoll.roll(w, "guard", i)
+		var on: Array = r["who"].worn.map(func(e: Dictionary) -> String: return e.get("open", "-"))
+		both["%s %s" % on] = true
+		if i == 0:
+			t.check(r["why"]["open.dress_shirt"]["by"] == "top" and r["why"]["open.suit_jacket"]["by"] == "jacket" and (r["why"]["open.suit_jacket"]["beat"] as Array).is_empty(), "each has its own winner")
+	t.check(both.size() == 4, "all four pairs happen: neither says anything of the other", str(both.keys()))
+	w.policy("top").limits.append({"aspect": "open.suit_jacket", "not": ["to_hem"]})
+	t.check(range(40).all(func(i: int) -> bool: return PersonRoll.roll(w, "guard", i)["who"].worn[1]["open"] == "closed"), "a limit can be about one garment")
+	w.remove_item("suit_jacket")
+	t.check(w.policy("jacket").people.is_empty() and w.policy("top").limits.is_empty(), "a garment deleted takes its settings with it")
+	w.add_item(jacket)
 
 	# in the game
 	var who := GameCharacter.new()
 	w.add_character(c)
 	c.worn = [{"item": "suit_jacket", "palette": "navy"}, {"item": "tunic", "palette": "default"}]
 	who.setup(w, "a")
-	t.check(who.wear_open("closed") and who.definition.worn[0]["open"] == "closed" and not who.definition.worn[1].has("open") and not who.wear_open("closed"), "the game closes what can be, and hears when nothing changed")
+	t.check(who.wear_open("closed", "suit_jacket") and who.definition.worn[0]["open"] == "closed" and not who.definition.worn[1].has("open") and not who.wear_open("closed", "suit_jacket") and not who.wear_open("closed", "tunic"), "the game closes what can be, and hears when nothing changed")
 	who.put_on("suit_jacket", "tan")
 	t.check(who.definition.worn[0] == {"item": "suit_jacket", "palette": "tan", "open": "closed"}, "another palette: it stays closed", str(who.definition.worn))
 	t.check(who.wear_open("", "suit_jacket") and not who.definition.worn[0].has("open"), "and is as made again")
@@ -110,6 +138,17 @@ static func run_editor(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(not ed.current_character().worn.back().has("open"), "undo")
 	var ok := TestMcp._call(ed, "set_character", {"id": ed.current_character().id, "values": {"worn": [{"item": "suit_jacket", "palette": "navy", "open": "to_waist"}]}})
 	t.check(not bool(ok["isError"]) and ed.current_character().worn[0]["open"] == "to_waist", "Claude opens one", TestMcp._text(ok))
+	ok = TestMcp._call(ed, "set_character", {"id": ed.current_character().id, "values": {"worn": [{"item": "suit_jacket", "palette": "navy", "open": "to_hem"}]}})
+	t.check(not bool(ok["isError"]) and ClothWear.describe(ed.game_file.item("suit_jacket"), "to_hem") == "unzipped", "unzipped too", TestMcp._text(ok))
+	tab.clothes.select("suit_jacket")
+	tab.worn_panel.refresh()
+	t.check(String(pick.get_selected_metadata()) == "to_hem" and not pick.is_item_disabled(pick.selected), "and the page shows it")
+	ed.game_file.item("suit_jacket").coverage["upper_thigh.L"] = {"role": "cloth", "bulk": 1}
+	tab.worn_panel.refresh()
+	t.check(String(pick.get_selected_metadata()) == "to_waist" and pick.is_item_disabled(pick.item_count - 1) and pick.get_item_tooltip(pick.item_count - 1).contains("legs"),
+		"with legs, it is grayed out and says why")
+	var legs := TestMcp._call(ed, "set_character", {"id": ed.current_character().id, "values": {"worn": [{"item": "suit_jacket", "palette": "navy", "open": "to_hem"}]}})
+	t.check(bool(legs["isError"]) and TestMcp._text(legs).contains("legs"), "and Claude is told", TestMcp._text(legs))
 	var no := TestMcp._call(ed, "set_character", {"id": ed.current_character().id, "values": {"worn": [{"item": "tunic", "palette": "default", "open": "closed"}]}})
 	t.check(bool(no["isError"]) and TestMcp._text(no).contains("closing"), "and is told what cannot be", TestMcp._text(no))
 
@@ -118,10 +157,18 @@ static func run_editor(t: TestReport, ed: CharacterEditor) -> void:
 	ed.show_tab("Archetypes")
 	var ws := ed.archetypes
 	ws.show_policy("coco", ArchetypesWorkspace.KIT)
-	t.check(ws.rows["open"].tick.disabled and ws.rows["open"].tick.tooltip_text.contains("Clothes tab"), "nothing in the kit opens: grayed out, and says where to change it", ws.rows["open"].tick.tooltip_text)
+	var opening := func() -> Array: return ws.rows.keys().filter(func(k: String) -> bool: return k.begins_with("open."))
+	t.check(opening.call().is_empty() and ws._open_note.text.contains("Clothes tab"), "nothing in the kit opens: it says so, and where to change it", ws._open_note.text)
 	ed.game_file.item("shirt").set_closing("zip")
 	ws.refresh()
 	TestEditor._lay_out(ed)
-	TestClothSymbols._click(ed, ws, ws.rows["open"].tick)
-	t.check(ed.game_file.policy("coco").people.has("open"), "a shirt with a zip: ticked, this policy sets it")
+	t.check(opening.call() == ["open.shirt"] and ws.rows["open.shirt"].tick.text == ed.game_file.item("shirt").name, "a garment that opens has a row, by its name", str(opening.call()))
+	TestClothSymbols._click(ed, ws, ws.rows["open.shirt"].tick)
+	t.check(ed.game_file.policy("coco").people.has("open.shirt") and ws.sets_words(ed.game_file.policy("coco")).contains("shirt, open or closed"), "ticked, this policy sets it")
+	t.check(Catalog.ids(ed.game_file).has("open.shirt") and not Catalog.ids(ed.game_file).has("open.tunic"), "limits list it too")
+	var made := TestMcp._call(ed, "set_policy", {"id": "coco", "values": {"people": {"open.shirt": [["closed", 4], ["to_chest", 1]]}}})
+	t.check(not bool(made["isError"]), "Claude sets one garment's", TestMcp._text(made))
+	for wrong: Array in [["open.tunic", "closing"], ["open.nothing", "no item"], ["open", "no aspect"]]:
+		made = TestMcp._call(ed, "set_policy", {"id": "coco", "values": {"people": {wrong[0]: [["closed", 4]]}}})
+		t.check(bool(made["isError"]) and TestMcp._text(made).contains(wrong[1]), "and is told of '%s'" % wrong[0], TestMcp._text(made))
 	TestEditor._fresh(ed)

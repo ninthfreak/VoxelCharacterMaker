@@ -7611,3 +7611,47 @@ SPEC.md section 8. `editor/worn_panel.gd`. No change to the file or to how anyth
   press itself (`ItemListPanel._pressed_x`).
 - A hat made of parts can be put on from the list; its making pages are grayed out (it is made on the Items tab).
 - Left: on the Item, Regions, Shapes and Colors pages a worn garment is shown as made, not as open as its wearer has it.
+
+## Blocks exported as one shape, and materials through Claude's connection (2027-01-01)
+
+The game asked for a tee that is "one closed shape with no faces hidden inside". SPEC.md 7.9 and section 8. No change to the file.
+
+- The joining is Godot's own CSG (`BlockShape.joined_faces`), about 1 ms a block. Measured on Diesel_world's 32 blocks: 20 are the same file as before,
+  12 are joined, and look the same from outside. Joined, the round bends have more triangles (48 to 74), the gable and the ramp fewer.
+- Godot works CSG out at the end of a frame; `_update_shape`, which it calls then, is called at once. It is not in Godot's documentation, so a later
+  Godot could change it: the blocks would then export as before, parts overlapping, and `tests/test_blocks.gd` says so.
+- CSG leaves pairs of triangles of no area, back to back, where round parts meet: taken out in pairs, which leaves the shape closed.
+- Blocks only: objects and held items still overlap.
+
+## Clothes worn unzipped (2027-01-01)
+
+SPEC.md 7.7d. An open front's new depth, `to_hem` (`lowpoly/front.py`, `core/lowpoly/lowpoly_front.gd`). File version 70.
+
+- Why: open to the waist, a V still meets at the belt, and on a body with a bust it pinches to a slit below it. A straight-sided opening does neither.
+- Looked at on slim, average and heavy bodies of both types: a waist-length jacket with a zip and with buttons, and a hip-length one.
+- Left: a V to the belly or the waist still pinches below a bust.
+- A policy's "Open or closed" went for everything worn that opens, so a jacket worn open had the shirt under it open as well. Now each garment has its
+  own setting, "open.<its id>" (`Catalog.entry` makes the entry when asked): rolled, won and limited on its own.
+
+## Helmets (2027-01-01)
+
+SPEC.md 7.6b. `core/lowpoly/lowpoly_helmet.gd`, `lowpoly/helmet.py`. File version 71.
+
+- Why a rule: of parts alone, plates over the ears and a chin strap stood off the head or cut into it from head to head, and nothing could be see-through.
+- The dome's height is one number (`HIGH`), and the walls go out to hold the head: sized to each head's own corners first, one head's came out 2.5
+  taller than another's, and a corner at 37 stood through the inside face.
+- The Items tab shows the real shell on the stand-in head. In the list's picture it stands alone, with no strap.
+- Weak spot: the tips of the longest sideburns stand a little out of sides to the jaw. About a pixel at game size.
+- Versions and the visor by who wears it (file version 72): `GameFile.worn_item` gives the helmet as it is worn, so nothing that draws one asks twice.
+  Found by looking: a helmet worn after another hat is not built, and still took the ears away. The hat that is built says so now.
+
+## Body armor (2027-01-01)
+
+SPEC.md 7.6c. `core/lowpoly/lowpoly_armor.gd`, `lowpoly/armor.py`. File version 74.
+
+- Why a shape: tried first with regions and straps, a vest followed the bust and was lost in the shirt. Cloth follows the body; armor bridges it.
+- How a flat panel clears everything: how far out it stands is a height profile less a curve across, each bending one way only, so a face clear of every
+  corner under it is clear of the surface between them.
+- The press is done once, on the dressed chest, before any shape is measured; straps and panels are then measured from what is left.
+- Weak spots: a symbol on the back of what is under it is hidden by the mesh, and armor has no places for symbols of its own. An arm held across the chest
+  can pass into the panel's edge a little.

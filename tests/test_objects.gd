@@ -13,7 +13,7 @@ static func run(t: TestReport) -> void:
 	var game := GameFile.create_default()
 	var ids := game.item_ids_made_on(GarmentItem.OBJECT)
 	ids.sort()
-	t.check_equal(ids, ["chair", "door", "fuel_drum", "ladder", "pipe", "pipe_corner",
+	t.check_equal(ids, ["chair", "door", "fuel_drum", "ladder", "ladder_half", "ladder_quarter", "pipe", "pipe_corner",
 		"pipe_valve", "pump_jack", "telephone", "window", "window_four_pane"] as Array[String],
 		"a new game has the starter objects: the telephone, the furniture and the works")
 	game.add_item(TestCar.make())
@@ -22,6 +22,7 @@ static func run(t: TestReport) -> void:
 		and car.blocks_size == [2, 4, 2] and car.palettes.size() == 2 and ObjectShape.parts_outside(car).is_empty(),
 		"the car is an object (not a feature, a block or held), 2 blocks across, 4 deep and 2 tall, in two palettes, "
 		+ "inside its space")
+	_run_power(t)
 	t.check(ObjectShape.clean_size([0, 9, 2.6]) == [1, 8, 2] and ObjectShape.clean_size("x") == [1, 1, 1],
 		"a size is three whole numbers from 1 to 8")
 
@@ -48,6 +49,9 @@ static func run(t: TestReport) -> void:
 
 	_pieces(t)
 	_spots(t)
+	_beds(t)
+	_lying(t)
+	_belt_machines(t)
 	_clips(t)
 	_furniture(t)
 	_works(t)
@@ -217,6 +221,28 @@ static func _works(t: TestReport) -> void:
 	rungs.append(rungs[0] + 24.0)
 	var steps := range(1, rungs.size()).map(func(i: int) -> float: return rungs[i] - rungs[i - 1])
 	t.check(steps.min() == 6.0 and steps.max() == 6.0, "a ladder's rungs are 25 cm apart, the same from one block to the next", str(steps))
+	for want: Array in [["ladder_half", 12.0, 2], ["ladder_quarter", 6.0, 1]]:
+		var short := ObjectShape.starter(want[0])
+		var its: Array = short.parts.filter(func(p: Dictionary) -> bool: return p["role"] == "rungs").map(func(p: Dictionary) -> float: return p["position"][2])
+		var high := 0.0
+		for q in HeldItemShape.polygons(short, {}):
+			var flat: PackedFloat64Array = q["pts"]
+			for k in range(2, flat.size(), 3):
+				high = maxf(high, flat[k])
+		t.check(its == rungs.slice(0, want[2]) and high == want[1] and short.spots == ladder.spots and short.palettes == ladder.palettes,
+			"%s: as high as its name says, its rungs where the whole one's are, climbed from the same place" % short.name, "%s %s" % [its, high])
+
+	# drums stack: from the floor to the top of the block, its bottom and its rim as wide, the lid and its caps below the rim
+	var drum := {0.0: 0.0, 24.0: 0.0}
+	var caps := 0.0
+	for q in HeldItemShape.polygons(ObjectShape.starter("fuel_drum"), {}):
+		var flat: PackedFloat64Array = q["pts"]
+		for k in range(0, flat.size(), 3):
+			if q["part"] > 0:
+				caps = maxf(caps, flat[k + 2])
+			elif drum.has(snappedf(flat[k + 2], 0.001)):
+				drum[snappedf(flat[k + 2], 0.001)] = maxf(drum[snappedf(flat[k + 2], 0.001)], flat[k])
+	t.check(drum[0.0] > 5.0 and absf(drum[24.0] - drum[0.0]) < 0.5 and caps > 22.5 and caps < 23.9, "a fuel drum is a block tall, and one stands on another", "%s %s" % [drum, caps])
 
 	# round the whole stroke: the arms' lower end stays on the crank's pin, the rod goes up as far as the horse head's
 	# face does, and nothing moving goes under the floor or out of the space
@@ -538,6 +564,154 @@ static func _clips(t: TestReport) -> void:
 
 
 ## Spots: where a person stands to use an object or sits on it; how a body sits on a seat.
+## The household machines a belt drives (examples/Belts.chargame): the big wheel where the game draws its belt to, and each turned all the way
+## round, the pump's plunger with it: nothing leaves the blocks, and nothing that turns goes into what stands still, or the pin into the crosshead.
+static func _belt_machines(t: TestReport) -> void:
+	var game := GameFile.load_from("res://examples/Belts.chargame")
+	var wrong: Array[String] = []
+	var wheel := _reach_of(game.item("belt_wheel_big"), ["wheel", "groove"])
+	for id: String in ["belt_washer", "belt_pump", "belt_grindstone"]:
+		var it := game.item(id)
+		var names := it.pieces.map(func(p: Dictionary) -> String: return p["name"])
+		if names != (["Turn", "Turn 2", "Stroke"] if id == "belt_pump" else ["Turn", "Turn 2"]) or it.pieces[0]["pivot"] != [0.0, 12.0, 12.0] \
+				or it.pieces[0]["axis"] != "across" or it.pieces[1]["axis"] != "across" or it.needs_kw != (1.0 if id == "belt_pump" else 0.5) \
+				or it.palettes.keys() != ["rust", "steel"] or Array(it.blocks_size) != [1, 2, 1]:
+			wrong.append("%s: its pieces, size, power or palettes" % id)
+		var own := _reach_of(it, ["wheel", "groove"], "Turn")
+		if not own.position.is_equal_approx(wheel.position + Vector3(0, 12, 0)) or not own.size.is_equal_approx(wheel.size):
+			wrong.append("%s: its wheel is %s" % [id, own])
+		var still: Array = []                                   # each: its role, and the planes of its faces (those that bulge everywhere)
+		var moving: Array = []                                  # each: its role, its piece, its points and its planes
+		for p: Dictionary in it.parts:
+			var points := PackedVector3Array()
+			var planes: Array[Plane] = []
+			for flat: PackedFloat64Array in HeldItemShape.part_polygons(p):
+				var face: Array[Vector3] = []
+				for k in range(0, flat.size(), 3):
+					face.append(Vector3(flat[k], flat[k + 1], flat[k + 2]))
+				for k in face.size():
+					points.append_array([face[k], 0.5 * (face[k] + face[(k + 1) % face.size()]), 0.5 * (face[k] + face[(k + 2) % face.size()])])
+				planes.append(Plane(face[0], face[1], face[2]))
+			var mid := Vector3.ZERO
+			for v in points:
+				mid += v / points.size()
+			for k in planes.size():
+				planes[k] = planes[k] if planes[k].distance_to(mid) < 0.0 else -planes[k]
+			var one := {"role": p["role"], "piece": p.get("piece", ""), "points": points, "planes": planes}
+			(still if String(one["piece"]).is_empty() else moving).append(one)
+		var head := moving.filter(func(m: Dictionary) -> bool: return m["piece"] == "Stroke")
+		for step in 16:
+			var turn := TAU * step / 16.0
+			var up := Vector3(0, 0, -4.0 * sin(turn))
+			for m: Dictionary in moving:
+				var pivot: Array = it.pieces[names.find(m["piece"])]["pivot"]
+				var about := Vector3(pivot[0], pivot[1], pivot[2])
+				for v: Vector3 in m["points"]:
+					var at: Vector3 = v + up if m["piece"] == "Stroke" else about + (v - about).rotated(Vector3.RIGHT, turn)
+					if absf(at.x) > 12.001 or absf(at.y) > 24.001 or at.z < -0.001 or at.z > 24.001:
+						wrong.append("%s: %s leaves its blocks" % [id, m["role"]])
+					if m["role"] != "shaft":                    # a shaft goes into its bearings, a rod into the pump
+						for s: Dictionary in still:
+							if s["role"] != "water" and _inside(at, s["planes"]):
+								wrong.append("%s: %s goes into %s" % [id, m["role"], s["role"]])
+					if m["piece"] == "Turn 2":
+						for s: Dictionary in head:
+							if _inside(at - up, s["planes"]):
+								wrong.append("%s: %s goes into the crosshead" % [id, m["role"]])
+			if not wrong.is_empty():
+				break
+	t.check(wrong.is_empty(), "a washer, a pump and a grindstone a belt drives: the big wheel in its place, and nothing out of its blocks or into what stands still at any point of a turn",
+		str(wrong.slice(0, 4)))
+
+
+static func _inside(at: Vector3, planes: Array[Plane]) -> bool:
+	return planes.all(func(p: Plane) -> bool: return p.distance_to(at) < -0.02)
+
+
+## The box round the parts of some roles (and of one piece, if said).
+static func _reach_of(it: GarmentItem, roles: Array, piece: String = "") -> AABB:
+	var out := AABB()
+	for p: Dictionary in it.parts:
+		if p["role"] in roles and (piece.is_empty() or p.get("piece", "") == piece):
+			for flat: PackedFloat64Array in HeldItemShape.part_polygons(p):
+				for k in range(0, flat.size(), 3):
+					var at := Vector3(flat[k], flat[k + 1], flat[k + 2])
+					out = AABB(at, Vector3.ZERO) if out == AABB() else out.expand(at)
+	return out
+
+
+## The five beds (tools/beds/make_game.gd).
+static func _beds(t: TestReport) -> void:
+	var g := GameFile.load_from("res://examples/Beds.chargame")
+	var wrong: Array[String] = []
+	var sizes := {"net_cot": [1, 2, 1], "molded_bunk": [2, 1, 1], "spring_bed": [2, 2, 1], "foam_bed": [2, 2, 1], "brine_bed": [2, 2, 1]}
+	for id: String in sizes:
+		var it := g.item(id)
+		if it == null or Array(it.blocks_size) != sizes[id] or not ObjectShape.parts_outside(it).is_empty():
+			wrong.append("%s: its size" % id)
+			continue
+		var seats := it.spots.filter(func(s: Dictionary) -> bool: return s["kind"] == ObjectShape.SEAT).size()
+		var people := 2 if it.blocks_size[0] == 2 and id != "molded_bunk" else 1
+		if seats != (1 if id == "molded_bunk" else 2) or it.spots.size() - seats != people:
+			wrong.append("%s: %d seats, %d spots in all" % [id, seats, it.spots.size()])
+		for spot: Dictionary in it.spots:
+			var high := float(spot["place"][2]) / 24.0
+			if spot["kind"] == ObjectShape.STAND or high < 0.4 or high > 0.6:
+				wrong.append("%s: a seat %.2f m high" % [id, high])
+		for palette: Dictionary in it.palettes.values():
+			if palette.size() != it.roles.size():
+				wrong.append("%s: a palette without all its roles" % id)
+	t.check(wrong.is_empty() and g.items.size() == sizes.size(), "the five beds: each inside its blocks, its seats and where its one or two sleepers lie 40 to 60 cm high, every palette whole", str(wrong))
+
+
+## Lying on a lie spot: the same rule for every body (ObjectShape.lying), here the big one and the short slim one.
+static func _lying(t: TestReport) -> void:
+	var game := GameFile.create_default()
+	var beds := GameFile.load_from("res://examples/Beds.chargame")
+	var wrong: Array[String] = []
+	for body in [[100, 100, false], [0, 0, true]]:
+		var who := game.character("farmer")
+		who.body_type = int(body[0])
+		who.body_build = int(body[1])
+		who.body_short = bool(body[2])
+		var person := GameCharacter.new()
+		person.setup(game, "farmer")
+		var bed := Node3D.new()
+		bed.position = Vector3(1, 2, 3)
+		bed.rotation_degrees = Vector3(0, 90, 0)
+		bed.add_child(Node3D.new())
+		person.lie_on(bed)
+		var f := person.rig.body_figure()
+		var turns := LowpolyPose.transforms(person.rig.raw_pose(), f.parts, f.head_scale)
+		var box := {}
+		for poly in f.polygons:
+			var piece := String(poly["piece"])
+			var on := "head" if piece == "head" else ("heel" if piece.begins_with("foot") else ("back" if piece == "skin" and not String(poly["part"]).begins_with("arm_") else ""))
+			if on.is_empty() or bool(poly["hidden"]):
+				continue
+			for k in (poly["corners"] as PackedInt32Array):
+				var at := person.transform * (FigureAxes.point_to_godot(Vec64.to_vector3(LowpolyPose.bend(turns, f.point64(k), f.weights[k]))) * f.scale)
+				box[on] = (box[on] as AABB).expand(at) if box.has(on) else AABB(at, Vector3.ZERO)
+		var head: AABB = box["head"]
+		var unit := FigureAxes.UNIT * f.scale
+		if person.get_parent() != bed or absf(head.position.y / unit - ObjectShape.PILLOW) > 0.1 or head.get_center().distance_to(Vector3(0, head.get_center().y, 0)) > 0.1 * unit:
+			wrong.append("%s: its head at %s" % [f.body_id, head])
+		if absf((box["back"] as AABB).position.y) > 0.6 * unit or absf((box["heel"] as AABB).position.y) > 0.6 * unit:
+			wrong.append("%s: its back at %s, its heels at %s" % [f.body_id, box["back"], box["heel"]])
+		if (box["heel"] as AABB).get_center().z > -0.6:
+			wrong.append("%s: its feet are not the way the spot faces" % f.body_id)
+		person.stand_at(bed)
+		if person.transform != Transform3D.IDENTITY or person.rig.raw_pose() != Poses.get_pose(Poses.REST):
+			wrong.append("%s: it does not get up" % f.body_id)
+		bed.free()
+	t.check(wrong.is_empty(), "lie_on lays a big body and a short one on their backs: head on the pillow, back and heels on the mattress, feet the way the spot faces; "
+		+ "stand_at gets them up", str(wrong))
+	var odd := ObjectShape.clean_spot({"kind": "lie", "hands": {"on": "", "R": [1, 0, 0], "L": [0, 0, 0]}})
+	t.check(odd["kind"] == ObjectShape.LIE and not odd.has("hands"), "nobody lying down has their hands on the object", str(odd))
+	t.check(beds.item("foam_bed").spots.filter(func(s: Dictionary) -> bool: return s["kind"] == ObjectShape.LIE).map(
+		func(s: Dictionary) -> String: return s["name"]) == ["Left sleeper", "Right sleeper"], "the foam bed sleeps two")
+
+
 static func _spots(t: TestReport) -> void:
 	var car := TestCar.make()
 	t.check(car.spots.size() == 3 and car.spots[0]["name"] == "Driver" and car.spots[0]["kind"] == ObjectShape.SEAT
@@ -545,7 +719,7 @@ static func _spots(t: TestReport) -> void:
 		"the car has a driver's and a passenger's seat and a spot at the driver's door; the telephone a caller's spot")
 	var back := GarmentItem.from_json("car", car.to_json(), GarmentItem.OBJECT)
 	t.check(back.spots == car.spots and back.to_json() == car.to_json(), "spots read back as they were")
-	var odd := ObjectShape.clean_spot({"name": "x:y", "kind": "lie", "place": [1, "a"], "facing": -90})
+	var odd := ObjectShape.clean_spot({"name": "x:y", "kind": "float", "place": [1, "a"], "facing": -90})
 	t.check(odd == {"name": "xy", "kind": "stand", "on": "", "place": [1.0, 0.0, 0.0], "facing": 270.0}
 		and ObjectShape.wrap_facing(720.0) == 0.0 and ObjectShape.clean_spot({})["name"] == "Spot",
 		"a spot read from a file is set right: a name fit for a node, a stand spot if the kind is unknown, a facing "
@@ -796,6 +970,11 @@ static func _spots_tab(t: TestReport, ed: CharacterEditor) -> void:
 	(panel._kinds[1] as Button).pressed.emit()
 	t.check(tab.chosen_spot()["kind"] == ObjectShape.SEAT and ed.history._entries.size() == steps + 1
 		and panel._list.get_item_text(2).contains("seat"), "Seat makes the door's spot a seat: one undo step")
+	(panel._kinds[2] as Button).pressed.emit()
+	t.check(tab.chosen_spot()["kind"] == ObjectShape.LIE and panel._hands.disabled and panel._hands.tooltip_text == SpotsPanel.HANDS_LIE
+		and stage.person_frame(2).basis.y.is_equal_approx(-(ItemStage.to_view(ObjectShape.facing_way(tab.chosen_spot()))).normalized()),
+		"Lie lays them there on their back, feet the way it faces, and their hands are off it", str(stage.person_frame(2)))
+	ed.undo()
 	ed.undo()
 	t.check(String(tab.held.item().spots[2]["kind"]) == ObjectShape.STAND, "undo makes it a stand spot again")
 	(panel._delete as Button).pressed.emit()
@@ -1025,3 +1204,58 @@ static func _gui_move(c: Control, at: Vector2) -> void:
 	m.position = at
 	m.button_mask = MOUSE_BUTTON_MASK_LEFT
 	c._gui_input(m)
+
+
+## What carries power (examples/Belts.chargame): what turns is the piece "Turn", on the shaft's line, and the belts' sizes are the game's.
+static func _run_power(t: TestReport) -> void:
+	var game := GameFile.load_from("res://examples/Belts.chargame")
+	var wrong: Array[String] = []
+	for id: String in ["belt_wheel_small", "belt_wheel_big", "belt_generator", "driveshaft", "driveshaft_bearing", "driveshaft_wall"]:
+		var it := game.item(id)
+		var turns := it.parts.filter(func(p: Dictionary) -> bool: return p.get("piece", "") == "Turn")
+		var round_it := AABB()
+		for p: Dictionary in turns:
+			for flat: PackedFloat64Array in HeldItemShape.part_polygons(p):
+				for k in range(0, flat.size(), 3):
+					var at := Vector3(flat[k], flat[k + 1], flat[k + 2])
+					round_it = AABB(at, Vector3.ZERO) if round_it == AABB() else round_it.expand(at)
+		var y := 12.0 if id == "belt_generator" else 0.0
+		var wide := 22.0 if id == "belt_wheel_big" else 12.0
+		if it.pieces.size() != 1 or it.pieces[0]["name"] != "Turn" or it.pieces[0]["axis"] != "across" or it.pieces[0]["pivot"] != [0.0, y, 12.0]:
+			wrong.append("%s: its piece" % id)
+		elif absf(round_it.size.z - wide) > 0.5 or absf(round_it.get_center().z - 12.0) > 0.3 or absf(round_it.size.x - (16.0 if y > 0.0 else 24.0)) > 0.01:
+			wrong.append("%s: what turns is %s" % [id, round_it])
+		elif not ObjectShape.parts_outside(it).is_empty():
+			wrong.append("%s: out of its block" % id)
+		elif (turns.size() == it.parts.size()) != (id in ["belt_wheel_small", "belt_wheel_big", "driveshaft"]):
+			wrong.append("%s: what stands still turns" % id)
+	t.check(wrong.is_empty(), "belt wheels, the generator and the driveshafts: what turns is one piece on the shaft's line, from side to side, and stands stay out of it", str(wrong))
+	# the gearbox: a shaft across and one front to back, each to both sides of the block, and as they turn they meet neither the
+	# housing nor each other. How far each part is from the shaft's line, where it is past the seals, says so.
+	var gear := game.item("gearbox")
+	var off: Array[String] = []
+	if gear.pieces.map(func(p: Dictionary) -> Array: return [p["name"], p["axis"], p["pivot"]]) != [["Turn", "across", [0.0, 0.0, 12.0]], ["Turn 2", "deep", [0.0, 0.0, 12.0]]]:
+		off.append("its pieces")
+	if gear.palettes != game.item("driveshaft_bearing").palettes or not ObjectShape.parts_outside(gear).is_empty():
+		off.append("its palettes or its room")
+	for deep: bool in [false, true]:
+		var far := [0.0, 0.0]                             # how far the shaft goes along its line, each way
+		var wide := 0.0                                   # and out from it
+		var still := 99.0                                 # how near its line anything else comes, past where its couplings begin
+		for p: Dictionary in gear.parts:
+			for flat: PackedFloat64Array in HeldItemShape.part_polygons(p):
+				for k in range(0, flat.size(), 3):
+					var along := flat[k + 1] if deep else flat[k]
+					var out := Vector2(flat[k] if deep else flat[k + 1], flat[k + 2] - 12.0).length()
+					if p.get("piece", "") == ("Turn 2" if deep else "Turn"):
+						far = [minf(far[0], along), maxf(far[1], along)]
+						wide = maxf(wide, out)
+					elif absf(along) > 8.3:
+						still = minf(still, out)
+		if not is_equal_approx(far[0], -12.0) or not is_equal_approx(far[1], 12.0) or wide > 6.4 or still < wide:
+			off.append("the shaft %s: %s, %.2f out, the rest %.2f" % ["front to back" if deep else "across", far, wide, still])
+	t.check(off.is_empty(), "the gearbox: two shafts on one middle, each to both sides of its block, turning clear of the housing and each other", str(off))
+	var made := game.item("belt_generator")
+	var back := GameFile.from_json(game.to_json()).item("belt_generator")
+	t.check(made.needs_kw == 5.0 and back.needs_kw == 5.0 and ObjectGlb.facts_of(back)["needs_kw"] == 5.0 and not ObjectGlb.facts_of(game.item("driveshaft")).has("needs_kw"),
+		"the generator needs 5 kW, kept in the file and told to the game; what needs none says nothing")

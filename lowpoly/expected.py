@@ -147,6 +147,10 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("mix_75_short", "boxy", "dress", "Bob with bangs", "auburn"),
            ("female_heavy", "diamond", [("test_skirt_two", "default"), ("test_straps_wide", "default")], "Long, parted", "blond"),
            ("male_slim", "heart", [("test_wrap_two", "default"), ("test_cape_wide", "default")], "Undercut, swept", "black"),
+           # body armor over a shirt, over a jacket, and with a belt and a cape
+           ("female_heavy", "round", [("trousers", "default"), ("shirt", "default"), ("test_armor", "default")], SHORT),
+           ("male_slim", "boxy", [("trousers", "default"), ("shirt", "default"), ("suit_jacket", "charcoal"), ("test_armor_full", "default")], SHORT),
+           ("mix_30_85", "round", [("trousers", "default"), ("shirt", "default"), ("test_belt", "default"), ("test_armor_plate", "default"), ("cloak", "default")], SHORT),
            # long hair over a cape, on a short body
            ("female_short", "round", [("test_front_two", "default"), ("test_cape_narrow", "default")], "Long, parted", "brown"),
            # two hanging items: a cape over a skirt; two skirts at once (each over the one before), with straps
@@ -226,6 +230,12 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("female_slim", "round", [("shirt", "default"), ("test_cap", "default"), ("sample_crown", "default"),
                                      ("sample_wizard_hat", "default")], "Spiky", "red"),
            ("mix_30_85", "heart", [("shirt", "default"), ("sample_bowler", "default")], "Fade", "gray"),
+           # helmets (helmet.py): over the ears with a strap, long hair left off; above the ears, on a short body; to the
+           # jaw, its visor up, over a beard; closed, its visor down, with a badge made of parts
+           ("female_average", "heart", [("shirt", "default"), ("test_helmet", "default")], "Long, parted", "red"),
+           ("male_short", "strong", [("shirt", "default"), ("test_helmet_high", "default")], SHORT, "black"),
+           ("male_average", "round", [("tunic", "default"), ("test_helmet_jaw", "default")], "Ponytail", "brown", fh.values(fh.PARTS, "short")),
+           ("female_slim", "boxy", [("shirt", "default"), ("test_helmet_closed", "default")], "Bob with bangs", "blond"),
            # a suit (front.py): the starter suit; tails over a white waistcoat and a bow tie, on a body with a bust;
            # every other setting: a V to the chest with no lapels over an open collar; a V to the waist with wide lapels,
            # cut away a little, over a band collar and a tie, on a short body; a navy jacket over a waistcoat, on a heavy
@@ -239,7 +249,9 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("female_heavy", "boxy", [("dress_shirt", "white"), ("necktie", "red"), ("waistcoat", "charcoal"),
                                      ("suit_jacket", "navy")], "Ponytail", "brown"),
            ("mix_70_15", "round", [("dress_shirt", "blue"), ("bow_tie", "black"), ("waistcoat", "black"),
-                                   ("suit_jacket", "charcoal")], SHORT, "black")]
+                                   ("suit_jacket", "charcoal")], SHORT, "black"),
+           # a jacket open to the hem, its fronts hanging apart, on a heavy body with a bust
+           ("female_heavy", "round", [("dress_shirt", "white"), ("trousers", "charcoal"), ("test_front_hem", "navy")], SHORT, "brown")]
 CLOTH_POSES_ALL = ("female_average",)        # every test pose; the others: standing, sitting and mid stride
 CLOTH_POSES = ("rest", "sitting", "mid_stride")
 # Not a game pose: every part turned about all three axes, the pelvis too, so that cloth is laid over a figure turned
@@ -284,6 +296,11 @@ def test_items(game_file):
         return dict(name="test: " + kind + ", " + ", ".join(f"{k} {v}" for k, v in params.items()), category="accessory",
                     draw_order=80, edge_style="soft", mirror=True, roles=used, palettes={"default": {r: roles[r] for r in used}},
                     coverage={}, specials=[dict(type=kind, params=dict(params))])
+
+    def armored(**params):
+        return dict(name="test: armor", category="top", layer="armor", draw_order=40, edge_style="hard", mirror=True, roles=["plate", "back", "strap"],
+                    palettes={"default": {"plate": "cool gray 2", "back": "warm gray 1", "strap": "brown 2"}}, coverage={},
+                    specials=[dict(type="armor", params=params)])
     return {
         "test_skirt_two": like("skirt", "skirt", panels="two", opening="none", length="to_knee", flare=3, slant=3, side="right",
                                waistband=False, hem_trim=False),
@@ -303,6 +320,10 @@ def test_items(game_file):
         "test_bun_nape": own("bun", position="nape", size=1),
         "test_horns": own("horns", length=4, curve=3, spread=2, thickness=1),
         "test_pauldrons": {**own("pauldrons", size=3, drop=2), "edge_style": "hard"},
+        # body armor (armor.py), its three backs and lengths
+        "test_armor": armored(length="to_belly", thick=2, back="mesh"),
+        "test_armor_full": armored(length="to_waist", thick=3, back="panel"),
+        "test_armor_plate": armored(length="to_chest", thick=1, back="straps"),
         # layers (GarmentItem.LAYERS): plain garments of regions, each in its own layer and color
         "test_under": plain("under", "top", "cool gray 4", 2, TORSO + ARMS + ("hips",)),
         "test_jumper": plain("clothes", "top", "olive 2", 2, TORSO + ARMS),
@@ -315,8 +336,10 @@ def test_items(game_file):
         "test_collar_open": like("dress_shirt", "collar", style="open"),
         "test_collar_band": like("dress_shirt", "collar", style="band"),
         "test_front_plain": like("suit_jacket", "front", depth="to_chest", lapels=0, cutaway=0),
+        "test_front_hem": like("suit_jacket", "front", depth="to_hem", lapels=1),
         "test_front_wide": like("suit_jacket", "front", depth="to_waist", lapels=3, cutaway=1),
         **copy.deepcopy(sample_hats.HATS),
+        **{i: sample_hats.helmet(**h) for i, h in sample_hats.HELMETS.items()},
     }
 
 

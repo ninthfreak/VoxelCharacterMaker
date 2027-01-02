@@ -22,9 +22,10 @@ extends RefCounted
 ## a slide's in the figure's units. The game moves them: ObjectGlb writes each piece as a node at its pivot.
 ##
 ## Spots (owner, 2026-12): where a person stands to use the object (STAND: the floor in front of a telephone, a car's
-## door) or sits on it (SEAT: a car's driver), each with a name the game asks for it by, a place, and a facing, a turn
+## door), sits on it (SEAT: a car's driver) or lies on it, on their back (LIE: a bed), each with a name the game asks for it by, a place, and a facing, a turn
 ## about up only (0: facing the object's front, -y; 90: its left, +x). A stand spot's place is where the feet stand; a
-## seat's is on the seat, where the hips sit (seat_point: every body sits on it, whatever its size). A spot sits on the
+## seat's is on the seat, where the hips sit (seat_point: every body sits on it, whatever its size); a
+## lie spot's is on the mattress, under the middle of the head, and its facing is the way the feet point. A spot sits on the
 ## body or on a piece, and moves with it: a gunner's seat turns with the gun.
 ##
 ## Keyed clips (owner, 2026-12): its pieces moved over time, played by name (ObjectClips).
@@ -54,13 +55,14 @@ const TAKEN: Array[String] = [SHAPE_NAME, ItemLight.LIGHT, ItemLight.GLOW, ItemL
 
 const STAND := "stand"
 const SEAT := "seat"
-const SPOT_KINDS: Array[String] = [STAND, SEAT]
-const SPOT_KIND_LABELS: Array[String] = ["Stand", "Seat"]
+const LIE := "lie"
+const SPOT_KINDS: Array[String] = [STAND, SEAT, LIE]
+const SPOT_KIND_LABELS: Array[String] = ["Stand", "Seat", "Lie"]
 const SPOT_NAME := "Spot"
 const FACING_STEP := 15.0                       ## a facing dragged in the view goes by this many degrees
 
 ## The starter objects: id -> name. A new game starts with these, to start from and to see what an object is.
-const STARTERS: Array[String] = ["telephone", "chair", "door", "window", "window_four_pane", "ladder", "fuel_drum",
+const STARTERS: Array[String] = ["telephone", "chair", "door", "window", "window_four_pane", "ladder", "ladder_half", "ladder_quarter", "fuel_drum",
 	"pipe", "pipe_corner", "pipe_valve", "pump_jack"]
 const STARTER_NAMES := {"telephone": "Telephone", "chair": "Chair", "door": "Door", "window": "Window",
 	"window_four_pane": "Window, four panes"}
@@ -77,14 +79,19 @@ const SKINS := {"steel": ["cool gray 3", "cool gray 2", "warm gray 1"],
 	"plastic pale blue": ["blue 5", "blue 4", "warm gray 1"]}
 
 
-## A size in blocks from a file or a click: three whole numbers from 1 to MAX_BLOCKS.
-static func clean_size(raw: Variant) -> Array:
+## The blocks an object takes, [across, deep, tall]: an engine may take more than any other.
+static func blocks_of(it: GarmentItem) -> Array:
+	return clean_size(it.blocks_size, EngineShape.MOST_BLOCKS if it.is_engine() else MAX_BLOCKS)
+
+
+## A size in blocks from a file or a click: three whole numbers from 1 to `most`.
+static func clean_size(raw: Variant, most: int = MAX_BLOCKS) -> Array:
 	var out: Array = [1, 1, 1]
 	if raw is Array:
 		for i in mini(3, (raw as Array).size()):
 			var v: Variant = raw[i]
 			if v is int or v is float:
-				out[i] = clampi(int(v), 1, MAX_BLOCKS)
+				out[i] = clampi(int(v), 1, most)
 	return out
 
 
@@ -250,7 +257,7 @@ static func _spot(name: String, kind: String, on: String, place: Array, facing: 
 
 ## The object's space in the figure's units: [lowest corner, highest corner].
 static func space(it: GarmentItem) -> Array:
-	var s := clean_size(it.blocks_size)
+	var s := blocks_of(it)
 	var half_x: float = BlockShape.HALF * float(s[0])
 	var half_y: float = BlockShape.HALF * float(s[1])
 	return [Vector3(-half_x, -half_y, 0.0), Vector3(half_x, half_y, BlockShape.CELL * float(s[2]))]
@@ -309,6 +316,11 @@ static func clean_piece(raw: Dictionary) -> Dictionary:
 	if not is_zero_approx(_number(raw.get("tip"), 0.0)):      # a steering wheel's axis, tipped up (VehicleShape); no tab sets it
 		out["tip"] = float(raw["tip"])
 	return out
+
+
+## The power an object needs, in kW, from a file or a box: to a tenth, 0 for none.
+static func clean_kw(raw: Variant) -> float:
+	return snappedf(clampf(_number(raw, 0.0), 0.0, EngineShape.MOST_KW), 0.1)
 
 
 static func _number(v: Variant, fallback: float) -> float:
@@ -528,7 +540,7 @@ static func clean_spot(raw: Dictionary) -> Dictionary:
 		if kind == SEAT and not is_zero_approx(_number(raw.get(key), 0.0)):
 			out[key] = float(raw[key])
 	var held: Variant = raw.get("hands")
-	if held is Dictionary and not (held as Dictionary).is_empty():
+	if held is Dictionary and not (held as Dictionary).is_empty() and kind != LIE:
 		var thumbs := String(held.get("thumbs", THUMBS[0]))
 		out["hands"] = {"on": String(held.get("on", "")), "R": _three(held.get("R", [])), "L": _three(held.get("L", [])),
 			"thumbs": thumbs if thumbs in THUMBS else THUMBS[0]}
@@ -717,6 +729,72 @@ static func sitting(figure: LowpolyFigure, floor: float = 0.0, lean: float = 0.0
 		out["upper_arm_" + side] = Vector3(LAP.x, LAP.y * flip, LAP.z * flip)
 		out["forearm_" + side] = Vector3(LAP_BEND, 0, 0)
 	return out
+
+
+## How a figure lies on its back (owner, 2027-01): {"pose": how it is posed, "at": where it goes, for a spot whose place is on the
+## mattress under the middle of its head, and whose facing is the way its feet point}. One rule for every body, as it is dressed: its back (the
+## furthest back of the body, hips and thighs) is on the mattress; the head comes forward until its back is PILLOW over that; the legs go back
+## until the heels are as low. Hair is not counted: it sinks into the pillow.
+static func lying(figure: LowpolyFigure) -> Dictionary:
+	if figure == null:
+		return {"pose": {}, "at": Transform3D.IDENTITY}
+	var back := -INF
+	var heel: PackedFloat64Array = [0.0, -INF, 0.0]
+	var seen := {}
+	var head := PackedInt32Array()
+	for poly in figure.polygons:
+		var piece := String(poly["piece"])
+		if bool(poly["hidden"]) or not (piece in ["skin", "head"] or piece.begins_with("foot")):       # not shapes: a cape, a skirt
+			continue
+		for k in (poly["corners"] as PackedInt32Array):
+			if seen.has(k):
+				continue
+			seen[k] = true
+			if piece == "head":
+				head.append(k)
+				continue
+			var p := figure.point64(k)
+			if String(poly["part"]).begins_with("foot_"):
+				heel = p if p[1] > heel[1] else heel
+			elif not String(poly["part"]).begins_with("arm_"):
+				back = maxf(back, p[1])
+	var hip := LowpolyPose.hip_point(figure.parts)
+	var down := rad_to_deg(atan2(back - heel[1], hip[2] - heel[2]))
+	var pose := {"head": Vector3.ZERO}
+	for side: String in ["L", "R"]:
+		pose["thigh_" + side] = Vector3(-down, 0, 3.0 if side == "L" else -3.0)
+		pose["upper_arm_" + side] = Vector3(-down, 0, 6.0 if side == "L" else -6.0)
+	var low := 0.0
+	var most := NOD
+	var seat := Vector2.ZERO                                 # the head once it has come forward: its back, and its middle's height
+	for _i in 12:
+		var nod := 0.5 * (low + most)
+		pose["head"] = Vector3(-nod, 0, 0)
+		seat = _head_lying(figure, head, pose)
+		if seat.x > back - PILLOW:
+			low = nod
+		else:
+			most = nod
+	var s := figure.scale * FigureAxes.UNIT
+	return {"pose": pose, "at": Transform3D(Basis(Vector3.RIGHT, 0.5 * PI), Vector3(0, (back - CENTER) * s, -seat.y * s))}
+
+
+const PILLOW := 2.0                     ## how far over the mattress the back of a head lies, in units
+const NOD := 45.0                       ## and how far it comes forward for that, at most
+const CENTER := 12.0                    ## a figure's own middle, across and deep
+
+
+static func _head_lying(figure: LowpolyFigure, head: PackedInt32Array, pose: Dictionary) -> Vector2:
+	var t := LowpolyPose.transforms(pose, figure.parts, figure.head_scale)
+	var far := -INF
+	var lo := INF
+	var hi := -INF
+	for k in head:
+		var p := LowpolyPose.bend(t, figure.point64(k), figure.weights[k])
+		far = maxf(far, p[1])
+		lo = minf(lo, p[2])
+		hi = maxf(hi, p[2])
+	return Vector2(far, 0.5 * (lo + hi))
 
 
 const REACH := 3.0

@@ -33,7 +33,7 @@ import numpy as np
 import vec
 import body as lb
 import pose as ps
-import specials, facial_hair, symmetry, drawn, hat, front
+import specials, facial_hair, symmetry, drawn, hat, helmet, front
 import hair as hair_parts
 
 SKIN = (236, 178, 134)        # the project's default skin tone ("light", mid shade)
@@ -368,6 +368,7 @@ def follow_clavicles(polys, body):
     is. Changes the polygons' shares in place."""
     shrug = Shrug(body)
     for q in polys:
+        if q.get("stiff"): continue                                  # armor's panels: fixed to the chest, and never bent
         new = []
         for v, w in zip(q["pts"], q["shares"]):
             key = next((k for k in ("chest",) + ps.HANG_BONES if k in w), None)   # hair that swings: its bone
@@ -438,6 +439,9 @@ def dress(body, game_file, worn, skin=SKIN, paint=None, features=(), eyes=None, 
     for i, _ in features:
         for sp in game_file.features[i][1].get("specials", []):
             if sp["type"] == "hair": cut = hair_parts.clean(sp.get("params", {}), masked)
+    helmets = [it for it in [game_file.items[i] for i, _ in worn if game_file.items[i].get("made_of_parts")][:1]   # the one hat built
+               if it.get("helmet") is not None]
+    if cut is not None and helmets: cut = hair_parts.under_helmet(cut)  # pressed flat, and what hangs left off
     wears_hair = cut is not None and cut["cut_sides"] != hair_parts.NONE
 
     def color_of(name):
@@ -644,9 +648,17 @@ def dress(body, game_file, worn, skin=SKIN, paint=None, features=(), eyes=None, 
     # each piece on the right cut into triangles as its mirror twin on the left is (symmetry.py), before anything is
     # laid on it, so that what is laid on it mirrors too; then again for the shapes, and for the face
     symmetry.figure(out)
+    if any(helmet.covers_ears(it) for it in helmets):                # ears a helmet covers are left out
+        out[:] = [q for q in out if (q.get("at") or ("",))[0] != "ear"]
     # special shapes: those that lie on the figure first (raised hoods last of them), then hanging cloth in draw order, each
     # hanging over everything before it
     fit = Fit(body, out, surface)
+    if any(s[4] == "armor" for s in shapes):                         # armor presses the chest under it (armor.py)
+        import armor
+        press = armor.Press(fit)
+        for q in out:
+            if q["piece"] == "skin" and not q["hidden"]: q["pts"] = np.array([press(v) for v in q["pts"]])
+        fit = Fit(body, out, lambda piece, v: press(surface(piece, v)))
     cloths = []
     import hang
     # a raised hood after everything else that lies on the figure, so that it stands clear of a ponytail or a bun too
@@ -658,7 +670,7 @@ def dress(body, game_file, worn, skin=SKIN, paint=None, features=(), eyes=None, 
     def add(made, kind, item_id):
         for q in made:
             out.append(dict(pts=q["pts"], rgb=q["rgb"], src=None, shares=q["shares"], part=q.get("part", "chest"), piece="shape:" + kind,
-                            band=None, hidden=False, by=item_id))
+                            band=None, hidden=False, by=item_id, stiff=q.get("stiff", False)))
 
     if scalp is not None:
         # what the hair has of its own, before any other shape: a bob's drop, a ponytail or a bun, and what stands on
@@ -696,7 +708,7 @@ def dress(body, game_file, worn, skin=SKIN, paint=None, features=(), eyes=None, 
     for k, (it, item_id, colors) in enumerate(hats):
         if k > 0: notes.append(f"{item_id}: a second hat made of parts is left out (one is worn at a time)"); continue
         if head is None: notes.append(f"{item_id}: no head to wear it on"); continue
-        made, more = hat.on_head(out, it, colors, head_dz)
+        made, more = hat.on_head(out, it, colors, head_dz) if it.get("helmet") is None else helmet.on_head(out, it, colors, head, head_dz)
         add(made, "hat", item_id); notes += [f"{item_id}: {m}" for m in more]
     symmetry.figure(out, shaped)
     follow_clavicles(out[shaped:], body)                             # the shapes follow the shoulder shrug

@@ -1329,6 +1329,33 @@ category always "hat"), put on a character as any clothing is, in the file's clo
   mirrored rings of 6 leaves). `lowpoly/held.py` `ring_copies`, `HeldItemShape.ring_copies`, checked corner for
   corner.
 
+### 7.6b Helmets (owner, 2027-01-01)
+A helmet is a hat made of parts whose shell is made by a rule, sized to the whole head (`core/lowpoly/lowpoly_helmet.gd`, `LowpolyHelmet`;
+twin `lowpoly/helmet.py`; game file version 71). Made on the Items tab's Fit page, by ticking Helmet.
+
+- **Five values** (`GarmentItem.helmet`): sides (above the ears, over them, to the jaw, closed round the chin), back (high, nape, neck), face
+  opening (four sizes), a chin strap, a visor (none, up, down). Color roles: shell, trim, strap, visor. The visor is see-through.
+- **The same height on every head**, and as wide and deep as the head needs. It has no band.
+- **Hair lies flat under it**: what hangs or stands is left off, as the character's values keep it. Beards stay.
+- **Ears it covers are left out** (owner: "it's fine to have headwear that effectively omits the ears when worn").
+- **Versions** (owner, 2027-01: "the helmet has a couple minor variations"; file version 72): one helmet made more than one way, each version its own
+  five values, the same palettes and parts (`"versions": {"visor": {"helmet": {...}}}`). Made on the Fit page; chosen and rolled as any garment's (7.7d).
+- **Its visor up or down is the wearer's** (`ClothWear`, a worn entry's `"open"`: `visor_up`, `visor_down`), as a front open or closed is: the Worn page's Visor,
+  a policy's `"open.<its id>"`, and `GameCharacter.wear_open` in the game. Left out, as the version is made. No new shape: no Python twin.
+- Parts can be added, as a badge: made on a shell of one size (`MADE`) and stretched with it.
+
+### 7.6c Body armor (owner, 2027-01-01)
+A special shape, "Body armor" (type `armor`), added on a garment's Shapes page (`core/lowpoly/lowpoly_armor.gd`, `LowpolyArmor`; twin
+`lowpoly/armor.py`; game file version 74). "Body armor is meant to be worn over the uniform, and so should be a solid color to better contrast with the
+other clothing": an item for it is one solid color, drawn flat (Hard), in the layer "armor", covering nothing itself.
+
+- **A stiff panel, not cloth**: it hangs flat from two shoulder straps and bridges the chest under it, where cloth would follow it. Its sides are open,
+  with a band across each. It is fixed to the chest, and never bends.
+- **Three values**: length (to the chest, belly or waist), thickness (1 to 3), back (mesh, a panel like the front's, or only the straps). Color roles:
+  plate, back, strap.
+- **It presses the chest under it** (owner: "body armor will suppress breast shape a bit"): half of what stands out past the line of the ribs, under
+  whatever is worn, is pushed in (`KEEP`). One rule, which asks nothing about the body type: a flat chest hardly changes.
+
 ### 7.7 A suit (owner, 2026-12)
 
 The owner: "we'll also need more advanced clothing capabilities, to be able to build a conventional suit. Can this be
@@ -1400,14 +1427,19 @@ For a workman's coveralls, the first of the stock clothes for the owner's first 
 fully zipped up or partially open." Split by whose the choice is, so that policies can set either:
 
 - **How it is worn is the wearer's. Built** (`core/cloth_wear.gd`, `ClothWear`; file version 67): a worn entry's `"open"`: `closed`, `to_chest`, `to_belly`,
-  `to_waist`; left out, as the garment is made. For any garment with a zip or buttons over the chest; the rest ignore it.
+  `to_waist`, `to_hem` (file version 70: "Unzipped"); left out, as the garment is made. For any garment with a zip or buttons over the chest; the rest ignore it.
   - Nothing new is cut: the garment's open front gets another depth, goes, or is put in. Closed, its lapels stand up round the neck as a collar, in their
     color; a collar's points meet, and spread when it is open. A choice among shapes there are, so no Python twin.
-  - Chosen on the Clothes tab's Worn page ("Worn"). An outfit keeps it. In a policy, `"open": [["closed", 4], ["to_chest", 1]]` (Kit page, "Open or
-    closed"): rolled once a person, for everything worn that can be, after the kit, over an outfit's own; `as_made` undoes an outfit's.
-  - In the game: `GameCharacter.wear_open(way, item, later)`, and `put_on(..., open)`; left out, it stays as it was.
+  - **Unzipped** is a depth of the open front, `to_hem` (owner, 2027-01: "add unzipped"): no V, but one opening from the neck to the hem, the two sides
+    hanging 2.1 units from the middle (`HEM_APART`), whatever the cutaway; a skirt on the item parts as far. It has a Python twin (`lowpoly/front.py`).
+    What has legs (coveralls) opens to the waist at most: its Worn page grays the choice out, and a policy's `to_hem` is worn as `to_waist`.
+  - Chosen on the Clothes tab's Worn page ("Worn"). An outfit keeps it. In a policy, each garment has its own, by its id: `"open.uniform_jacket": [["closed", 4], ["to_hem", 1]]`
+    (owner, 2027-01: "Every piece of clothing should have its own options for how it's worn"; until then one setting was for all they wore, so a jacket worn
+    open had the shirt under it open too). Each is rolled on its own and won on its own, after the kit, over an outfit's; `as_made` undoes an outfit's. The
+    Kit page has a row for each garment of the kit that opens; a limit can be about one. A garment deleted takes its settings along.
+  - In the game: `GameCharacter.wear_open(way, item, later)`, always about one garment, and `put_on(..., open)`; left out, it stays as it was.
 - **How it is made is the garment's. Built** (`GarmentItem.versions`; file version 68): a short list of versions on an item, each its own front and pockets, the same
-  cloth and palettes. A different shape (short sleeves) is another item.
+  cloth and palettes. A different shape (short sleeves) is another item, but for a helmet, whose versions are its shapes (section 7.6b).
   - In the file: the item's own `closing` and `pockets` are its first version, named by `"version"`; the others are `"versions": {"buttons": {"closing": "buttons",
     "pockets": ["chest"]}}`. An item made one way has neither. A worn entry says which, `"version"`; left out, or one that is gone, the first.
   - Made on the Clothes tab's Item page: Version, Add, Remove, and its name; the front and pockets under it are the version's being looked at. Add starts as a copy
@@ -1538,6 +1570,8 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   z from -0.5 to 0.5 and y from 0 to 1 in Godot's axes, one mesh with flat normals, no colors, materials or UVs, at
   most 500 triangles. A block with a part outside its cell, or that breaks the contract, is not written, and says
   why.
+- **One closed shape** (the game's request, 2027-01): a block's parts are joined as it is exported, by Godot's CSG, so nothing is hidden
+  inside and no faces lie together where parts meet (`BlockShape.joined_faces`). In the editor the parts stay apart, to be changed.
 - **No Python twin**: a block is not a character, and the rules are the parts' own (`HeldItemShape`), already shared.
 - **Materials are the editor's too** (owner, 2026-12: "Materials are built into the editor so we can test and see
   how it looks, but it ultimately it defines shapes and materials as separate things. In the game we place shapes
@@ -1626,7 +1660,7 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   `"piece"` (version 35). A piece's name is its node's name in the game: it is unique in the object, and loses `.
   : @ / \ " %`. A turn goes the right-hand way about the axis.
 - **Spots** (step 3): where a person **stands** to use the object (the floor in front of a telephone, a car's
-  door) or **sits** on it (a **seat**: the driver's), each with a name the game asks for it by, a place, and a
+  door), **sits** on it (a **seat**: the driver's) or **lies** on it (below), each with a name the game asks for it by, a place, and a
   **facing**, a turn about up only (0 faces the object's front, 90 its left, in degrees). A spot moves with the body
   or with a piece (a gunner's seat turns with the gun). A stand spot's place is where the feet stand; a seat's is on
   the seat, where the hips sit: **every body sits on a seat the same way**, with its seat point on the spot
@@ -1638,6 +1672,11 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   file as the object's `"spots"`, `[{"name", "kind", "on", "place", "facing"}]` (version 36). A spot's name is a
   node's name too: no piece or other spot has it, and none is `shape`. A cabin has to be tall (a seated
   person's head is big: about 1.45 m from seat to the top of the head on the masculine heavy body).
+- **Lying down** (owner, 2027-01; version 75): a third kind of spot, **lie**: a bed's. Its place is on the mattress, under the middle of the
+  head, and its facing is the way the feet point. One rule for every body as it is dressed (`ObjectShape.lying`): on the back, which is on the
+  mattress, the head forward onto a pillow 2 units (8 cm) high, the heels as low as the back. Hair and hats are not counted: hair sinks into the
+  pillow, and a hat is the game's to take off. `GameCharacter.lie_on(spot node)`; `stand_at`, or putting it somewhere else, gets it up; shut eyes
+  are `lids = "blink"`. Nobody lying down has hands on the object. The people lie on top of the covers.
 - **Keyed clips** (step 4; `core/object_clips.gd`): a clip is a name the game plays it by, a **length** in seconds
   (0.1 to 60), whether it **loops**, and **keys** for some of the object's pieces, each a time and the piece's value
   (degrees for a hinge or a spin, units for a slide: what Try shows). Between two keys a piece moves at a steady
@@ -1689,13 +1728,35 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   every new game and in `examples/Works.chargame` for an older one:
   - **Ladder**: 1 block, 50 cm wide, 17 cm out from the wall behind it. Rungs 25 cm apart, the same into the next one up. A
     stand spot, "Climb". Climbing is the game's.
-  - **Fuel drum**: the 200 liter one, 58 cm across and 88 tall. Five palettes: blue, green, red, tar black, violet.
+  - **Ladder, half height and quarter height** (owner, 2027-01: "for better flexibility reaching a variety of building tops"): 50 and 25 cm, two
+    rungs and one, for the top of a climb. Their rungs are where the whole one's are, so the step goes on from the ladder below.
+  - **Fuel drum**: the 200 liter one, 58 cm across, and a whole block tall, so that drums stack (owner, 2027-01; a real one is 88 cm). Five palettes: blue, green, red, tar black, violet.
   - **Pipe, pipe corner, pipe valve**: 1 block each, 33 cm wide, flanges 50 cm, resting on the floor. Every end is the same
     flange in the middle of its block's side, so any two side by side join. The game turns an object about up only, so they run
     level: there is no upright pipe or upward bend. The valve's wheel turns twice round to open (clip "Open": `Openable`), with
     a stand spot, "Operator".
   - **Pump jack**: 3 blocks across, 7 deep, 6 tall; a small one, with its well and engine. Its clip "Pump" goes round in 6
     seconds, a stroke of 1.2 m. The well's outlet is a pipe's end, in the middle of the front.
+- **Beds** (owner, 2027-01; `tools/beds/make_game.gd`, `examples/Beds.chargame`): the five of the owner's first setting, at real sizes and with no wood
+  in them. `net_cot` (1 by 2 blocks: steel tube and woven cord), `molded_bunk` (2 by 1, its back to the wall), `spring_bed`, `foam_bed` and `brine_bed` (2 by 2). The head is at
+  the back, toward the wall. Bunks are a block high each, so one placed on another stands two or three high and their rungs make one ladder. Each has a
+  seat on its edge, or one on each side, and a spot to lie on for each who sleeps in it ("Sleeper", or "Left sleeper" and "Right sleeper"). Someone sitting on a lower bunk has their head close against the one above.
+- **What carries power** (owner, 2027-01; `tools/belts/make_game.gd`, `examples/Belts.chargame`; not in a new game): a small and a big belt wheel,
+  a generator 2 blocks deep, and three **driveshafts** of one block: plain, on a bearing, and through a wall (a housing that fills the block).
+  Every shaft runs across, 12 units up, 6 thick and ten-sided (owner: "driveshafts will be decagons"), to both sides of its block; a driveshaft has
+  a coupling 12 across at each end, which hides the step to an engine's thicker shaft.
+  - **Gearbox** (1 block, for corners, tees and crossings): a coupled end in the middle of all four sides and a housing between, with no foot, as it
+    hangs on its shafts. Its second shaft, front to back, is the piece "Turn 2". Its gears are 1 to 1: all four ends turn at one speed.
+  - **What turns is one piece, "Turn"**, about the shaft's line: the game turns it by that name. Keys, bolts and holes show that it does.
+  - **Household machines** (1 wide, 2 deep; a belt does the work itself, as homes have no electricity): a washer, a water pump and a grindstone,
+    `belt_washer`, `belt_pump`, `belt_grindstone`. Laid out as the generator is, but with the big wheel, its middle at y 12. A chain in a closed case along
+    one side turns the front shaft, "Turn 2", which here runs across, at the wheel's speed. The pump has a third piece, "Stroke", a slide up from -4 to 4 units:
+    at rest the crank's pin is straight out to the front, and the slide is at 4 x sin(Turn 2's turn), in the game `position.y = sin(rotation.x) / 6`
+    meters over its rest. At no point of a turn does anything leave the blocks or go into what stands still (`tests/test_objects.gd`). Nothing stands over
+    or behind the wheel. They need 0.5, 1 and 0.5 kW: suggestions.
+  - The game draws the belts, by the wheels' sizes and centers, so those never change: groove 10 and 20 across, rims 12 and 22, 8 wide, 12 up.
+- **The power an object needs** (owner, 2027-01; file version 73; `GarmentItem.needs_kw`): "Needs, kW" on the Object page, 0 for none, `needs_kw` in its
+  `.json`. What an engine in it drives has its mount's own. The generator needs 5 kW: a suggestion, one home's power.
 - **A light** can be on an object, and move with one of its pieces (section 7.15).
 - **No Python twin**: an object is not a character.
 
@@ -1781,9 +1842,18 @@ editor** (settings in the game file, export), then **an icon roster** from PNGs;
   tray and folding back to the carriage; rivets and seam straps on the frame. The carriage is drawn no nearer an
   end than 6.4 cm, inside the end caps, so where it is drawn and the column it acts on differ by up to two columns
   at the ends (behind the board). Colors by name (`FRAME_COLOR` and the rest in `sweep_sign.gd`). The origin is the middle of
-  the floor of the first block (the viewer's left), the face at the block's front (Godot -z), further blocks toward
+  the floor of the first block (the viewer's left), the sign looking toward Godot -z, further blocks toward
   -x, a meter each. The face is 0.9 of the block's height, so a column is 1/ppb m wide and a row 0.9/ppb m tall;
-  the tiles are square, so the gaps between columns are a little wider than between rows.
+  the gap round a tile is a fifth of a row (`SweepSign.GAP`; 5.6 mm at 32 pixels a block), the same across and down
+  (owner, 2027-01: 2 mm is "far too precise for such crude machinery"). **Seen from farther off**, a gap is thinner than
+  a pixel of the screen, which drew some and missed others, in waves over the sign. So from about where a gap is three
+  screen pixels wide, the shader has each tile fill its cell and paints the gap on it, smoothed, and then fades it
+  out: from some 5 m off an icon is one clean shape (at 1080 lines; the shader goes by the screen's own pixels).
+- **It hangs on a wall** (owner, 2027-01: "it needs to sit at the back side of the blockspace so it can actually be mounted on
+  a wall"): a sign stands at the back of its block, `SweepSign.DEPTH` (42.6 cm) deep, the straps and rivets on its back touching
+  the block behind. The back stays open, so the mechanism shows through a window or on poles. The static sign does the same
+  (`StaticSign.DEPTH`, 12 cm). A game's collider is that deep, at the back of the block. Until then both hung at the
+  front of their block, with most of a meter of air behind them.
 - **Joining**: blocks side by side with the same facing and height join into one sign with one carriage, up to
   `max_merge` (16) blocks; never upward. `join(right)` takes in the sign at this one's right end (each part keeps
   what it shows; the joined sign's carriage is parked and runs to each part's newest content). `split_at(block)`:
@@ -1875,8 +1945,8 @@ in three steps: the sign, the icons in the game file with the export, and a page
   `runtime/sign_icons.gd` (SignIcons), `runtime/sign_paint.gdshader`, and `runtime/sweep_icons.gd` for the slots.
   Placing, joining and splitting in the world are the game's (`join`, `split_at`).
 - **One block is a whole sign**, the same outline as the sweep board's face so the two line up: a board 0.9 of the
-  block tall at the block's front (Godot -z, the face at z -0.44), a frame band above and below and a cap at each
-  end standing to the block's front, and two battens across the back. The face is all slots; the board's back and
+  block tall at the back of the block (7.11, "It hangs on a wall"; the face at `FACE_Z`), a frame band above and below and a cap at
+  each end standing proud of the face, and two battens across the back. The face is all slots; the board's back and
   the frame are warm grays (`BACKING_COLOR`, `FRAME_COLOR`). The origin and the way further blocks go are the
   sweep board's.
 - **Slots** are the sweep board's: small (two rows of two a block, numbered along the top row across the whole
@@ -2084,9 +2154,12 @@ them. Many will be single cylinder utility motors, various sizes, but there will
 is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `EngineShape`): none of its parts is moved by hand.
 
 - **The values** (`GarmentItem.engine`): **layout** (inline, V, flat), **cylinders** (inline 1 to 6 and 8; V 2 to 12, flat 2,
-  4, 6, 8 and 12), **bore** in cm (eleven steps, 5 to 30), **valves** (push rod, SOHC, DOHC), **cooling** (air, water), **fuel**
+  4, 6, 8 and 12), **bore** in cm (thirteen steps, 5 to 60), **valves** (push rod, SOHC, DOHC), **cooling** (air, water), **fuel**
   (the world's Standard, Spec and Duty oil), **feed** (injection, carburetor), **mounting** (on feet, bare). What does not go
   together is set right (`clean`): a count the layout has not becomes the nearest it has, and duty oil is always injected.
+- **Drawn bold** (owner, 2027-01: "draw the engine block and head 10% larger than real-world scale", and exaggerate "fuel rails, fan, valve covers"):
+  the whole engine is drawn 10% bigger than its bore makes it (`EngineShape.BOLD`), and its covers, fan, fuel rails, leads, pipes, hoses, belt,
+  filters and radiator bigger still. Its liters and power go by the true bore. The shaft is no higher for it, so that what is on a map or in a mount still lines up.
 - **Everything is measured in bores**, so a size is the same engine bigger. A single of 9 cm or more has two open flywheels; a
   smaller one has a fan in a cover and a pull start.
 - **The valves show**: push rod, a narrow cover, the rods beside each finned cylinder; SOHC, one cover all along each bank and a
@@ -2102,21 +2175,32 @@ is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `Engin
 - **The file holds only the values**, the name, the palettes and the roles' looks (version 53). The parts are made again when it
   is read, so a change to the rule changes every engine. Its color roles are the rule's: they are not added to, renamed or removed.
 - **A new game has one**, the pump jack's. `examples/Engines.chargame` has seven to bring in (`tools/engines/make_game.gd`).
+- **Every engine has a code** (owner, 2027-01-01: the game builds engines itself, rather than have all of them saved, 14,040 by now): all its values in one id,
+  "engine-v8-100-dohc-water-spec-injection-bare" (`EngineShape.code_of`, `from_code`, `make_coded`), and what the game needs of one with no files,
+  `ObjectGlb.packed_of`. Maps hold codes, so what one means never changes. The game's side is in `docs/ENGINE_CODES.md`. Measured: all of them
+  saved would make a game file take minutes to open, and their export some 5 GB. Only special engines are saved: named, in colors of
+  their own, or the one something comes with.
 - **No Python twin**: it makes no character shape.
-- **Four sizes** (owner, 2026-12-31): small, medium, large, huge. "A small engine goes in anything"; every vehicle takes a medium
-  one; only a large chassis takes a large one; huge is for things bigger than vehicles. Motors smaller than that are drawn into
+- **Five sizes** (owner, 2026-12-31: small, medium, large, huge; 2027-01: giant). "A small engine goes in anything"; every vehicle takes a medium
+  one; only a large chassis takes a large one; huge is for things bigger than vehicles; giant is for engines that stay where they are built. Motors smaller than that are drawn into
   their item and are not swapped. A size is **worked out, never chosen** (`EngineShape.size_of`): the smallest whose **room** the
   engine does not stick out of, a box back from the end of its shaft (`EngineShape.ROOMS`, meters):
 
   | | wide | deep | tall | floor to shaft |
   |---|---|---|---|---|
-  | small | 0.5 | 0.5 | 0.55 | 0.19 |
-  | medium | 0.8 | 1.2 | 0.9 | 0.3 |
-  | large | 1.4 | 2.2 | 1.5 | 0.6 |
-  | huge | 2 | 4 | 3 | 0.9 |
+  | small | 0.56 | 0.55 | 0.59 | 0.19 |
+  | medium | 0.9 | 1.33 | 0.97 | 0.3 |
+  | large | 1.56 | 2.43 | 1.6 | 0.6 |
+  | huge | 2.22 | 4.4 | 3.2 | 0.9 |
+  | giant | 5.8 | 11 | 6.1 | 2.5 |
 
   Small and medium are as measured on our engines and pictured for the owner; a V8 of 10 cm is medium. Bores of 20, 25 and 30 cm
-  are there so that huge has engines. A few of those are too big for any mount, and the Engines tab says by how much. The tab draws the room.
+  are there so that huge has engines, and 45 and 60 for giant. Every engine has a size now. The tab draws the room.
+- **Engine houses** (owner, 2027-01; file version 73): engines of 45 and 60 cm "dominate a room 11 m wide and 7 m tall". They are all giant. On feet they stand on a
+  **solid base** down to the floor, with a door to each crank. The shaft is 2.5 m up, so on a base one block high it is in the middle of a block, where the
+  shafts in the walls are. It ends at the end of the engine's blocks, in the middle of an odd number of them across. An engine may be 11 blocks long
+  (`EngineShape.MOST_BLOCKS`); any other object 8. **An engine of 30 cm or less is not raised and has no base**, since maps hold its code: the 429 that had no size
+  (inline 8s of 25 and 30 cm, and V and flat engines of 30) are giant too.
 - **The end of the shaft is the point it is mounted by**: the farthest back of anything of it, an outlet of kind `shaft`. On feet, its legs
   bring the shaft to its size's height. Bare, or in a bigger mount, the gap under it is filled by a stand the game makes.
 - **Mounts** (owner, 2026-12-31: "motor mounts can hold any engine size up to their own size"; file version 55; `GarmentItem.engines`,
@@ -2634,6 +2718,9 @@ concerned about security for it right now, so let the connections be simple."; d
 - **Blocks** (7.9; owner, 2027-01): `set_item` of kind `block` takes a name and parts, and nothing else. Refused, every problem said: a
   part outside the cell, a role or a `when`, or what the export would refuse. A block a map uses is not deleted without `anyway`. Objects are
   read only.
+- **Materials** (7.9; owner, 2027-01): `set_material` (`McpMaterials`, `editor/mcp/mcp_materials.gd`) makes one from a PNG on the computer or one of the 64
+  colors, or changes the values given, as the Materials page does; a new one's Repeat makes it 128 pixels to a meter if nothing is said. `look` with
+  `material` draws it on a block, `delete` takes it away as it does a block. A portrait's picture is left to `portrait`.
 - **`look`** draws the character, the item as its tab shows it, or the people of an archetype, from a view (front, three quarters, its left or
   right, the back, above; or the head close up), 640 pixels square, from a camera of its own in the same world as
   the tab's view, so the person's own view is left as it is. With no screen (the tests) it says it cannot draw.

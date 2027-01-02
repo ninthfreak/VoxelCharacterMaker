@@ -3,10 +3,10 @@ class_name SpotsPanel
 extends EditorPanel
 
 ## An object's spots (ObjectShape; SPEC.md section 7.10), on the Objects tab's Spots page: where a person stands to use
-## it, or sits on it. A list of them; New spot and Delete spot; and the chosen spot's name, kind (Stand or Seat), what
+## it, sits on it or lies on it. A list of them; New spot and Delete spot; and the chosen spot's name, kind (Stand, Seat or Lie), what
 ## it moves with (the body, or a piece: a gunner's seat turns with the gun), its place and its facing.
 ##
-## Made by hand: each spot is a diamond in the view, dragged, and a person stands or sits at it (the character the other
+## Made by hand: each spot is a diamond in the view, dragged, and a person stands, sits or lies at it (the character the other
 ## tabs show); the chosen spot's facing is an arrow, its square dragged round. The numbers are for fine work.
 ##
 ## Hands on it (a switch): whoever is there has both hands on the object, a gunner's on the grips. Each hand is a diamond
@@ -17,9 +17,10 @@ extends EditorPanel
 
 const NONE := "No spot yet. Press New spot."
 const NEW_TIP := "A spot to stand at, in front of the object, facing it: drag it where it belongs."
-const KIND_TIP := "Stand: a person stands here to use it (feet on the spot). Seat: a person sits here (hips on the spot)."
+const KIND_TIP := "Stand: a person stands here to use it (feet on the spot). Seat: a person sits here (hips on the spot). Lie: a person lies here on their back (head on the spot, feet the way it faces)."
 const WITH_TIP := "A spot on a piece moves with it: a gunner's seat turns with the gun."
 const HANDS_TIP := "Whoever is here has both hands on it: drag the two diamonds to its grips. A gun's, a wheel's."
+const HANDS_LIE := "Nobody lying down has their hands on it."
 const HANDS_NONE := "Hands on it is off."
 const HANDS_ON_TIP := "The piece the grips are on: the hands go with it, a gun's as it tilts."
 const THUMBS_TIP := "Which way the thumbs point: up on upright handles, in on a bar held from above, ahead on a barrow's."
@@ -200,6 +201,8 @@ func set_kind(kind: String) -> void:
 	if spot.is_empty() or String(spot["kind"]) == kind:
 		return
 	spot["kind"] = kind
+	if kind == ObjectShape.LIE:
+		spot.erase("hands")
 	commit("Make %s a %s spot" % [String(spot["name"]), ObjectShape.SPOT_KIND_LABELS[ObjectShape.SPOT_KINDS.find(kind)]
 		.to_lower()])
 	refresh()
@@ -274,8 +277,9 @@ func refresh() -> void:
 	fill_pieces(_with, it, String(spot["on"]) if has else "")
 	var hands: Dictionary = spot.get("hands", {})
 	_hands.set_pressed_no_signal(not hands.is_empty())
-	_hands.disabled = not has
-	_hands.tooltip_text = HANDS_TIP if has else NONE
+	var lies := has and String(spot["kind"]) == ObjectShape.LIE
+	_hands.disabled = not has or lies
+	_hands.tooltip_text = NONE if not has else (HANDS_LIE if lies else HANDS_TIP)
 	for c in _hand_details:
 		if c is BaseButton:
 			(c as BaseButton).disabled = hands.is_empty()

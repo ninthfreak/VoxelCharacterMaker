@@ -80,7 +80,7 @@ func _box(limit: Dictionary) -> Control:
 	line.add_theme_constant_override("separation", 6)
 	var about := OptionButton.new()
 	about.custom_minimum_size = Vector2(150, 0)
-	for aspect in Catalog.ids():
+	for aspect in Catalog.ids(workspace.editor.game_file):
 		if Catalog.is_number(aspect):
 			continue                                     # a number has no single choices to rule out
 		about.add_item(workspace.label_of(aspect))

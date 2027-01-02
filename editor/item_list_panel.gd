@@ -93,7 +93,7 @@ func refresh() -> void:
 		elif is_block:
 			text += "   (%s.glb, %d part%s)" % [it.id.replace("_", "-"), it.parts.size(), "" if it.parts.size() == 1 else "s"]
 		elif is_object:
-			var size := ObjectShape.clean_size(it.blocks_size)
+			var size := ObjectShape.blocks_of(it)
 			text += "   (%d by %d by %d blocks, %d part%s)" % [size[0], size[1], size[2], it.parts.size(),
 				"" if it.parts.size() == 1 else "s"]
 		elif is_engine:

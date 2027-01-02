@@ -7,10 +7,12 @@ extends EditorPanel
 
 const SIZE_TIP := "The space the object takes in the world, in blocks (1 m each). The view draws it round the " \
 	+ "object; a part may stand out of it (a mirror, an aerial), and the tab says so."
+const NEEDS_TIP := "The power it takes to work, from a shaft or a belt in the game. 0 for none. What an engine in it drives is set on the Engine page."
 const NONE_CHOSEN := "Choose an object in the list, or press New."
 
 var _name: LineEdit = null
 var _rows: Array = []                   ## [across, deep, tall]: each an Array[Button], 1 to MAX_BLOCKS
+var _needs: SpinBox = null
 var _now: Label = null
 
 
@@ -25,6 +27,11 @@ func _build() -> void:
 		var which := axis
 		_rows.append(_choices(self, ObjectShape.AXES[axis], numbers, SIZE_TIP, func(index: int) -> void:
 			set_blocks(which, index + 1)))
+	_needs = labeled(self, "Needs, kW", SpinBox.new()) as SpinBox
+	_needs.max_value = EngineShape.MOST_KW
+	_needs.step = 0.1
+	_needs.tooltip_text = NEEDS_TIP
+	_needs.value_changed.connect(func(value: float) -> void: set_needs(value))
 	_now = hint(self, NONE_CHOSEN)
 
 
@@ -63,6 +70,16 @@ func set_blocks(axis: int, blocks: int) -> void:
 	refresh()
 
 
+## The power it needs to work: one undo step, however many clicks it takes.
+func set_needs(kw: float) -> void:
+	var it := item()
+	if is_guarded() or it == null or is_equal_approx(it.needs_kw, ObjectShape.clean_kw(kw)):
+		return
+	it.needs_kw = ObjectShape.clean_kw(kw)
+	commit("Set power %s needs" % it.name, true)
+	refresh()
+
+
 func _rename(text: String) -> void:
 	if is_guarded():
 		return
@@ -90,5 +107,7 @@ func refresh() -> void:
 			var b: Button = row[i]
 			b.disabled = it == null
 			b.set_pressed_no_signal(it != null and int(size[axis]) == i + 1)
+	_needs.editable = it != null
+	_needs.set_value_no_signal(it.needs_kw if it != null else 0.0)
 	_now.text = NONE_CHOSEN if it == null else "%d m across, %d m deep, %d m tall." % [size[0], size[1], size[2]]
 	end_guard()

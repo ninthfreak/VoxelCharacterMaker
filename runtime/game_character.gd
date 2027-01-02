@@ -48,6 +48,8 @@ extends Node3D
 ##   sit_on(spot)                     sit on an object's seat: the character is put under the spot's node (the
 ##                                    .glb's; ObjectGlb), so it moves with the object, facing the spot's way, in the
 ##                                    Sitting pose, its thighs on the seat whatever its size (ObjectShape.seat_point)
+##   lie_on(spot)                     lie on an object's lie spot, a bed's, the same way: on its back, its head on the spot, its
+##                                    feet the way the spot faces, whatever its size (ObjectShape.lying). Asleep: lids = "blink"
 ##   stand_at(spot)                   stand at an object's spot the same way, its feet on the spot, at rest
 ##   To man a gun, or anything with grips at its spot: MountedGun.take(character, "Gunner")
 ##
@@ -144,6 +146,8 @@ var _somebody_else := false                          # _job is another person th
 var _seat: Node3D = null                             # the spot it was sat on, and where that put it
 var _seat_says: Dictionary = {}                      # and what the object's .json says of it
 var _seat_at := Transform3D.IDENTITY
+var _bed: Node3D = null                              # the spot it was laid on, and where that put it
+var _bed_at := Transform3D.IDENTITY
 var _held_later := false                             # `held` is to be sent
 var _telling: Array[StringName] = []                 # signals being sent (_tell)
 var _warned := {}                                  # what its figures have warned of already (_warn)
@@ -433,6 +437,7 @@ func let_go(crossfade: float = 0.25) -> void:
 func sit_on(spot: Node3D, facts: Dictionary = {}) -> void:
 	_put_under(spot)
 	set_pose(Poses.SITTING)
+	_bed = null
 	_seat = spot
 	_seat_says = facts
 	_be_seated()
@@ -452,7 +457,27 @@ func stand_at(spot: Node3D) -> void:
 	_put_under(spot)
 	set_pose(Poses.REST)
 	_seat = null
+	_bed = null
 	transform = Transform3D.IDENTITY
+
+
+## Lie on a lie spot of an object (a bed's), on its back: put under it, its head on the spot and its feet the way it faces.
+## The game takes it off by putting it somewhere else, as from a seat.
+func lie_on(spot: Node3D) -> void:
+	_put_under(spot)
+	set_pose(Poses.REST)
+	_seat = null
+	_bed = spot
+	_be_lying()
+
+
+## Again for each figure it is built as while it lies there (_show), as _be_seated.
+func _be_lying() -> void:
+	var how := ObjectShape.lying(rig.body_figure() if rig != null else null)
+	transform = how["at"]
+	_bed_at = transform
+	if rig != null and animation.is_empty():
+		rig.apply_pose_values(how["pose"])
 
 
 func _put_under(spot: Node3D) -> void:
@@ -930,14 +955,15 @@ func put_on_later(item_id: String, palette: String = "", symbols: Variant = null
 	return _put_on(item_id, palette, symbols, open, version, true)
 
 
-## Open or close what this character wears that has a zip or buttons (ClothWear): "closed", "to_chest", "to_belly", "to_waist", or
-## "" for as it is made. All of it, or one item by its id. Returns whether anything changed. It is dressed again, as by put_on.
-func wear_open(way: String, item_id: String = "", later: bool = false) -> bool:
+## Open or close one thing this character wears that has a zip or buttons (ClothWear): "closed", "to_chest", "to_belly",
+## "to_waist", "to_hem" (unzipped; to the waist for what has legs), or "" for as it is made; a helmet's visor, "visor_up" or "visor_down". Nothing else they wear changes.
+## Returns whether anything changed. It is dressed again, as by put_on.
+func wear_open(way: String, item_id: String, later: bool = false) -> bool:
 	if definition == null or game_file == null:
 		return false
 	var worn := definition.worn.duplicate(true)
 	for e: Dictionary in worn:
-		if (item_id.is_empty() or e["item"] == item_id) and ClothWear.can(game_file.worn_item(e)):
+		if e["item"] == item_id and ClothWear.can(game_file.worn_item(e)):
 			e.erase("open")
 			if not ClothWear.clean(way).is_empty():
 				e["open"] = way
@@ -1214,6 +1240,8 @@ func _show(request: CharacterRequest, job: FigureBuilder.Job = null, face: Array
 		animation = ""                                # there is none: said once, not at every change of clothes
 	if is_instance_valid(_seat) and get_parent() == _seat and pose == Poses.SITTING and transform == _seat_at:
 		_be_seated()                                 # it still sits there, and the game has not moved it
+	if is_instance_valid(_bed) and get_parent() == _bed and pose == Poses.REST and transform == _bed_at:
+		_be_lying()
 	var ahead := _prepare
 	_prepare = []
 	for call: Array in ahead:

@@ -178,6 +178,44 @@ expect(same_heights and lb.body_data("mix_30_85")["heights"] == lb.body_data("fe
        "the key bodies' bands are at the same heights (the three short ones at their own), so a body in between has exactly those, and its head is raised as theirs")
 
 
+def armor_on(sex, build, w):
+    """Body armor on one body, over a shirt and over a jacket: (notes, is it whole, the most that comes through it standing,
+    and in the test poses). What it lies over is the dressed torso; an arm may well cross in front of it."""
+    import armor as ar
+    b = lb.build(sex, build); notes = []; whole = True; most = [0.0, 0.0]
+    poses = {name: ps.from_game(v["parts"]) for name, v in game.tables()["poses"].items() if name != "rest"}
+    under = lambda q: q["piece"] == "skin" and q["band"] in ("belly", "lower_chest") and not q["hidden"]
+    for jacket in (False, True):
+        for item in ("armor_mesh", "armor_full", "armor_plate"):
+            worn = [("trousers", "default"), ("shirt", "default")] + ([("suit_jacket", "charcoal")] if jacket else []) + [(item, "default")]
+            look = ld.dress(b, w, worn); notes += look.notes
+            panel = [q for q in look.polys if q["piece"] == "shape:armor" and q.get("stiff")]
+            faces = [q for q in panel if len(q["pts"]) >= 3]
+            corners = {tuple(np.round(p, 4) + 0.0) for q in panel for p in q["pts"]}
+            whole &= bool(panel) and all(any(np.allclose((2 * lb.CX - x, y, z), c, atol=2e-4) for c in corners) for x, y, z in list(corners)[::7])
+            whole &= all(s_ == {"chest": 1.0} for q in panel for s_ in q["shares"])
+            sides = {}                                               # every edge of a panel is met by another's, the other way round
+            for q in faces:
+                if tuple(q["rgb"]) == tuple(w.colors["brown 2"]): continue
+                ids = [tuple(np.round(p * 1e3).astype(int)) for p in q["pts"]]
+                for k in range(len(ids)): sides[(ids[k - 1], ids[k])] = sides.get((ids[k - 1], ids[k]), 0) + 1
+            whole &= all(sides.get((c, a)) == n for (a, c), n in sides.items())
+            for at, pose in enumerate([{}] + list(poses.values())):
+                bent, _ = ps.laid(b, look, pose)
+                tris = np.array([p[[0, i, i + 1]] for q, p in bent if under(q) for i in range(1, len(p) - 1)])
+                for q, p in bent:
+                    if not (q["piece"] == "shape:armor" and q.get("stiff")) or tuple(q["rgb"]) == tuple(w.colors["brown 2"]): continue
+                    n = np.zeros(3)
+                    for i in range(len(p)): n += vec.cross(p[i], p[(i + 1) % len(p)])
+                    n = hang.unit(n)
+                    if abs(n[1]) < 0.5: continue                     # its edge
+                    c = p.mean(axis=0); probe = np.array([c] + [c + 0.8 * (v - c) for v in p])
+                    chest = np.array([b["pivots"]["chest"]], float)
+                    if (c - chest[0]) @ n < 0: continue              # its inside: what is over that is the panel's own thickness
+                    most[min(at, 1)] = max(most[min(at, 1)], float(sp._above(probe, n, tris, limit=2.0).max()))
+    return notes, bool(whole), most[0], most[1]
+
+
 def worst_of(body_id):
     """A body from the files: (twisted polygons, its shortest edge, the furthest a four-cornered polygon's corner is from the other three's plane)."""
     b = expected.figure_from_files(body_id, "round"); bow = 0; short = 1e9; bent = 0.0
@@ -1051,7 +1089,8 @@ else:
     suit_w.items.update(expected.test_items(suit_w))
     SUITS = {"suit": suit_w.outfit("suit"), "white tie": suit_w.outfit("white tie"),
              "open collar, plain front": [("test_collar_open", "white"), ("test_front_plain", "charcoal"), ("trousers", "charcoal")],
-             "band collar, wide lapels": [("test_collar_band", "blue"), ("necktie", "blue"), ("test_front_wide", "tan")]}
+             "band collar, wide lapels": [("test_collar_band", "blue"), ("necktie", "blue"), ("test_front_wide", "tan")],
+             "open to the hem": [("dress_shirt", "white"), ("trousers", "charcoal"), ("test_front_hem", "navy")]}
     SUIT_COST = 300                                                  # polygons the cuts may add (about 200 to 250 today)
     no_front = [k for k in tables["specials"] if k not in front.KINDS]
     rest_pose = ps.from_game(tables["poses"]["rest"]["parts"])
@@ -1206,6 +1245,50 @@ else:
     expect({q["by"] for q in two.polys if q["piece"] == "shape:hat"} == {"sample_crown"}
            and any(n.startswith("sample_wizard_hat: a second hat made of parts") for n in two.notes),
            "two hats made of parts: the first worn is built, the second left out and named in the notes")
+
+    # ---- helmets (helmet.py; owner, 2026-12): each of four on every head, on a tall and a short body, with long hair
+    # and short: all of the head's own skin, and all the hair, inside the shell's outside face; the same on both sides;
+    # riding the head alone; ears there only where the sides end above them.
+    print("== helmets ==")
+    import helmet as hm
+    for i, v in sample_hats.HELMETS.items(): w.items[i] = sample_hats.helmet(**v)
+    is_ear = lambda q: isinstance(q.get("at"), tuple) and q["at"][0] == "ear"
+    worst = 0.0; same = head_only = right_ears = True; tried = 0
+    for head in hd.NAMES:
+        for hat_id, v in sample_hats.HELMETS.items():
+            for sex, build, style in (("male", "average", "Short back and sides"), ("female", "short", "Long, parted")):
+                b = lb.build(sex, build, head=head); up = b["info"]["head_dz"]; tried += 1
+                look = ld.dress(b, w, w.outfit("everyday") + [(hat_id, "default")], features=w.hair(hat_styles[style]), hair="brown")
+                made = [q for q in look.polys if q["piece"] == "shape:hat"]
+                corners = {tuple(np.round(p, 5)) for q in made for p in q["pts"]}
+                same &= corners == {(round(2 * lb.CX - x, 5), y, z) for x, y, z in corners}
+                head_only &= bool(made) and all(s_ == {"head": 1.0} for q in made for s_ in q["shares"])
+                right_ears &= any(is_ear(q) for q in look.polys) == (v["sides"] == 0)
+                outer = hm.round_head([np.array(p, float) for r in hd.rings(head) for p in r]).grown(hm.THICK)
+                for q in look.polys:
+                    if q["piece"] in ("head", "shape:hair") and not is_ear(q) and not q.get("hidden"):
+                        for p in q["pts"]:
+                            z = p[2] - up
+                            worst = max(worst, float(outer.out(p[0] - hm.CX, p[1] - hm.MID)) + (max(0.0, z - hm.BASE) / outer.h) ** hm.POWER)
+    expect(worst < 1.0, f"helmets on every head ({tried} ways): the head and its hair stay inside the shell (at most {worst:.2f} of the way out)")
+    expect(same and head_only and right_ears, "each the same on both sides, riding the head alone, and ears only where its sides end above them")
+
+    # ---- body armor (armor.py; owner, 2027-01): on every key body, over a shirt and over a jacket, each length and back.
+    print("== body armor ==")
+    import armor as ar
+    PARTS = {"plate": "cool gray 2", "back": "warm gray 1", "strap": "brown 2"}
+    for i, v in {"armor_mesh": dict(length="to_belly", thick=2, back="mesh"), "armor_full": dict(length="to_waist", thick=3, back="panel"),
+                 "armor_plate": dict(length="to_chest", thick=1, back="straps")}.items():
+        w.items[i] = dict(name=i, category="top", layer="armor", draw_order=40, edge_style="hard", mirror=True, roles=list(PARTS),
+                          palettes={"default": PARTS}, coverage={}, specials=[dict(type="armor", params=v)])
+    with multiprocessing.Pool(4) as pool:
+        rows = pool.starmap(armor_on, [(sex, build, w) for sex, build in lb.BODIES])
+    notes = sorted({n for r in rows for n in r[0]})
+    expect(not notes and all(r[1] for r in rows), f"body armor on {len(rows)} bodies, {len(rows) * 6} ways: built, each panel a closed shape, the same on both sides, and fixed to "
+           f"the chest" + (f" | NOTES: {notes}" if notes else ""))
+    still, moving = max(r[2] for r in rows), max(r[3] for r in rows)
+    expect(still <= 0.0, f"standing, nothing worn under it comes through a panel (most: {still:.2f})")
+    expect(moving < 0.25, f"nor by more than 1 cm in the game's test poses (most: {moving:.2f} units)")
 
     # ---- what is worn on the head beside the ear: a cap that leaves the nape bare ends square at the side seam and at
     # 31, at any thickness, in the planes the ear's front is made from (heads.ear_planes, 1 mm out of the cap's edge).

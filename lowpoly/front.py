@@ -4,7 +4,7 @@ settings in the game's table (core/specials/special_item.gd), which do their wor
 polygons along a shape seen from the front, as facial hair is cut into the head:
 
   front   an open front: a V from the base of the neck down to its lowest button (to the chest, the belly or the
-          waist), lapels rolled back from it (none, narrow, usual or wide; their own color role, "lapel"), and below
+          waist), or open to the hem (owner, 2027-01: a jacket unzipped), the two fronts hanging HEM_APART from the middle; lapels rolled back from it (none, narrow, usual or wide; their own color role, "lapel"), and below
           the button the fronts parted (a cutaway: closed, or 0.6, 1.2 or 1.8 apart at the waist line on each side,
           straight down from there). Inside the V and the cutaway the item is open: it does not cover there, and what
           is worn under it shows. A jacket, a waistcoat, a V-necked sweater, a cardigan, a robe.
@@ -38,7 +38,9 @@ NECK_REF = 2.38                  # half the neck's width at its top on the mascu
 NECK_LO, NECK_HI = 0.8, 1.2      # how much narrower or wider a body's shapes may be drawn
 WAIST = 14.0                     # the waist line: where a skirt hangs from (the top of the hips)
 V_TOP, V_TOP_X = 25.0, 1.9       # a V starts at the base of the neck, this far out from the middle
-DEPTHS = {"to_chest": 18.5, "to_belly": 16.0, "to_waist": 14.8}                       # where the V ends: the button
+DEPTHS = {"to_chest": 18.5, "to_belly": 16.0, "to_waist": 14.8, "to_hem": 16.0}        # where the V ends: the button; open
+#                                                        to the hem there is no V, and it is where the lapels end
+HEM_APART = 2.1                  # open to the hem: how far each front hangs from the middle from the waist line down
 LAPEL_WIDTH = (0.0, 0.9, 1.5, 2.3)                     # none, narrow, usual, wide: out from the V at the gorge
 LAPEL_GORGE = (0.0, 22.6, 22.6, 22.2)                  # the gorge: where the lapel is widest (it meets the collar)
 LAPEL_STAND = 1.8                                      # how far a lapel stands over the item along the V
@@ -94,8 +96,11 @@ def lapels_of(params):
 
 def cutaway_of(params):
     """How far each front stands from the middle at the waist line (0: they meet), on the average body: drawn as wide as
-    the body's front (width). A skirt on the same item parts as far there (dress.py, specials.skirt)."""
-    return CUTAWAY[int(np.clip(int(settings("front", params)["cutaway"]), 0, len(CUTAWAY) - 1))]
+    the body's front (width). A skirt on the same item parts as far there (dress.py, specials.skirt). Open to the hem,
+    it is HEM_APART whatever the cutaway."""
+    p = settings("front", params)
+    if str(p["depth"]) == "to_hem": return HEM_APART
+    return CUTAWAY[int(np.clip(int(p["cutaway"]), 0, len(CUTAWAY) - 1))]
 
 
 def shapes(kind, params):
@@ -105,14 +110,22 @@ def shapes(kind, params):
     p = settings(kind, params)
     if kind == "front":
         button = DEPTHS.get(str(p["depth"]), DEPTHS["to_belly"])
+        low = lb.BANDS["hips"][0] - BELOW
+        n = lapels_of(params)
+        if str(p["depth"]) == "to_hem":                              # one opening, straight-sided: the fronts hang apart
+            slope = (V_TOP_X - HEM_APART) / (V_TOP - WAIST)
+            out = [("open", [(-1.0, low), (HEM_APART, low), (HEM_APART, WAIST), (V_TOP_X + slope * ABOVE, V_TOP + ABOVE), (-1.0, V_TOP + ABOVE)],
+                    None, 0.0, False)]
+            if n > 0:
+                out.append(("claim", [(HEM_APART + slope * (button - WAIST), button), (V_TOP_X + LAPEL_WIDTH[n], LAPEL_GORGE[n]), (V_TOP_X, V_TOP)],
+                            "lapel", LAPEL_STAND, True))
+            return out
         slope = V_TOP_X / (V_TOP - button)
         out = [("open", [(-1.0, button), (0.0, button), (V_TOP_X + slope * ABOVE, V_TOP + ABOVE), (-1.0, V_TOP + ABOVE)], None, 0.0, False)]
         apart = cutaway_of(params)
         if apart > 0.0:
             top = max(min(button - 0.5, CUTAWAY_TOP), WAIST + CUTAWAY_LOW)
-            low = lb.BANDS["hips"][0] - BELOW
             out.append(("open", [(-1.0, low), (apart, low), (apart, WAIST), (0.0, top), (-1.0, top)], None, 0.0, False))
-        n = lapels_of(params)
         if n > 0:
             out.append(("claim", [(0.0, button), (V_TOP_X + LAPEL_WIDTH[n], LAPEL_GORGE[n]), (V_TOP_X, V_TOP)], "lapel", LAPEL_STAND, True))
         return out

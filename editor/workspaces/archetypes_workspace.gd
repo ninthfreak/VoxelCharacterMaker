@@ -36,6 +36,8 @@ const BODY := Catalog.BODY
 const FACE := Catalog.FACE
 const KIT := Catalog.KIT
 const SYMBOLS := "Symbols: each goes on all they wear that has a place for it."
+const OPEN := "Open or closed, or a visor up or down: each on its own."
+const NOTHING_OPENS := "Open or closed: nothing in this archetype's kit opens or has a visor. A zip or buttons: Clothes tab, Item page, Front."
 const LIMITS := "Limits"
 const WHO := "Who"
 const FACTS := "Facts"
@@ -65,6 +67,8 @@ var chosen := -1
 var crowd_warnings: Array = []
 
 var rows := {}                       ## aspect -> ChoiceRow
+var _open_box: VBoxContainer = null  ## those of how each garment is worn
+var _open_note: Label = null
 var who_page: TargetPage = null
 var kit: KitPage = null
 var symbols_note: Label = null
@@ -224,15 +228,7 @@ func _build() -> void:
 	note(page_head(FACE), TICKED)
 	for e in Catalog.entries():
 		var aspect := String(e["id"])
-		var one := ChoiceRow.new()
-		one.setup(e["name"], e["is"], e.has("ends"), e.get("ends", []), e["kind"] == Catalog.COLOR)
-		one.said_here.connect(func(on: bool) -> void: _say_here(aspect, on))
-		one.level_chosen.connect(func(value: Variant, level: int) -> void: _set_level(aspect, value, level))
-		one.range_set.connect(func(index: int, a: int, b: int) -> void: _set_range(aspect, index, a, b))
-		one.add_range_pressed.connect(func() -> void: _add_range(aspect))
-		one.another_pressed.connect(func() -> void: _another_color(aspect))
-		page(e["page"]).add_child(one)
-		rows[aspect] = one
+		page(e["page"]).add_child(_row_for(aspect))
 	note(page_head(KIT), "A slot is rolled once for each person: one of its choices.")
 	kit = KitPage.new()
 	kit.setup(self)
@@ -243,7 +239,11 @@ func _build() -> void:
 	symbols_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page(KIT).add_child(symbols_note)
 	page(KIT).move_child(symbols_note, 1)
-	(rows[ClothWear.ASPECT] as ChoiceRow).tick.custom_minimum_size.x = SYMBOL_NAME_WIDTH
+	_open_note = Label.new()
+	_open_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	page(KIT).add_child(_open_note)
+	_open_box = VBoxContainer.new()
+	page(KIT).add_child(_open_box)
 	for place in ClothSymbols.PLACES:
 		(rows[ClothSymbols.ASPECT + place] as ChoiceRow).tick.custom_minimum_size.x = SYMBOL_NAME_WIDTH
 	note(page_head(LIMITS), "These count wherever the policy is in the list.")
@@ -257,6 +257,41 @@ func _build() -> void:
 	why_page = WhyPage.new()
 	why_page.setup(self)
 	page(WHY).add_child(why_page)
+
+
+func _row_for(aspect: String) -> ChoiceRow:
+	var e := Catalog.entry(aspect)
+	var one := ChoiceRow.new()
+	one.setup(e["name"], e["is"], e.has("ends"), e.get("ends", []), e["kind"] == Catalog.COLOR)
+	one.said_here.connect(func(on: bool) -> void: _say_here(aspect, on))
+	one.level_chosen.connect(func(value: Variant, level: int) -> void: _set_level(aspect, value, level))
+	one.range_set.connect(func(index: int, a: int, b: int) -> void: _set_range(aspect, index, a, b))
+	one.add_range_pressed.connect(func() -> void: _add_range(aspect))
+	one.another_pressed.connect(func() -> void: _another_color(aspect))
+	rows[aspect] = one
+	return one
+
+
+## A row for each garment of the archetype's kit that opens, and for any the policy sets besides. Made anew only when they
+## are others: a row that is being pressed stays.
+func _show_open_rows(p: CharacterPolicy) -> void:
+	var want: Array = kit_items(Archetype.WORN).filter(func(id: String) -> bool: return ClothWear.ever(editor.game_file.item(id)))
+	want = want.map(func(id: String) -> String: return ClothWear.ASPECT + id)
+	for aspect: String in (p.people if p != null else {}):
+		if not ClothWear.item_of(aspect).is_empty() and not want.has(aspect):
+			want.append(aspect)
+	var have: Array = rows.keys().filter(func(aspect: String) -> bool: return not ClothWear.item_of(aspect).is_empty())
+	if have != want:
+		for aspect: String in have:
+			_open_box.remove_child(rows[aspect])
+			rows[aspect].queue_free()
+			rows.erase(aspect)
+		for aspect: String in want:
+			_open_box.add_child(_row_for(aspect))
+			(rows[aspect] as ChoiceRow).tick.custom_minimum_size.x = SYMBOL_NAME_WIDTH
+	for aspect: String in want:                              # (a garment can be given another name)
+		(rows[aspect] as ChoiceRow).tick.text = thing_words(aspect)
+	_open_note.text = OPEN if not want.is_empty() else NOTHING_OPENS
 
 
 func _line(controls: Array) -> HBoxContainer:
@@ -421,6 +456,9 @@ func chosen_roll() -> Dictionary:
 
 
 func thing_words(thing: String) -> String:
+	var garment := ClothWear.item_of(thing)
+	if not garment.is_empty():
+		return editor.game_file.item(garment).name if editor.game_file.item(garment) != null else garment
 	if thing.begins_with("fact:"):
 		for kind in editor.game_file.facts:
 			if kind["id"] == thing.trim_prefix("fact:"):
@@ -474,6 +512,9 @@ func _styles() -> Dictionary:
 
 
 func label_of(aspect: String) -> String:
+	if not ClothWear.item_of(aspect).is_empty():
+		var visor := LowpolyHelmet.is_helmet(editor.game_file.item(ClothWear.item_of(aspect)))
+		return ("%s, visor" if visor else "%s, open or closed") % thing_words(aspect)
 	return Catalog.entry(aspect).get("name", aspect)
 
 
@@ -1089,6 +1130,7 @@ func refresh() -> void:
 		var also: Array = w.archetypes_with(p.id).filter(func(name: String) -> bool: return name != a["name"])
 		_policy_note.text = "%sSets %s." % ["" if also.is_empty() else "Shared with %s. " % ", ".join(also), sets_words(p)]
 	_policy_note.tooltip_text = _policy_note.text
+	_show_open_rows(p)
 	for aspect in rows:
 		var one: ChoiceRow = rows[aspect]
 		if p == null:

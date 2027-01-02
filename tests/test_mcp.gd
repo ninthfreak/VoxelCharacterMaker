@@ -33,6 +33,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_items(t, ed)
 	_sewn(t, ed)
 	_blocks(t, ed)
+	_materials(t, ed)
 	_look_undo_save(t, ed)
 	_archetypes(t, ed)
 	_socket(t, ed)
@@ -44,9 +45,9 @@ static func _tool_list(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("Claude in the editor: the tools and the connection")
 	var spec := McpTools.spec()
 	var names := McpTools.tool_names()
-	t.check_equal(names, ["reference", "list_game", "get_character", "set_character", "get_item", "set_item",
+	t.check_equal(names, ["reference", "list_game", "get_character", "set_character", "get_item", "set_item", "set_material",
 		"get_archetype", "set_archetype", "get_policy", "set_policy", "set_facts", "roll_archetype", "keep_rolled", "delete", "look", "portrait", "undo", "save"] as Array[String],
-		"tools.json lists the eighteen tools, the one list the bridge reads too")
+		"tools.json lists the nineteen tools, the one list the bridge reads too")
 	var described := true
 	for entry in (spec["tools"] as Array):
 		var e: Dictionary = entry
@@ -253,6 +254,33 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(not bool(bowler["isError"]) and hat_it != null and hat_it.is_parts_hat() and hat_it.category == "hat"
 		and is_equal_approx(hat_it.band, 38.0), "set_item makes a hat of parts", _text(bowler))
 
+	var helmet := {"name": "Helmet", "roles": ["shell", "trim", "strap", "visor"], "helmet": {"sides": 2, "visor": "down"},
+		"palettes": {"default": {"shell": "sage 1", "trim": "warm gray 1", "strap": "warm gray 1", "visor": "cool gray 4"}}}
+	var made_helmet := _call(ed, "set_item", {"kind": "hat", "item": helmet})
+	var shell := ed.game_file.item(ed.items.held.item_id)
+	t.check(not bool(made_helmet["isError"]) and LowpolyHelmet.is_helmet(shell) and shell.helmet["sides"] == 2 and shell.parts.is_empty(),
+		"and a helmet, from its values, with no parts", _text(made_helmet))
+	helmet["version"] = "standard"
+	helmet["versions"] = {"light": {"helmet": {"sides": 0}}}
+	_call(ed, "set_item", {"kind": "hat", "item": helmet, "id": shell.id})
+	t.check(ed.game_file.item(shell.id).version_names() == (["standard", "light"] as Array[String]), "a helmet's versions")
+	var who: String = ed.game_file.characters.keys()[0] if not ed.game_file.characters.is_empty() else ""
+	var visor_on := func(way: String, version: String) -> Dictionary:
+		return _call(ed, "set_character", {"id": who, "values": {"worn": [{"item": shell.id, "palette": "default", "open": way, "version": version}]}})
+	t.check(not bool(visor_on.call("visor_up", "standard")["isError"]) and bool(visor_on.call("visor_up", "light")["isError"])
+		and bool(visor_on.call("to_hem", "standard")["isError"]), "worn with its visor up; not one that has none, nor unzipped",
+		_text(visor_on.call("visor_up", "standard")) + _text(visor_on.call("to_hem", "standard")))
+	helmet["versions"] = {"standard": {"helmet": {}}, "x": {"closing": "zip"}}
+	t.check(_text(_call(ed, "set_item", {"kind": "hat", "item": helmet})).contains("versions: 'x' must be"), "wrong versions are refused")
+	helmet.erase("versions")
+	helmet.erase("version")
+	helmet["helmet"] = {"sides": 7, "crest": true}
+	helmet["roles"] = ["shell"]
+	var refused := _text(_call(ed, "set_item", {"kind": "hat", "item": helmet}))
+	t.check(refused.contains("sides must be") and refused.contains("'crest' is not one") and refused.contains("roles must have 'visor'"),
+		"a wrong helmet: each problem is said", refused)
+	t.check(_text(_call(ed, "reference", {"topic": "parts"})).contains("Closed round the chin"), "the reference has a helmet's choices")
+
 	at = ed.history._at
 	var gone := _call(ed, "delete", {"what": "item", "id": sword_id})
 	t.check(not bool(gone["isError"]) and ed.game_file.item(sword_id) == null
@@ -296,6 +324,43 @@ static func _sewn(t: TestReport, ed: CharacterEditor) -> void:
 	var refused := _text(_call(ed, "set_item", {"kind": "clothing", "item": data}))
 	t.check(refused.contains("zip") and refused.contains("chest"), "others are refused, and it says which there are", refused)
 	ed.undo()
+
+
+static func _materials(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("Claude in the editor: materials")
+	TestEditor._fresh(ed)
+	var png := ProjectSettings.globalize_path("user://test_mcp_material.png")
+	var img := Image.create(512, 512, false, Image.FORMAT_RGB8)
+	img.fill(Color.TAN)
+	img.save_png(png)
+	var at := ed.history._at
+	var made := _call(ed, "set_material", {"material": {"name": "Test rope", "picture": png}})
+	var m := ed.game_file.material("test-rope")
+	t.check(not bool(made["isError"]) and m != null and m.is_texture() and m.image(ed.game_file) != null and m.world_size == 4 and m.kind == "opaque"
+		and ed.history._at == at + 1 and ed.current_tab_title() == "Blocks" and ed.blocks.shown_material == "test-rope",
+		"a PNG becomes a material, 128 pixels to a meter, one undo step, shown on the Blocks tab", _text(made))
+	t.check((_json(_call(ed, "list_game")).get("materials", []) as Array).has({"id": "test-rope", "name": "Test rope"}), "list_game has it")
+	var texture := m.texture
+	_call(ed, "set_material", {"id": "test-rope", "material": {"repeat": 2, "variation": "none", "collides": false, "kind": "cutout", "with_block": true}})
+	m = ed.game_file.material("test-rope")
+	t.check(m.world_size == 2 and m.variation == 0.0 and not m.collides and m.kind == "cutout" and m.by_block and m.texture == texture
+		and m.name == "Test rope", "only the values given change")
+	_call(ed, "set_material", {"id": "test-rope", "material": {"color": "blue 1"}})
+	t.check(ed.game_file.material("test-rope").color == "blue 1" and not ed.game_file.material("test-rope").is_texture(), "or it is a flat color")
+	var before := ed.game_file.to_json()
+	var bad := _call(ed, "set_material", {"material": {"name": "test rope", "picture": "/no/such.png", "repeat": 3, "kind": "odd", "variation": 0.2, "collides": 1, "shine": 2}})
+	for said in ["named test rope already", "picture:", "repeat must", "kind must", "variation must", "collides must", "'shine' is not"]:
+		t.check(bool(bad["isError"]) and _text(bad).contains(said), "said with the rest: %s" % said, _text(bad))
+	t.check(bool(_call(ed, "set_material", {"material": {"name": "Plain"}})["isError"]) and bool(_call(ed, "set_material", {"id": "none", "material": {}})["isError"])
+		and bool(_call(ed, "set_material", {})["isError"]) and ed.game_file.to_json() == before, "nothing to draw, no such material, no values: refused, nothing changed")
+	ed.show_tab("Character")
+	var job := ed.mcp.tools.call_tool("look", {"material": "test-rope"})
+	t.check(job.has("picture") and job["picture"]["workspace"] == ed.blocks and ed.blocks.shown_material == "test-rope" and ed.blocks.held.item_id == "cube",
+		"look at a material: on a cube", str(job.get("caption", _text(job))))
+	t.check(bool(_call(ed, "look", {"material": "test-rope", "item": "tunic"})["isError"]), "never on clothes")
+	var gone := _call(ed, "delete", {"what": "material", "id": "test-rope"})
+	t.check(not bool(gone["isError"]) and ed.game_file.material("test-rope") == null and ed.blocks.shown_material.is_empty(), "delete takes it away", _text(gone))
+	DirAccess.remove_absolute(png)
 
 
 static func _blocks(t: TestReport, ed: CharacterEditor) -> void:
@@ -429,7 +494,7 @@ static func _archetypes(t: TestReport, ed: CharacterEditor) -> void:
 	var topic := _json(_call(ed, "reference", {"topic": "archetypes"}))
 	var said_aspects: Array = (topic.get("aspects_in_the_order_rolled", []) as Array).map(func(e: Dictionary) -> String: return e["aspect"])
 	var steps: Dictionary = topic.get("how_common", {})
-	t.check(said_aspects == Array(Catalog.ids()) and steps.size() == 5 and int(steps["rare"]) == HowCommon.weight(1)
+	t.check(said_aspects == Array(Catalog.ids()) + ["open.<a garment's id>"] and steps.size() == 5 and int(steps["rare"]) == HowCommon.weight(1)
 		and int(steps["most"]) == HowCommon.weight(5) and (topic.get("kit_places", []) as Array).has("left_hip")
 		and McpArchetypes.VALUE_KEYS.all(func(key: String) -> bool: return (topic["policy_values"] as Dictionary).has(key))
 		and (topic.get("limit_forms", {}) as Dictionary).has("only") and topic.has("facts"),

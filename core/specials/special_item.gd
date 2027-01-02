@@ -47,7 +47,7 @@ const ANCHORS := {
 
 ## The types an item can be given. The old drawn shape is not among them: it is only read from old files.
 static func types() -> Array[String]:
-	return ["skirt", "cape", "hood", "straps", "ponytail", "bun", "horns", "pauldrons", "front", "collar", "tie"]
+	return ["skirt", "cape", "hood", "straps", "ponytail", "bun", "horns", "pauldrons", "armor", "front", "collar", "tie"]
 
 
 ## The shapes of their own.
@@ -55,8 +55,8 @@ const OWN_SHAPES: Array[String] = ["ponytail", "bun", "horns", "pauldrons"]
 ## The type a long beard was, before it was the character's own (it is read from older files only).
 const OLD_BEARD := "long_beard"
 const BUN_POSITIONS: Array[String] = ["top", "back", "nape"]
-## An open front's V reaches the chest, the belly or the waist; a collar is a band, has points, or is open; a tie.
-const DEPTHS: Array[String] = ["to_chest", "to_belly", "to_waist"]
+## An open front's V reaches the chest, the belly or the waist, or it is open to the hem, its fronts hanging apart; a collar is a band, has points, or is open; a tie.
+const DEPTHS: Array[String] = ["to_chest", "to_belly", "to_waist", "to_hem"]
 const COLLARS: Array[String] = ["band", "points", "open"]
 const TIES: Array[String] = ["necktie", "bow"]
 ## A role's starting color, in roles_of: the color the item's first role has in each palette (a lapel or a collar starts
@@ -76,6 +76,7 @@ static func roles_of(type: String) -> Dictionary:
 		"ponytail": return {"hair": GameColors.REF_HAIR, "tie": "brown 2"}
 		"horns": return {"horn": "cool gray 4"}
 		"pauldrons": return {"plate": "cool gray 2"}
+		"armor": return {"plate": "cool gray 2", "back": "warm gray 1", "strap": "warm gray 1"}
 		"front": return {"lapel": SAME_AS_ITEM}
 		"collar": return {"collar": SAME_AS_ITEM}
 		"tie": return {"tie": "red 3"}
@@ -90,7 +91,7 @@ static func hangs_clear(type: String) -> bool:
 
 ## Whether the low-poly figure builds this type yet.
 static func is_built(type: String) -> bool:
-	return type in ["skirt", "cape", "straps", "hood", "front", "collar", "tie"] or type in OWN_SHAPES
+	return type in ["skirt", "cape", "straps", "hood", "armor", "front", "collar", "tie"] or type in OWN_SHAPES
 
 
 static func display_name(type: String) -> String:
@@ -105,6 +106,7 @@ static func display_name(type: String) -> String:
 		"bun": return "Bun"
 		"horns": return "Horns"
 		"pauldrons": return "Pauldrons"
+		"armor": return "Body armor"
 		"front": return "Open front"
 		"collar": return "Shirt collar"
 		"tie": return "Tie"
@@ -124,6 +126,7 @@ static func anchor_description(type: String, params: Dictionary = {}) -> String:
 		"cape": return "From the shoulders; laid afresh in every pose."
 		"shape": return "Not drawn on this figure."
 		"straps": return "Over both shoulders, front to back."
+		"armor": return "A stiff panel on the chest, on shoulder straps, its sides open."
 		"front": return "A V from the neck, lapels, and the fronts parted below the button."
 		"collar": return "Round the neck, over the shirt."
 		"tie": return "Down the front of the shirt, under a waistcoat or jacket."
@@ -209,9 +212,16 @@ static func param_spec(type: String) -> Array:
 		"straps": return [
 			{"name": "width", "label": "Strap width", "type": "int", "default": 1, "min": 1, "max": 2},
 		]
+		"armor": return [
+			{"name": "length", "label": "Length", "type": "enum", "default": "to_belly", "options": ["to_chest", "to_belly", "to_waist"],
+				"hint": "To the belly: it stops over the belt. To the waist: it covers it"},
+			{"name": "thick", "label": "Thickness", "type": "int", "default": 2, "min": 1, "max": 3},
+			{"name": "back", "label": "Back", "type": "enum", "default": "mesh", "options": ["mesh", "panel", "straps"],
+				"hint": "Mesh: thin and close. Panel: like the front. Straps: nothing but the straps"},
+		]
 		"front": return [
 			{"name": "depth", "label": "V down to", "type": "enum", "default": "to_belly", "options": DEPTHS,
-				"hint": "Where the V ends: the lowest button"},
+				"hint": "Where the V ends: the lowest button. To hem: open all the way, the two sides hanging apart"},
 			{"name": "lapels", "label": "Lapels", "type": "int", "default": 2, "min": 0, "max": 3,
 				"hint": "0 none, 1 narrow, 2 usual, 3 wide. They roll back from the V, in their own color"},
 			{"name": "cutaway", "label": "Parted below the button", "type": "int", "default": 2, "min": 0, "max": 3,

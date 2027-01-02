@@ -27,12 +27,15 @@ const HAT_REACH := 3.0
 var editor: CharacterEditor = null
 ## The archetypes' tools: what they read, check and change (McpArchetypes).
 var archetypes: McpArchetypes = null
+## The blocks' materials' (McpMaterials).
+var materials: McpMaterials = null
 
 
 static func make(p_editor: CharacterEditor) -> McpTools:
 	var t := McpTools.new()
 	t.editor = p_editor
 	t.archetypes = McpArchetypes.make(t)
+	t.materials = McpMaterials.make(t)
 	return t
 
 
@@ -73,6 +76,7 @@ func call_tool(name: String, args: Dictionary) -> Dictionary:
 		"set_character": return _set_character(args)
 		"get_item": return _get_item(args)
 		"set_item": return _set_item(args)
+		"set_material": return materials.set_material(args)
 		"get_archetype": return archetypes.get_archetype(args)
 		"set_archetype": return archetypes.set_archetype(args)
 		"get_policy": return archetypes.get_policy(args)
@@ -222,7 +226,7 @@ func character_fields() -> Dictionary:
 	f["worn"] = {"is": "The clothes worn (hats made of parts too), in the order put on: a list of {\"item\": id, \"palette\": name}. "
 		+ "Where two cover the same place, the higher layer shows. An item with places for symbols (get_item's 'symbols') also takes "
 		+ "\"symbols\": {place: icon}, stenciled on it in its 'symbol' color. One with a 'closing' (a zip or buttons) over the chest also takes \"open\", how it is worn: "
-		+ ", ".join(ClothWear.WAYS) + "; left out, as it is made. One with 'versions' also takes \"version\", the name of one; left out, its first.", "type": "list", "values": w.clothing_ids(),
+		+ ", ".join(ClothWear.OPEN) + "; a helmet with a visor, " + ", ".join(ClothWear.VISOR) + "; left out, as it is made. One with 'versions' also takes \"version\", the name of one; left out, its first.", "type": "list", "values": w.clothing_ids(),
 		"symbols": w.sign_icons.keys()}
 	f["hair_style"] = {"is": "A shortcut, not kept: sets every hair value to a style.", "values": HairSettings.style_names(w.hair_styles)}
 	f["outfit"] = {"is": "A shortcut, not kept: sets 'worn' to a saved outfit.", "values": w.outfit_names()}
@@ -367,6 +371,13 @@ func _parts_reference() -> Dictionary:
 				+ "of size [21, 20, 0.5] at [0, 0, 0.25], and a band of size [15.5, 14.7, 1.8] at [0, 0, 1.4].") % [
 				2 * LowpolyHat.RW, 2 * LowpolyHat.RD],
 			"band": "How high on the head its band's lower edge sits: %s to %s (%s usual)." % [LowpolyHat.BAND_LOW, LowpolyHat.BAND_HIGH, LowpolyHat.BAND],
+			"helmet": {"is": ("Optional: makes the hat a helmet, its shell made by a rule to fit every head, hair flat under it. "
+				+ "{\"sides\": 0 to 3, \"back\": 0 to 2, \"opening\": 0 to 3, \"strap\": true or false, \"visor\": \"none\", \"up\" or \"down\"}. "
+				+ "Its roles must be there: %s. The visor is see-through. It needs no parts, and no band; parts it has (a badge) sit on a shell "
+				+ "%s across and %s front to back, its dome %s high from z 0 up and its wall below.") % [JSON.stringify(LowpolyHelmet.ROLES),
+				2 * LowpolyHelmet.MADE[0], 2 * LowpolyHelmet.MADE[1], LowpolyHelmet.MADE[2]],
+				"versions": "Other shapes of the same helmet, {name: {\"helmet\": its values}}; 'version' names the item's own. Who wears it says which, and with a visor whether it is up or down ('worn': \"open\").",
+				"sides": LowpolyHelmet.SIDE_LABELS, "back": LowpolyHelmet.BACK_LABELS, "opening": LowpolyHelmet.OPENING_LABELS},
 			"roles, palettes, name, layer": "As for clothes. Its category is always 'hat'.",
 		},
 		"holding": "Unturned, an item made standing up and facing the front is held as a sword is, in the right hand with the arm "
@@ -422,7 +433,7 @@ func _list_game() -> Dictionary:
 		"current_character": editor.character_id,
 		"tab_showing": editor.current_tab_title(),
 		"characters": characters, "archetypes": kinds["archetypes"], "policies": kinds["policies"], "facts": kinds["facts"],
-		"clothing": clothing, "hats": hats, "held_items": held, "blocks": blocks, "face_accessories": features,
+		"clothing": clothing, "hats": hats, "held_items": held, "blocks": blocks, "materials": materials.listed(), "face_accessories": features,
 		"outfits": outfits, "eye_sets": eyes, "gas_mask_palettes": w.gas_palette_names(), "mask_textures": w.mask_texture_names(),
 		"portraits": w.portrait_ids(),
 	}))
@@ -491,8 +502,11 @@ func _check_character(values: Dictionary, now: Dictionary) -> Array[String]:
 						continue
 					var open: Variant = (entry as Dictionary).get("open")
 					if open != null and (ClothWear.clean(open).is_empty() or not ClothWear.can(w.worn_item(entry))):
-						out.append("worn: %s cannot be open %s: %s." % [item_id, JSON.stringify(open), "it is one of %s" % _quote(ClothWear.WAYS) if ClothWear.can(w.worn_item(entry))
-							else "it has no zip or buttons over the chest (set_item's 'closing' gives it one)"])
+						out.append("worn: %s cannot be open %s: %s." % [item_id, JSON.stringify(open), "it is one of %s" % _quote(ClothWear.WAYS.filter(func(way: String) -> bool: return ClothWear.can_be(w.worn_item(entry), way))) if ClothWear.can(w.worn_item(entry))
+							else "it has no zip or buttons over the chest (set_item's 'closing' gives it one), and no visor (its 'helmet')"])
+					elif open != null and not ClothWear.can_be(w.worn_item(entry), String(open)):
+						out.append("worn: %s cannot be open '%s': %s." % [item_id, open, "it has legs, so 'to_waist' is as far as it goes" if open == ClothWear.HEM and ClothWear.opens(w.worn_item(entry))
+							else "only a helmet with a visor can" if ClothWear.VISOR.has(open) else "it has only a visor"])
 					var symbols: Variant = (entry as Dictionary).get("symbols", {})
 					if not (symbols is Dictionary):
 						out.append("worn: %s's symbols must be {place: icon}." % item_id)
@@ -673,7 +687,7 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 	var allowed := ["name", "roles", "palettes", "edge_style", "mirror"]
 	match kind:
 		"clothing": allowed.append_array(["category", "layer", "draw_order", "coverage", "specials", "symbols", "closing", "pockets", "version", "versions"])
-		"hat": allowed.append_array(["layer", "draw_order", "parts", "band", "category", "made_of_parts"])
+		"hat": allowed.append_array(["layer", "draw_order", "parts", "band", "category", "made_of_parts", "helmet", "version", "versions"])
 		"held": allowed.append_array(["category", "draw_order", "parts", "grip", "second_grip", "shoulder_end", "hang",
 			"raised", "aims", "points", "placed", "light", "finishes"])
 	for key in data.keys():
@@ -710,7 +724,9 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 		shape_roles.append(ClothDetails.CLOSING_ROLE)
 	if data.has("version") and (not data["version"] is String or String(data["version"]).strip_edges().is_empty()):
 		out.append("version must be a name: what the item's own closing and pockets are called.")
-	if data.has("versions"):
+	if data.has("versions") and kind == "hat":
+		_check_helmet_versions(data, roles, out)
+	elif data.has("versions"):
 		shape_roles.append_array([ClothDetails.CLOSING_ROLE, ClothDetails.POCKET_ROLE])
 		var ways: Variant = data["versions"]
 		if not ways is Dictionary or not (ways as Dictionary).keys().all(func(name: Variant) -> bool:
@@ -763,8 +779,12 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 			if data.has("band") and (not _is_number(data["band"]) or float(data["band"]) < LowpolyHat.BAND_LOW \
 					or float(data["band"]) > LowpolyHat.BAND_HIGH):
 				out.append("band must be a number from %s to %s." % [LowpolyHat.BAND_LOW, LowpolyHat.BAND_HIGH])
-			_check_parts(data, roles, out)
-			var lowest := _lowest_reach(data)
+			var shell := data.has("helmet")
+			if shell:
+				_check_helmet(data["helmet"], roles, out)
+			if not shell or not (data.get("parts", []) is Array and (data.get("parts", []) as Array).is_empty()):
+				_check_parts(data, roles, out)
+			var lowest := _lowest_reach(data) if not shell else 0.0
 			if lowest > HAT_REACH and lowest != INF:
 				out.append(("nothing reaches down to the band: the lowest part comes no nearer than %.1f above it. A hat is "
 					+ "made from its band, z 0, up (not at the head's heights): reference topic 'parts'.") % lowest)
@@ -875,6 +895,38 @@ func _lowest_reach(data: Dictionary) -> float:
 		var most := maxf(absf(float(size[0])), maxf(absf(float(size[1])), absf(float(size[2]))))
 		lowest = minf(lowest, float(pos[2]) - most / 2.0)
 	return lowest
+
+
+func _check_helmet_versions(data: Dictionary, roles: Array, out: Array[String]) -> void:
+	var ways: Variant = data["versions"]
+	if not data.has("helmet") or not ways is Dictionary:
+		out.append("versions are for a helmet: {name: {\"helmet\": its values}}, beside the item's own 'helmet', which 'version' names.")
+		return
+	for name in ways:
+		if String(name).is_empty() or String(name) == String(data.get("version", GarmentItem.DEFAULT_VERSION)) or not ways[name] is Dictionary \
+				or ways[name].keys() != ["helmet"]:
+			out.append("versions: '%s' must be {\"helmet\": its values}, and not the item's own 'version'." % name)
+		else:
+			_check_helmet(ways[name]["helmet"], roles, out)
+
+
+func _check_helmet(raw: Variant, roles: Array, out: Array[String]) -> void:
+	if not (raw is Dictionary):
+		out.append("helmet must be its values (reference topic 'parts', hat).")
+		return
+	for key in (raw as Dictionary):
+		if not LowpolyHelmet.DEFAULTS.has(key):
+			out.append("helmet: '%s' is not one of its values: %s." % [key, ", ".join(LowpolyHelmet.DEFAULTS.keys())])
+		elif key == "visor" and not (raw[key] is String and LowpolyHelmet.VISORS.has(raw[key])):
+			out.append("helmet: visor must be one of %s." % _quote(LowpolyHelmet.VISORS))
+		elif key == "strap" and not (raw[key] is bool):
+			out.append("helmet: strap must be true or false.")
+		elif key in ["sides", "back", "opening"] and (_int_of(raw[key]) == null or int(_int_of(raw[key])) < 0 \
+				or int(_int_of(raw[key])) > (2 if key == "back" else 3)):
+			out.append("helmet: %s must be a whole number from 0 to %d." % [key, 2 if key == "back" else 3])
+	for role in LowpolyHelmet.ROLES:
+		if not roles.has(role):
+			out.append("helmet: roles must have '%s'." % role)
 
 
 func _check_parts(data: Dictionary, roles: Array, out: Array[String], held: bool = false) -> void:
@@ -1116,7 +1168,9 @@ func _delete(args: Dictionary) -> Dictionary:
 			return answer(used, true) if not used.is_empty() and w.archetypes.has(id) else archetypes.delete(id)
 		"policy":
 			return archetypes.delete_policy(id)
-	return answer("what must be 'character', 'item', 'archetype' or 'policy'.", true)
+		"material":
+			return materials.delete(id, used)
+	return answer("what must be 'character', 'item', 'material', 'archetype' or 'policy'.", true)
 
 
 # --------------------------------------------------------- looking, undo, save --
@@ -1293,6 +1347,16 @@ func _look(args: Dictionary) -> Dictionary:
 		return archetypes.look(kind_id, int(number), view, int(count), args.get("facts", {}))
 	if not who_id.is_empty() and w.character(who_id) == null:
 		return answer("There is no character '%s'." % who_id, true)
+	var material_id := String(args.get("material", ""))
+	if not material_id.is_empty():
+		if w.material(material_id) == null:
+			return answer("There is no material '%s' (list_game has them)." % material_id, true)
+		if not who_id.is_empty():
+			return answer("A material is looked at on a block, not on a character.", true)
+		if item_id.is_empty():
+			item_id = "cube" if w.item("cube") != null else editor.blocks.held.item_id
+		if w.item(item_id) == null or not w.item(item_id).is_block():
+			return answer("A material is looked at on a block: '%s' is not one." % item_id, true)
 	var it := w.item(item_id) if not item_id.is_empty() else null
 	if not item_id.is_empty() and (it == null or _kind_of(it) == "face_accessory" or _kind_of(it) in NOT_MINE):
 		return answer("There is no clothing item, hat, held item or block '%s'." % item_id, true)
@@ -1309,6 +1373,8 @@ func _look(args: Dictionary) -> Dictionary:
 		ws = editor.blocks
 		editor.show_tab("Blocks")
 		editor.blocks.held.select(item_id)
+		if not material_id.is_empty():
+			editor.blocks.show_material(material_id)
 	elif it != null:
 		ws = editor.items
 		editor.show_tab("Items")
@@ -1321,6 +1387,8 @@ func _look(args: Dictionary) -> Dictionary:
 	if it != null:
 		what = "%s on the %s tab, %s" % [it.name, ws.title(), "on %s" % who.name if who != null and ws.uses_character()
 			else "on its own"]
+		if not material_id.is_empty():
+			what += ", in %s %s" % [w.material(material_id).name, as_json(materials.values_of(w.material(material_id)))]
 	else:
 		what = who.name if who != null else "the plain figure (there is no character)"
 	var close := bool(args.get("close_up", false)) if args.get("close_up", false) is bool and ws != editor.blocks else false

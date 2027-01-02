@@ -17,7 +17,7 @@ static func run(t: TestReport) -> void:
 			for valves: String in EngineShape.VALVES:
 				for cooling: String in EngineShape.COOLINGS:
 					var values := EngineShape.clean({"layout": layout, "cylinders": n, "valves": valves, "cooling": cooling,      # the rest in turn
-						"bore": EngineShape.BORES[(count * 3 + count / 11) % 11], "fuel": EngineShape.FUELS[count % 3],
+						"bore": EngineShape.BORES[(count * 3 + count / 13) % EngineShape.BORES.size()], "fuel": EngineShape.FUELS[count % 3],
 						"feed": EngineShape.FEEDS[count / 3 % 2], "mount": EngineShape.MOUNTS[count / 5 % 2]})
 					var bad := _wrong(EngineShape.make("engine", "Engine", values))
 					if not bad.is_empty():
@@ -36,17 +36,19 @@ static func run(t: TestReport) -> void:
 
 	# its size: worked out, by the room back from the end of its shaft
 	var sizes := {}
-	for want: Array in [[1, 6.5], [1, 10.0], [4, 13.0], [6, 25.0]]:
+	for want: Array in [[1, 6.5], [1, 10.0], [4, 13.0], [6, 25.0], [6, 60.0]]:
 		sizes[want] = EngineShape.size_of(EngineShape.make("e", "E", {"cylinders": want[0], "bore": want[1]}))
-	t.check(sizes.values() == EngineShape.SIZES, "a small single, a bigger one, a four of 13 cm and a six of 25: small, medium, large, huge", str(sizes))
+	t.check(sizes.values() == EngineShape.SIZES, "a small single, a bigger one, a four of 13 cm, a six of 25 and a six of 60: small, medium, large, huge, giant", str(sizes))
 	var long := EngineShape.make("e", "E", {"cylinders": 8, "bore": 30.0})
-	t.check(EngineShape.size_of(long) == "" and EngineShape.over_of(long).contains("cm too long") and EnginePanel.size_said(long).begins_with("Too big for any mount"),
-		"an inline 8 of 30 cm goes in none, and it says how much too big it is", EngineShape.over_of(long))
+	t.check(EngineShape.size_of(long) == "giant" and EngineShape.over_of(long).contains("cm too long") and EnginePanel.size_said(long).begins_with("Size: Giant. For Huge it is"),
+		"an inline 8 of 30 cm is a giant, and it says how much too big for the size below it is", EngineShape.over_of(long))
+	t.check(is_equal_approx(EngineShape.shaft_of(long).z, 2.9 * 0.24 * 30.0), "but maps hold its code: it stands as it did, and is not raised")
+	_run_giants(t)
 	var single := StarterWorks.engine()
 	t.check(is_equal_approx(EngineShape.shaft_of(single).z, 0.3 * 24.0) and is_equal_approx((EngineShape.bounds(single)[1] as Vector3).y, EngineShape.shaft_of(single).y),
 		"on feet, its shaft is as high as its size's; and nothing of it is behind the end of the shaft")
 	var four := EngineShape.make("e", "E", {"cylinders": 4, "bore": 9.0, "mount": "bare"})
-	t.check(["small", "medium", "large", "huge"].map(func(s: String) -> bool: return EngineShape.takes({"size": s}, four)) == [false, true, true, true],
+	t.check(["small", "medium", "large", "huge", "giant"].map(func(s: String) -> bool: return EngineShape.takes({"size": s}, four)) == [false, true, true, true, true],
 		"a mount takes an engine of its own size and any smaller, and none bigger")
 
 	# its power: a few numbers in EngineShape, to be revised; these hold how they should come out, not each number
@@ -107,9 +109,125 @@ static func run(t: TestReport) -> void:
 
 	var examples := GameFile.load_from("res://examples/Engines.chargame")
 	t.check(examples != null and examples.item_ids_made_on(GarmentItem.ENGINE).size() == 7, "examples/Engines.chargame has seven engines")
+	var cars := GameFile.load_from("res://examples/Vehicles.chargame")
+	var out: Array[String] = []
+	for id in cars.item_ids_made_on(GarmentItem.VEHICLE):
+		for place: Dictionary in cars.item(id).engines:
+			if VehicleShape.hood_room(cars.item(id), cars.item(String(place["engine"]))) < 0.0:
+				out.append(id)
+	t.check(out.is_empty(), "drawn bold, no example vehicle's engine comes through its hood", str(out))
+
+
+## The engines of an engine house (wider than EngineShape.HOUSE): each layout and count in both bores, on feet and bare.
+static func _run_giants(t: TestReport) -> void:
+	var wrong: Array[String] = []
+	var count := 0
+	for layout: String in EngineShape.LAYOUTS:
+		for n: int in EngineShape.COUNTS[layout]:
+			for bore: float in [45.0, 60.0]:
+				var on_feet := (count + count / 2) % 4 != 3
+				var it := EngineShape.make("e", "E", {"layout": layout, "cylinders": n, "bore": bore, "valves": EngineShape.VALVES[count % 3], "cooling": EngineShape.COOLINGS[count / 3 % 2],
+					"fuel": EngineShape.FUELS[count / 2 % 3], "feed": EngineShape.FEEDS[count / 5 % 2], "mount": "feet" if on_feet else "bare"})
+				var bad := _wrong(it)
+				var shaft := EngineShape.shaft_of(it)
+				if EngineShape.size_of(it) != "giant":
+					bad = "it is no giant"
+				elif int(it.blocks_size[0]) % 2 == 0 or absf(shaft.x) > 0.001 or absf(shaft.y - 12.0 * int(it.blocks_size[1])) > 0.01:
+					bad = "its shaft does not end at the end of its blocks, in the middle of an odd number"
+				elif on_feet and not is_equal_approx(shaft.z, 60.0):
+					bad = "its shaft is not 2.5 m up"
+				elif on_feet and not it.parts.any(func(p: Dictionary) -> bool:
+						return p["role"] == "iron" and p["kind"] == "box" and absf(float(p["position"][2]) - 0.5 * float(p["size"][2])) < 0.01 and float(p["size"][2]) > 0.2 * shaft.z):
+					bad = "it stands on no solid base"
+				if not bad.is_empty():
+					wrong.append("%s: %s" % [it.engine, bad])
+				count += 1
+	t.check(wrong.is_empty() and count == 36, "engines of 45 and 60 cm are giants: on a solid base, the shaft 2.5 m up, its end at the end of their blocks, in the middle of an odd number across", "\n".join(wrong.slice(0, 3)))
+	var house := EngineShape.make_coded("engine-i6-600-pushrod-water-duty-injection-feet")
+	t.check(house.blocks_size == [3, 8, 6], "the one in Diesel_world's engine houses takes 3 by 8 by 6 blocks", str(house.blocks_size))
+	var long := EngineShape.make("e", "E", {"cylinders": 8, "bore": 60.0, "cooling": "air"})
+	t.check(ObjectShape.blocks_of(long) == [5, 11, 6] and ObjectGlb.facts_of(long)["size"]["deep"] == 11.0 and ObjectShape.clean_size([1, 10, 1]) == [1, 8, 1],
+		"an inline 8 of 60 cm is 11 blocks long, and the game is told so; any other object still has 8 at most", str(ObjectShape.blocks_of(long)))
 
 
 ## Engines in other objects: linked, saved, brought in, deleted, and run from the exported files as the game does it.
+## Engines by their codes, which the game keeps in place of engines saved and exported (docs/ENGINE_CODES.md).
+static func run_codes(t: TestReport) -> void:
+	t.group("engines: codes")
+	var codes := {}
+	var wrong: Array[String] = []
+	for layout: String in EngineShape.LAYOUTS:
+		for n: int in EngineShape.COUNTS[layout]:
+			for bore: float in EngineShape.BORES:
+				for valves: String in EngineShape.VALVES:
+					for cooling: String in EngineShape.COOLINGS:
+						for fuel: String in EngineShape.FUELS:
+							for feed: String in EngineShape.FEEDS:
+								for mount: String in EngineShape.MOUNTS:
+									if fuel == "duty" and feed == "carburetor":
+										continue
+									var values := {"layout": layout, "cylinders": n, "bore": bore, "valves": valves, "cooling": cooling, "fuel": fuel, "feed": feed, "mount": mount}
+									var code := EngineShape.code_of(values)
+									codes[code] = true
+									if EngineShape.from_code(code) != values:
+										wrong.append(code)
+	t.check(codes.size() == 14040 and wrong.is_empty(), "all 14,040 engines have a code of their own, and each code gives its engine back", "%d %s" % [codes.size(), wrong.slice(0, 3)])
+	var code := "engine-v8-100-dohc-water-spec-injection-bare"
+	t.check(EngineShape.code_of({"layout": "vee", "cylinders": 8, "bore": 10.0, "valves": "dohc", "cooling": "water", "fuel": "spec", "feed": "injection", "mount": "bare"}) == code
+		and EngineShape.code_of(EngineShape.START) == "engine-i1-65-pushrod-air-standard-carburetor-feet", "maps hold codes: what these two say never changes")
+	var bad := ["", "v8", "engine-", "engine-v8", "engine-v7-100-dohc-water-spec-injection-bare", "engine-v8-101-dohc-water-spec-injection-bare", "engine-x8-100-dohc-water-spec-injection-bare",
+		"engine-v8-100-dohc-water-duty-carburetor-bare", code + "-", code + "-x", code.to_upper(), "engine-v08-100-dohc-water-spec-injection-bare"]
+	t.check(bad.all(func(one: String) -> bool: return EngineShape.from_code(one).is_empty() and EngineShape.make_coded(one) == null), "what is not exactly a code is none")
+	var it := EngineShape.make_coded(code)
+	t.check(it.id == code and ObjectGlb.base_name(code) == code and it.name == "V8 DOHC, 10 cm" and EngineShape.size_of(it) == "medium", "it is the engine it says, by name too", it.name)
+
+	# as the game has it: the same as from its files, in a mount, in its palette, running
+	var was := ObjectGlb.export(it, OUT)
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	doc.append_from_file(OUT.path_join(code + ".glb"), state)
+	var filed := doc.generate_scene(state) as Node3D
+	var facts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OUT.path_join(code + ".json")))
+	var task_says := []
+	var task := WorkerThreadPool.add_task(func() -> void: task_says.append(ObjectGlb.packed_of(EngineShape.make_coded(code))))
+	while not WorkerThreadPool.is_task_completed(task):                       # never stand still for it: making a mesh there needs this thread
+		RenderingServer.force_sync()
+		OS.delay_msec(1)
+	WorkerThreadPool.wait_for_task_completion(task)
+	var got: Array = task_says[0]
+	var built := (got[0] as PackedScene).instantiate() as Node3D
+	t.check(was.is_empty() and got[1] == facts, "built on another thread, its facts are those its .json has")
+	var names := func(of: Node) -> Array:
+		var out := []
+		for node in of.find_children("*", "Node3D", true, false):
+			if not node is MeshInstance3D:
+				out.append([String(node.name), (node as Node3D).transform.origin.snappedf(0.001)])
+		out.sort()
+		return out
+	t.check(names.call(built) == names.call(filed) and _box(built).position.distance_to(_box(filed).position) < 0.001 and _box(built).end.distance_to(_box(filed).end) < 0.001,
+		"and its nodes and its size are those its .glb has", "%s %s" % [_box(built), _box(filed)])
+	var holder := Node3D.new()
+	var mount := Node3D.new()
+	mount.name = "Engine"
+	holder.add_child(mount)
+	mount.owner = holder
+	(Engine.get_main_loop() as SceneTree).root.add_child(holder)
+	t.check(EngineMount.put(holder, "Engine", built, got[1]) and ObjectPalette.wear(built, got[1], ObjectPalette.names(got[1])[0]), "it goes in a mount, and wears its palette")
+	EngineMount.start(holder, {"engine_mounts": [{"name": "Engine", "clip": "", "turns": 1.0, "needs_kw": 0.0}]})
+	var player := built.get_node(ObjectGlb.PLAYER) as AnimationPlayer
+	t.check(player.is_playing() and player.current_animation == EngineShape.RUN, "and runs")
+	holder.free()
+	filed.free()
+
+
+static func _box(of: Node3D) -> AABB:
+	var out := AABB()
+	for mesh: MeshInstance3D in of.find_children("*", "MeshInstance3D", true, false):
+		var its := _from(of, mesh) * mesh.mesh.get_aabb()
+		out = its if out.size == Vector3.ZERO else out.merge(its)
+	return out
+
+
 static func run_linked(t: TestReport) -> void:
 	t.group("engines in objects (EngineMount)")
 	var game := TestCar.game()
@@ -245,7 +363,7 @@ static func run_linked(t: TestReport) -> void:
 	var small_facts := ObjectGlb.facts_of(EngineShape.make("s", "S"))
 	t.check(EngineMount.fits(mount, facts_of.call("v8")) and EngineMount.fits(mount, small_facts)
 		and not EngineMount.fits(mount, ObjectGlb.facts_of(EngineShape.make("b", "B", {"cylinders": 6, "bore": 16.0})))
-		and is_equal_approx(EngineMount.gap_under(mount, small_facts), 0.11) and EngineMount.gap_under(mount, facts_of.call("single-cylinder")) < 0.001,
+		and absf(EngineMount.gap_under(mount, small_facts) - 0.11) < 0.001 and EngineMount.gap_under(mount, facts_of.call("single-cylinder")) < 0.001,
 		"the game asks whether one fits, a smaller one too, and how high a stand it needs: 11 cm for a small one, none for its own")
 	jack.free()
 

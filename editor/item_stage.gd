@@ -168,6 +168,8 @@ var hand: Array = []
 ## The head a hat is fitted to and seen on (stand_in_of makes it): {fit: the dressed figure the hat is fitted to,
 ## look: its head as drawn, [corners (the figure's own units), color] each, raise: how far its head is raised, fits:
 ## band -> LowpolyHat.fit, kept}. {} until a hat is shown.
+## Which of a helmet's versions is shown (GarmentItem.versions), "" for its first.
+var version := ""
 var stand_in: Dictionary = {}
 ## What a drag is doing, in words, for the view to show by the pointer ("" when nothing is dragged).
 var readout := ""
@@ -197,6 +199,7 @@ var _seen_size := Vector2.ZERO
 var _people: Node3D = null          ## a node for each person at a spot, holding its rig: kept from one redraw to the next
 var _people_of: LowpolyFigure = null
 var _engines: Node3D = null         ## holds engine_nodes
+var _laid := {}                     ## and how it lies (ObjectShape.lying)
 var _seat := Vector3.ZERO           ## where `person` has its seat (ObjectShape.seat_point)
 
 static var _materials := {}
@@ -269,6 +272,18 @@ static func hand_of(library: LowpolyLibrary, body_id: String) -> Array:
 static func stand_in_of(library: LowpolyLibrary, body_id: String, game_file: GameFile = null) -> Dictionary:
 	var req := CharacterRequest.make(body_id, "round", game_file)
 	req.hair = HairSettings.style_values(HairSettings.START_STYLE)
+	var out := _dressed_head(library, req)
+	if out.is_empty():
+		return {}
+	out["raise"] = library.body(body_id).head_raise
+	out["fits"] = {}
+	req.hair = HairSettings.under_helmet(req.hair)       # the same head as it is under a helmet: its hair flat
+	out["flat"] = _dressed_head(library, req)
+	out["head"] = library.head("round")
+	return out
+
+
+static func _dressed_head(library: LowpolyLibrary, req: CharacterRequest) -> Dictionary:
 	var dressed := LowpolyAssembler.dress(library, req)
 	if dressed.is_empty():
 		return {}
@@ -280,8 +295,15 @@ static func stand_in_of(library: LowpolyLibrary, body_id: String, game_file: Gam
 		var pts := PackedVector3Array()
 		for k in poly["corners"]:
 			pts.push_back(Vec64.to_vector3(faced.point64(k)))
-		look.append([pts, poly["color"]])
-	return {"fit": dressed[0], "look": look, "raise": library.body(body_id).head_raise, "fits": {}}
+		look.append([pts, poly["color"], String(poly["at"]) == "ear"])
+	return {"fit": dressed[0], "look": look}
+
+
+## The helmet's form on the stand-in (LowpolyHelmet): null for any other hat, or with no stand-in.
+func _form() -> LowpolyHelmet.Form:
+	if stand_in.is_empty() or not LowpolyHelmet.is_helmet(item):
+		return null
+	return LowpolyHelmet.form_on(stand_in["flat"]["fit"], float(stand_in["raise"]))
 
 
 ## How the hat would sit on the stand-in with its band at `band` (LowpolyHat.fit: [yc, sx, sy, zw]), kept for the
@@ -305,7 +327,12 @@ func _on_head() -> bool:
 func fitted(p: Vector3) -> Vector3:
 	var at := fit_at(LowpolyHat.BAND)
 	return Vector3(float(_fit[1]) * p.x, float(_fit[0]) - float(at[0]) + float(_fit[2]) * p.y,
-		float(_fit[3]) - float(at[3]) + p.z)
+		float(_fit[3]) - float(at[3]) + _up() * p.z)
+
+
+## How much the hat is stretched up as fitted: only a helmet's parts are, to its shell (LowpolyHelmet.fit_of).
+func _up() -> float:
+	return float(_fit[4]) if _fit.size() > 4 else 1.0
 
 
 ## A point of the stand-in head where the view draws it: in the FIT view, still; on the parts page, in the hat's own
@@ -314,7 +341,7 @@ func _head_point(p: Vector3) -> Vector3:
 	if mode == Mode.FIT:
 		var at := fit_at(LowpolyHat.BAND)
 		return Vector3(p.x - LowpolyHat.CX, p.y - float(at[0]), p.z - float(at[3]))
-	return Vector3((p.x - LowpolyHat.CX) / float(_fit[1]), (p.y - float(_fit[0])) / float(_fit[2]), p.z - float(_fit[3]))
+	return Vector3((p.x - LowpolyHat.CX) / float(_fit[1]), (p.y - float(_fit[0])) / float(_fit[2]), (p.z - float(_fit[3])) / _up())
 
 
 ## The diamond at the front of the band, in the FIT view.
@@ -439,8 +466,12 @@ func redraw() -> void:
 	var indices := PackedInt32Array()
 	var edges := PackedVector3Array()
 	_fit = fit_at(item.band) if item != null and _on_head() else []
+	var form := _form() if not _fit.is_empty() else null
+	if form != null:
+		var how := LowpolyHelmet.fit_of(form)
+		_fit = [how[0], how[1], how[2], float(how[4]) + float(stand_in["raise"]), how[3]]
 	var hat := not _fit.is_empty()
-	var oval := LowpolyHat.RW / LowpolyHat.RD if item != null and item.is_parts_hat() else 1.0   # a hat's rings
+	var oval := LowpolyHelmet.MADE[0] / LowpolyHelmet.MADE[1] if form != null else LowpolyHat.RW / LowpolyHat.RD if item != null and item.is_parts_hat() else 1.0   # a hat's rings
 	var placed := mode == Mode.PLACED and item != null
 	var polygons: Array = []
 	if placed:
@@ -481,12 +512,31 @@ func redraw() -> void:
 			for k in corners.size():
 				edges.push_back(corners[k])
 				edges.push_back(corners[(k + 1) % corners.size()])
-	if _polys.is_empty():
+	if form != null:                                     # a helmet's shell, as it is on the stand-in
+		for q in LowpolyHelmet.in_own_space(LowpolyHelmet.shell(item.in_version(version), stand_in["head"], form), LowpolyHelmet.fit_of(form), colors):
+			var flat: PackedFloat64Array = q["pts"]
+			var corners := PackedVector3Array()
+			for k in flat.size() / 3:
+				var p := Vector3(flat[3 * k], flat[3 * k + 1], flat[3 * k + 2])
+				if mode == Mode.FIT:
+					p = fitted(p)
+				corners.push_back(to_view(p))
+				lo = lo.min(p)
+				hi = hi.max(p)
+			var color: Color = q["color"]
+			if String(q["role"]) == "visor":
+				color.a = LowpolyHelmet.SEE_THROUGH
+				_add_polygon(glass[0], glass[1], glass[2], glass[3], corners, color)
+			else:
+				_add_polygon(verts, normals, shades, indices, corners, color)
+	elif _polys.is_empty():
 		lo = Vector3(-1, -1, 0)
 		hi = Vector3(1, 1, 2)
 	var head: Array = []                                 # a hat's stand-in head where it is drawn: [corners, color]
 	if hat:
-		for h in stand_in["look"]:
+		for h in (stand_in["look"] if form == null else stand_in["flat"]["look"]):
+			if form != null and bool(h[2]) and LowpolyHelmet.covers_ears(item.in_version(version)):
+				continue
 			var pts := PackedVector3Array()
 			for q in (h[0] as PackedVector3Array):
 				var at := _head_point(q)
@@ -521,7 +571,12 @@ func redraw() -> void:
 		for s in item.spots:
 			var at := ObjectShape.place_of(s)
 			lo = lo.min(at)
-			hi = hi.max(at + Vector3(0, 0, 44.0 if String(s["kind"]) == ObjectShape.STAND else 36.0))
+			if String(s["kind"]) == ObjectShape.LIE:         # a head's half behind it, the rest the way its feet point
+				var feet := at + ObjectShape.facing_way(s) * 36.0
+				lo = lo.min(feet)
+				hi = hi.max(feet).max(at + Vector3(0, 0, 16.0))
+			else:
+				hi = hi.max(at + Vector3(0, 0, 44.0 if String(s["kind"]) == ObjectShape.STAND else 36.0))
 
 	if mode == Mode.LIGHT or placed:                     # room round it for the light to fall on
 		var wide := 6.0 if mode == Mode.LIGHT else 12.0
@@ -1096,7 +1151,7 @@ func _layout() -> void:
 		_quad(hot if _is(over, Grab.LIGHT) else white, at, HANDLE_PX * px, right, up, true)
 		letter = _letter(letter, "light", at - up * 24.0 * px, Color.WHITE)
 		_knobs.append({"grab": Grab.LIGHT, "view": at})
-	elif mode == Mode.FIT and not _fit.is_empty():
+	elif mode == Mode.FIT and not _fit.is_empty() and item.helmet.is_empty():
 		var at := to_view(band_mark())
 		var px := _per_pixel(at)
 		_quad(dark, at, 1.3 * HANDLE_PX * px, right, up, true)
@@ -1305,7 +1360,7 @@ func _hit(at: Vector2) -> Dictionary:
 	if _near_ring(at):
 		return {"grab": Grab.GRIP_TURN if mode != Mode.PARTS else Grab.TURN}
 	if mode == Mode.FIT:
-		if _fit.is_empty():
+		if _fit.is_empty() or not item.helmet.is_empty():     # a helmet has no band to drag: its shell fits the head
 			return {"grab": Grab.NONE}
 		var on_hat := _under(at, _polys)
 		return {"grab": Grab.BAND, "at": on_hat[1]} if not on_hat.is_empty() else {"grab": Grab.NONE}
@@ -1973,8 +2028,8 @@ func _outlet_point(n: int) -> Dictionary:
 	return item.points[ItemPoints.KINDS[n]] if mode == Mode.GRIP else item.outlets[n]
 
 
-## A person at each spot, on the Spots page: standing on a stand spot, sitting on a seat (as GameCharacter.stand_at and
-## sit_on put them), facing its way, their hands where the spot says (as MountedGun lays them, the object at rest). Their rigs are kept while the figure and the number of spots stay.
+## A person at each spot, on the Spots page: standing on a stand spot, sitting on a seat, lying on a lie spot (as GameCharacter.stand_at,
+## sit_on and lie_on put them), facing its way, their hands where the spot says (as MountedGun lays them, the object at rest). Their rigs are kept while the figure and the number of spots stay.
 func _place_people() -> void:
 	var count := item.spots.size() if mode == Mode.SPOTS and item != null and person != null else 0
 	if person != _people_of or _people.get_child_count() != count:
@@ -1983,6 +2038,7 @@ func _place_people() -> void:
 			child.queue_free()
 		_people_of = person
 		_seat = ObjectShape.seat_point(person) if person != null else Vector3.ZERO
+		_laid = ObjectShape.lying(person)
 		for i in count:
 			var holder := Node3D.new()
 			var rig := LowpolyRig.new()
@@ -1993,7 +2049,8 @@ func _place_people() -> void:
 		var holder := _people.get_child(i) as Node3D
 		var rig := holder.get_child(0) as LowpolyRig
 		var seat := String(s["kind"]) == ObjectShape.SEAT
-		var pose := Poses.SITTING if seat else Poses.REST
+		var lies := String(s["kind"]) == ObjectShape.LIE
+		var pose := "lying" if lies else (Poses.SITTING if seat else Poses.REST)
 		var held := gripper if s.has("hands") else null
 		var shown := pose + (" " + str(s, slid) if held != null else "")
 		var step := 0.0
@@ -2001,7 +2058,7 @@ func _place_people() -> void:
 			var who := held if held != null else (sitter if seat and sitter != null else person)
 			if rig.body_figure() != who:
 				rig.build(who)
-			var values := Poses.get_pose(pose).duplicate()
+			var values: Dictionary = _laid["pose"] if lies else Poses.get_pose(pose).duplicate()
 			if held != null:
 				var chest: Array = LowpolyPose.transforms(values, who.parts, who.head_scale)["chest"] if seat else []
 				var grip: Dictionary = HeldItemShape.gripped(who, [ObjectShape.grip_place(item, who, s, slid)], chest, not seat)[0]
@@ -2011,7 +2068,7 @@ func _place_people() -> void:
 			rig.apply_pose_values(values)
 			rig.set_meta("pose", shown)
 		var frame := Transform3D(Basis(Vector3.UP, deg_to_rad(float(s["facing"]))), to_view(ObjectShape.moved(item, String(s["on"]), slid) * ObjectShape.place_of(s)))
-		holder.transform = frame * Transform3D(Basis.IDENTITY, -_seat if seat else Vector3.ZERO)
+		holder.transform = frame * (_laid["at"] if lies else Transform3D(Basis.IDENTITY, -_seat if seat else Vector3.ZERO))
 
 
 ## The engines in the object, where they are now: the nodes given are kept, and only moved.
