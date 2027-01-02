@@ -71,6 +71,13 @@ static func _seats(it: GarmentItem, half: float, y: float, top: float) -> void:
 			"facing": 90.0 if side > 0.0 else 270.0})
 
 
+## Where people lie in a bed: their heads at y, side by side `apart` from its middle (0: one), their feet toward its foot, on `top`.
+static func _sleepers(it: GarmentItem, apart: float, y: float, top: float) -> void:
+	for side: float in ([1.0, -1.0] if apart > 0.0 else [0.0]):
+		it.spots.append({"name": "Sleeper" if apart == 0.0 else ("Left sleeper" if side > 0.0 else "Right sleeper"), "kind": ObjectShape.LIE, "on": "",
+			"place": [side * apart, y, top], "facing": 0.0})
+
+
 ## Steel tube, woven plastic cord: air flows underneath. For the poor, barracks and travelers: a thin pillow and a folded blanket, no more.
 static func net_cot() -> GarmentItem:
 	var palettes := {}
@@ -94,8 +101,9 @@ static func net_cot() -> GarmentItem:
 		var at := -8.0 + 2.0 * i
 		it.parts.append(_box("cord", [at - 0.4, at + 0.4], [-y, y], [z - 0.25, z + 0.15]))
 	it.parts.append(_pillow("pillow", 0.0, 17.0, z + 0.5, 15.0, 8.0, 2.2))
-	it.parts.append_array([_box("blanket", [-7.0, 7.0], [-20.0, -12.0], [z + 0.5, z + 1.7]), _box("blanket", [-6.8, 6.8], [-19.8, -12.3], [z + 1.7, z + 2.8])])
+	it.parts.append_array([_box("blanket", [-7.0, 7.0], [-22.4, -17.6], [z + 0.5, z + 2.3]), _box("blanket", [-6.8, 6.8], [-22.2, -17.9], [z + 2.3, z + 3.9])])
 	_seats(it, x, 0.0, z + 0.5)
+	_sleepers(it, 0.0, 17.0, z + 0.5)
 	return it
 
 
@@ -115,7 +123,7 @@ static func molded_bunk() -> GarmentItem:
 	shelf["points"] = [[0, 9], [0, 14], [1, 16], [2, 16], [3, 11], [16, 11], [16, 0], [13, 0], [4, 7]]
 	it.parts.append(shelf)
 	it.parts.append_array([_box("pad", [-22.0, 22.0], [-6.9, 10.6], [9.3, 11.0]), _box("pad", [-21.5, 21.5], [-6.4, 10.1], [11.0, 11.6])])
-	it.parts.append(_pillow("pillow", -16.5, 2.0, 11.4, 14.0, 9.0, 2.6, 0.0))
+	it.parts.append(_pillow("pillow", -15.5, 2.0, 11.4, 13.0, 9.0, 2.6, 0.0))
 	it.parts.append(_tube("rungs", [15.6, -11.3, 0.0], [15.6, -11.3, 24.0], 0.9))
 	it.parts.append(_tube("rungs", [22.2, -11.3, 0.0], [22.2, -11.3, 24.0], 0.9))
 	for z: float in [4.0, 12.0, 20.0]:
@@ -123,6 +131,7 @@ static func molded_bunk() -> GarmentItem:
 	for z: float in [1.5, 22.5]:                                # held to the end wall
 		it.parts.append(_box("rungs", [22.0, 23.1], [-11.7, -9.5], [z - 0.5, z + 0.5]))
 	it.spots.append({"name": "Edge", "kind": ObjectShape.SEAT, "on": "", "place": [0.0, -9.6, 12.0], "facing": 0.0})
+	it.spots.append({"name": "Sleeper", "kind": ObjectShape.LIE, "on": "", "place": [-13.6, 2.0, 11.6], "facing": 90.0})
 	return it
 
 
@@ -161,6 +170,7 @@ static func spring_bed() -> GarmentItem:
 	for side: float in [-1.0, 1.0]:
 		it.parts.append(_pillow("sheet", side * 8.6, 16.0, 12.4, 15.5))
 	_seats(it, x, -2.0, 13.5)
+	_sleepers(it, 8.6, 16.0, 13.5)
 	return it
 
 
@@ -183,6 +193,7 @@ static func foam_bed() -> GarmentItem:
 	for side: float in [-1.0, 1.0]:
 		it.parts.append(_pillow("sheet", side * 9.4, 14.5, 12.0, 17.0, 10.5, 3.8))
 	_seats(it, x, -2.0, 13.1)
+	_sleepers(it, 9.4, 14.5, 13.1)
 	return it
 
 
@@ -212,7 +223,6 @@ static func brine_bed() -> GarmentItem:
 	it.parts.append(_tube("seam", [x - 0.5, front + 4.0, 9.3], [x + 1.2, front + 4.0, 9.3], 1.8, 8))      # where it is filled
 	it.parts.append_array(_pad("sheet", x - 0.4, [front + 0.4, back - 0.3], [11.0, 12.4]))
 	it.parts.append(_box("quilt", [-x - 0.5, x + 0.5], [front - 0.5, -8.0], [12.4, 13.4]))            # folded at the foot: it is for cold nights
-	it.parts.append(_box("quilt", [-x - 0.3, x + 0.3], [front - 0.2, -9.5], [13.4, 14.3]))
 	for side: float in [-1.0, 1.0]:
 		it.parts.append(_pillow("sheet", side * 9.8, 12.0, 12.2, 17.5, 10.0, 3.4))
 		it.parts.append(_tube("pipes", [side * 15.0, 21.0, 20.5], [side * 15.0, 24.0, 20.5], 1.6, 8))  # out through the wall
@@ -223,4 +233,5 @@ static func brine_bed() -> GarmentItem:
 	for i in 6:
 		it.parts.append(_box("pipes", [-19.0, 19.0], [19.6, 22.4], [7.0 + 2.1 * i, 7.3 + 2.1 * i]))
 	_seats(it, x, 1.0, 12.4)
+	_sleepers(it, 9.8, 12.5, 12.4)
 	return it

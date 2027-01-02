@@ -50,6 +50,7 @@ static func run(t: TestReport) -> void:
 	_pieces(t)
 	_spots(t)
 	_beds(t)
+	_lying(t)
 	_belt_machines(t)
 	_clips(t)
 	_furniture(t)
@@ -649,16 +650,66 @@ static func _beds(t: TestReport) -> void:
 		if it == null or Array(it.blocks_size) != sizes[id] or not ObjectShape.parts_outside(it).is_empty():
 			wrong.append("%s: its size" % id)
 			continue
-		if it.spots.size() != (1 if id == "molded_bunk" else 2):
-			wrong.append("%s: %d seats" % [id, it.spots.size()])
+		var seats := it.spots.filter(func(s: Dictionary) -> bool: return s["kind"] == ObjectShape.SEAT).size()
+		var people := 2 if it.blocks_size[0] == 2 and id != "molded_bunk" else 1
+		if seats != (1 if id == "molded_bunk" else 2) or it.spots.size() - seats != people:
+			wrong.append("%s: %d seats, %d spots in all" % [id, seats, it.spots.size()])
 		for spot: Dictionary in it.spots:
 			var high := float(spot["place"][2]) / 24.0
-			if spot["kind"] != ObjectShape.SEAT or high < 0.4 or high > 0.6:
+			if spot["kind"] == ObjectShape.STAND or high < 0.4 or high > 0.6:
 				wrong.append("%s: a seat %.2f m high" % [id, high])
 		for palette: Dictionary in it.palettes.values():
 			if palette.size() != it.roles.size():
 				wrong.append("%s: a palette without all its roles" % id)
-	t.check(wrong.is_empty() and g.items.size() == sizes.size(), "the five beds: each inside its blocks, its seats 40 to 60 cm high, every palette whole", str(wrong))
+	t.check(wrong.is_empty() and g.items.size() == sizes.size(), "the five beds: each inside its blocks, its seats and where its one or two sleepers lie 40 to 60 cm high, every palette whole", str(wrong))
+
+
+## Lying on a lie spot: the same rule for every body (ObjectShape.lying), here the big one and the short slim one.
+static func _lying(t: TestReport) -> void:
+	var game := GameFile.create_default()
+	var beds := GameFile.load_from("res://examples/Beds.chargame")
+	var wrong: Array[String] = []
+	for body in [[100, 100, false], [0, 0, true]]:
+		var who := game.character("farmer")
+		who.body_type = int(body[0])
+		who.body_build = int(body[1])
+		who.body_short = bool(body[2])
+		var person := GameCharacter.new()
+		person.setup(game, "farmer")
+		var bed := Node3D.new()
+		bed.position = Vector3(1, 2, 3)
+		bed.rotation_degrees = Vector3(0, 90, 0)
+		bed.add_child(Node3D.new())
+		person.lie_on(bed)
+		var f := person.rig.body_figure()
+		var turns := LowpolyPose.transforms(person.rig.raw_pose(), f.parts, f.head_scale)
+		var box := {}
+		for poly in f.polygons:
+			var piece := String(poly["piece"])
+			var on := "head" if piece == "head" else ("heel" if piece.begins_with("foot") else ("back" if piece == "skin" and not String(poly["part"]).begins_with("arm_") else ""))
+			if on.is_empty() or bool(poly["hidden"]):
+				continue
+			for k in (poly["corners"] as PackedInt32Array):
+				var at := person.transform * (FigureAxes.point_to_godot(Vec64.to_vector3(LowpolyPose.bend(turns, f.point64(k), f.weights[k]))) * f.scale)
+				box[on] = (box[on] as AABB).expand(at) if box.has(on) else AABB(at, Vector3.ZERO)
+		var head: AABB = box["head"]
+		var unit := FigureAxes.UNIT * f.scale
+		if person.get_parent() != bed or absf(head.position.y / unit - ObjectShape.PILLOW) > 0.1 or head.get_center().distance_to(Vector3(0, head.get_center().y, 0)) > 0.1 * unit:
+			wrong.append("%s: its head at %s" % [f.body_id, head])
+		if absf((box["back"] as AABB).position.y) > 0.6 * unit or absf((box["heel"] as AABB).position.y) > 0.6 * unit:
+			wrong.append("%s: its back at %s, its heels at %s" % [f.body_id, box["back"], box["heel"]])
+		if (box["heel"] as AABB).get_center().z > -0.6:
+			wrong.append("%s: its feet are not the way the spot faces" % f.body_id)
+		person.stand_at(bed)
+		if person.transform != Transform3D.IDENTITY or person.rig.raw_pose() != Poses.get_pose(Poses.REST):
+			wrong.append("%s: it does not get up" % f.body_id)
+		bed.free()
+	t.check(wrong.is_empty(), "lie_on lays a big body and a short one on their backs: head on the pillow, back and heels on the mattress, feet the way the spot faces; "
+		+ "stand_at gets them up", str(wrong))
+	var odd := ObjectShape.clean_spot({"kind": "lie", "hands": {"on": "", "R": [1, 0, 0], "L": [0, 0, 0]}})
+	t.check(odd["kind"] == ObjectShape.LIE and not odd.has("hands"), "nobody lying down has their hands on the object", str(odd))
+	t.check(beds.item("foam_bed").spots.filter(func(s: Dictionary) -> bool: return s["kind"] == ObjectShape.LIE).map(
+		func(s: Dictionary) -> String: return s["name"]) == ["Left sleeper", "Right sleeper"], "the foam bed sleeps two")
 
 
 static func _spots(t: TestReport) -> void:
@@ -668,7 +719,7 @@ static func _spots(t: TestReport) -> void:
 		"the car has a driver's and a passenger's seat and a spot at the driver's door; the telephone a caller's spot")
 	var back := GarmentItem.from_json("car", car.to_json(), GarmentItem.OBJECT)
 	t.check(back.spots == car.spots and back.to_json() == car.to_json(), "spots read back as they were")
-	var odd := ObjectShape.clean_spot({"name": "x:y", "kind": "lie", "place": [1, "a"], "facing": -90})
+	var odd := ObjectShape.clean_spot({"name": "x:y", "kind": "float", "place": [1, "a"], "facing": -90})
 	t.check(odd == {"name": "xy", "kind": "stand", "on": "", "place": [1.0, 0.0, 0.0], "facing": 270.0}
 		and ObjectShape.wrap_facing(720.0) == 0.0 and ObjectShape.clean_spot({})["name"] == "Spot",
 		"a spot read from a file is set right: a name fit for a node, a stand spot if the kind is unknown, a facing "
@@ -919,6 +970,11 @@ static func _spots_tab(t: TestReport, ed: CharacterEditor) -> void:
 	(panel._kinds[1] as Button).pressed.emit()
 	t.check(tab.chosen_spot()["kind"] == ObjectShape.SEAT and ed.history._entries.size() == steps + 1
 		and panel._list.get_item_text(2).contains("seat"), "Seat makes the door's spot a seat: one undo step")
+	(panel._kinds[2] as Button).pressed.emit()
+	t.check(tab.chosen_spot()["kind"] == ObjectShape.LIE and panel._hands.disabled and panel._hands.tooltip_text == SpotsPanel.HANDS_LIE
+		and stage.person_frame(2).basis.y.is_equal_approx(-(ItemStage.to_view(ObjectShape.facing_way(tab.chosen_spot()))).normalized()),
+		"Lie lays them there on their back, feet the way it faces, and their hands are off it", str(stage.person_frame(2)))
+	ed.undo()
 	ed.undo()
 	t.check(String(tab.held.item().spots[2]["kind"]) == ObjectShape.STAND, "undo makes it a stand spot again")
 	(panel._delete as Button).pressed.emit()

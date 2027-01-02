@@ -1660,7 +1660,7 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   `"piece"` (version 35). A piece's name is its node's name in the game: it is unique in the object, and loses `.
   : @ / \ " %`. A turn goes the right-hand way about the axis.
 - **Spots** (step 3): where a person **stands** to use the object (the floor in front of a telephone, a car's
-  door) or **sits** on it (a **seat**: the driver's), each with a name the game asks for it by, a place, and a
+  door), **sits** on it (a **seat**: the driver's) or **lies** on it (below), each with a name the game asks for it by, a place, and a
   **facing**, a turn about up only (0 faces the object's front, 90 its left, in degrees). A spot moves with the body
   or with a piece (a gunner's seat turns with the gun). A stand spot's place is where the feet stand; a seat's is on
   the seat, where the hips sit: **every body sits on a seat the same way**, with its seat point on the spot
@@ -1672,6 +1672,11 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   file as the object's `"spots"`, `[{"name", "kind", "on", "place", "facing"}]` (version 36). A spot's name is a
   node's name too: no piece or other spot has it, and none is `shape`. A cabin has to be tall (a seated
   person's head is big: about 1.45 m from seat to the top of the head on the masculine heavy body).
+- **Lying down** (owner, 2027-01; version 75): a third kind of spot, **lie**: a bed's. Its place is on the mattress, under the middle of the
+  head, and its facing is the way the feet point. One rule for every body as it is dressed (`ObjectShape.lying`): on the back, which is on the
+  mattress, the head forward onto a pillow 2 units (8 cm) high, the heels as low as the back. Hair and hats are not counted: hair sinks into the
+  pillow, and a hat is the game's to take off. `GameCharacter.lie_on(spot node)`; `stand_at`, or putting it somewhere else, gets it up; shut eyes
+  are `lids = "blink"`. Nobody lying down has hands on the object. The people lie on top of the covers.
 - **Keyed clips** (step 4; `core/object_clips.gd`): a clip is a name the game plays it by, a **length** in seconds
   (0.1 to 60), whether it **loops**, and **keys** for some of the object's pieces, each a time and the piece's value
   (degrees for a hinge or a spin, units for a slide: what Try shows). Between two keys a piece moves at a steady
@@ -1735,7 +1740,7 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
 - **Beds** (owner, 2027-01; `tools/beds/make_game.gd`, `examples/Beds.chargame`): the five of the owner's first setting, at real sizes and with no wood
   in them. `net_cot` (1 by 2 blocks: steel tube and woven cord), `molded_bunk` (2 by 1, its back to the wall), `spring_bed`, `foam_bed` and `brine_bed` (2 by 2). The head is at
   the back, toward the wall. Bunks are a block high each, so one placed on another stands two or three high and their rungs make one ladder. Each has a
-  seat on its edge, or one on each side; lying down is not a kind of spot yet. Someone sitting on a lower bunk has their head close against the one above.
+  seat on its edge, or one on each side, and a spot to lie on for each who sleeps in it ("Sleeper", or "Left sleeper" and "Right sleeper"). Someone sitting on a lower bunk has their head close against the one above.
 - **What carries power** (owner, 2027-01; `tools/belts/make_game.gd`, `examples/Belts.chargame`; not in a new game): a small and a big belt wheel,
   a generator 2 blocks deep, and three **driveshafts** of one block: plain, on a bearing, and through a wall (a housing that fills the block).
   Every shaft runs across, 12 units up, 6 thick and ten-sided (owner: "driveshafts will be decagons"), to both sides of its block; a driveshaft has

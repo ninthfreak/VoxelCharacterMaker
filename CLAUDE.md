@@ -182,9 +182,9 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   parts with color roles and palettes in a space 1 to 8 blocks each way, made on the Objects tab and exported as
   `objects/<id>.glb` and `.json` (`core/object_glb.gd`). An object is a `GarmentItem` of slot `object`; no Python
   twin. Its moving pieces (hinge, slide, spin about one of its three axes, nested) are made on the Pieces page and
-  exported as nodes at their pivots. Its spots (stand or seat, a facing) are made on the Spots page, exported as
-  empty nodes, and used by `GameCharacter.sit_on` and `stand_at`; every body sits on a seat by one rule
-  (`ObjectShape.seat_point`). Its keyed clips (keys over time for its pieces, steady between them) are made on the
+  exported as nodes at their pivots. Its spots (stand, seat or lie, a facing) are made on the Spots page, exported as
+  empty nodes, and used by `GameCharacter.sit_on`, `lie_on` and `stand_at`; every body sits on a seat and lies on a bed by one rule each
+  (`ObjectShape.seat_point`, `lying`). Its keyed clips (keys over time for its pieces, steady between them) are made on the
   Clips page, a piece dragged in the view keying it at the playhead, and exported as animations in the `.glb`
   (`core/object_clips.gd`). All four steps are built. An object with a clip named "Open" opens and closes in the game
   (`runtime/openable.gd`, `Openable`): one rule for doors, fridges and hatches; do not add another. One with several, as a car's doors, has clips

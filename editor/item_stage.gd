@@ -199,6 +199,7 @@ var _seen_size := Vector2.ZERO
 var _people: Node3D = null          ## a node for each person at a spot, holding its rig: kept from one redraw to the next
 var _people_of: LowpolyFigure = null
 var _engines: Node3D = null         ## holds engine_nodes
+var _laid := {}                     ## and how it lies (ObjectShape.lying)
 var _seat := Vector3.ZERO           ## where `person` has its seat (ObjectShape.seat_point)
 
 static var _materials := {}
@@ -570,7 +571,12 @@ func redraw() -> void:
 		for s in item.spots:
 			var at := ObjectShape.place_of(s)
 			lo = lo.min(at)
-			hi = hi.max(at + Vector3(0, 0, 44.0 if String(s["kind"]) == ObjectShape.STAND else 36.0))
+			if String(s["kind"]) == ObjectShape.LIE:         # a head's half behind it, the rest the way its feet point
+				var feet := at + ObjectShape.facing_way(s) * 36.0
+				lo = lo.min(feet)
+				hi = hi.max(feet).max(at + Vector3(0, 0, 16.0))
+			else:
+				hi = hi.max(at + Vector3(0, 0, 44.0 if String(s["kind"]) == ObjectShape.STAND else 36.0))
 
 	if mode == Mode.LIGHT or placed:                     # room round it for the light to fall on
 		var wide := 6.0 if mode == Mode.LIGHT else 12.0
@@ -2022,8 +2028,8 @@ func _outlet_point(n: int) -> Dictionary:
 	return item.points[ItemPoints.KINDS[n]] if mode == Mode.GRIP else item.outlets[n]
 
 
-## A person at each spot, on the Spots page: standing on a stand spot, sitting on a seat (as GameCharacter.stand_at and
-## sit_on put them), facing its way, their hands where the spot says (as MountedGun lays them, the object at rest). Their rigs are kept while the figure and the number of spots stay.
+## A person at each spot, on the Spots page: standing on a stand spot, sitting on a seat, lying on a lie spot (as GameCharacter.stand_at,
+## sit_on and lie_on put them), facing its way, their hands where the spot says (as MountedGun lays them, the object at rest). Their rigs are kept while the figure and the number of spots stay.
 func _place_people() -> void:
 	var count := item.spots.size() if mode == Mode.SPOTS and item != null and person != null else 0
 	if person != _people_of or _people.get_child_count() != count:
@@ -2032,6 +2038,7 @@ func _place_people() -> void:
 			child.queue_free()
 		_people_of = person
 		_seat = ObjectShape.seat_point(person) if person != null else Vector3.ZERO
+		_laid = ObjectShape.lying(person)
 		for i in count:
 			var holder := Node3D.new()
 			var rig := LowpolyRig.new()
@@ -2042,7 +2049,8 @@ func _place_people() -> void:
 		var holder := _people.get_child(i) as Node3D
 		var rig := holder.get_child(0) as LowpolyRig
 		var seat := String(s["kind"]) == ObjectShape.SEAT
-		var pose := Poses.SITTING if seat else Poses.REST
+		var lies := String(s["kind"]) == ObjectShape.LIE
+		var pose := "lying" if lies else (Poses.SITTING if seat else Poses.REST)
 		var held := gripper if s.has("hands") else null
 		var shown := pose + (" " + str(s, slid) if held != null else "")
 		var step := 0.0
@@ -2050,7 +2058,7 @@ func _place_people() -> void:
 			var who := held if held != null else (sitter if seat and sitter != null else person)
 			if rig.body_figure() != who:
 				rig.build(who)
-			var values := Poses.get_pose(pose).duplicate()
+			var values: Dictionary = _laid["pose"] if lies else Poses.get_pose(pose).duplicate()
 			if held != null:
 				var chest: Array = LowpolyPose.transforms(values, who.parts, who.head_scale)["chest"] if seat else []
 				var grip: Dictionary = HeldItemShape.gripped(who, [ObjectShape.grip_place(item, who, s, slid)], chest, not seat)[0]
@@ -2060,7 +2068,7 @@ func _place_people() -> void:
 			rig.apply_pose_values(values)
 			rig.set_meta("pose", shown)
 		var frame := Transform3D(Basis(Vector3.UP, deg_to_rad(float(s["facing"]))), to_view(ObjectShape.moved(item, String(s["on"]), slid) * ObjectShape.place_of(s)))
-		holder.transform = frame * Transform3D(Basis.IDENTITY, -_seat if seat else Vector3.ZERO)
+		holder.transform = frame * (_laid["at"] if lies else Transform3D(Basis.IDENTITY, -_seat if seat else Vector3.ZERO))
 
 
 ## The engines in the object, where they are now: the nodes given are kept, and only moved.
