@@ -2123,6 +2123,9 @@ is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `Engin
   4, 6, 8 and 12), **bore** in cm (thirteen steps, 5 to 60), **valves** (push rod, SOHC, DOHC), **cooling** (air, water), **fuel**
   (the world's Standard, Spec and Duty oil), **feed** (injection, carburetor), **mounting** (on feet, bare). What does not go
   together is set right (`clean`): a count the layout has not becomes the nearest it has, and duty oil is always injected.
+- **Drawn bold** (owner, 2027-01: "draw the engine block and head 10% larger than real-world scale", and exaggerate "fuel rails, fan, valve covers"):
+  the whole engine is drawn 10% bigger than its bore makes it (`EngineShape.BOLD`), and its covers, fan, fuel rails, leads, pipes, hoses, belt,
+  filters and radiator bigger still. Its liters and power go by the true bore. The shaft is no higher for it, so that what is on a map or in a mount still lines up.
 - **Everything is measured in bores**, so a size is the same engine bigger. A single of 9 cm or more has two open flywheels; a
   smaller one has a fan in a cover and a pull start.
 - **The valves show**: push rod, a narrow cover, the rods beside each finned cylinder; SOHC, one cover all along each bank and a
@@ -2151,19 +2154,19 @@ is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `Engin
 
   | | wide | deep | tall | floor to shaft |
   |---|---|---|---|---|
-  | small | 0.5 | 0.5 | 0.55 | 0.19 |
-  | medium | 0.8 | 1.2 | 0.9 | 0.3 |
-  | large | 1.4 | 2.2 | 1.5 | 0.6 |
-  | huge | 2 | 4 | 3 | 0.9 |
-  | giant | 5 | 11 | 6 | 2.5 |
+  | small | 0.56 | 0.55 | 0.59 | 0.19 |
+  | medium | 0.9 | 1.33 | 0.97 | 0.3 |
+  | large | 1.56 | 2.43 | 1.6 | 0.6 |
+  | huge | 2.22 | 4.4 | 3.2 | 0.9 |
+  | giant | 5.8 | 11 | 6.1 | 2.5 |
 
   Small and medium are as measured on our engines and pictured for the owner; a V8 of 10 cm is medium. Bores of 20, 25 and 30 cm
   are there so that huge has engines, and 45 and 60 for giant. Every engine has a size now. The tab draws the room.
 - **Engine houses** (owner, 2027-01; file version 73): engines of 45 and 60 cm "dominate a room 11 m wide and 7 m tall". They are all giant. On feet they stand on a
   **solid base** down to the floor, with a door to each crank. The shaft is 2.5 m up, so on a base one block high it is in the middle of a block, where the
   shafts in the walls are. It ends at the end of the engine's blocks, in the middle of an odd number of them across. An engine may be 11 blocks long
-  (`EngineShape.MOST_BLOCKS`); any other object 8. **An engine of 30 cm or less is exactly as it was**, since maps hold its code: the 429 that had no size
-  (inline 8s of 25 and 30 cm, and V and flat engines of 30) are giant too, but are not raised and have no base.
+  (`EngineShape.MOST_BLOCKS`); any other object 8. **An engine of 30 cm or less is not raised and has no base**, since maps hold its code: the 429 that had no size
+  (inline 8s of 25 and 30 cm, and V and flat engines of 30) are giant too.
 - **The end of the shaft is the point it is mounted by**: the farthest back of anything of it, an outlet of kind `shaft`. On feet, its legs
   bring the shaft to its size's height. Bare, or in a bigger mount, the gap under it is filled by a stand the game makes.
 - **Mounts** (owner, 2026-12-31: "motor mounts can hold any engine size up to their own size"; file version 55; `GarmentItem.engines`,

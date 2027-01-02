@@ -44,7 +44,7 @@ Never put a code together by hand: ask `EngineShape`. What a code means never ch
 **An engine's size** (small to giant) needs it built: it is in its facts. Every engine has one.
 
 **Giant** is for engine houses. Every engine of 45 or 60 cm is one: on feet it has a solid base to the floor and its shaft 2.5 m up; its shaft ends at the end
-of its blocks, in the middle of an odd number across. It can be 10 blocks long. The 429 giants of 30 cm or less stand as they always did.
+of its blocks, in the middle of an odd number across. It can be 11 blocks long. The 429 giants of 30 cm or less stand as they always did.
 
 ## What to change
 

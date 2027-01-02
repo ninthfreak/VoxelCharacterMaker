@@ -109,6 +109,13 @@ static func run(t: TestReport) -> void:
 
 	var examples := GameFile.load_from("res://examples/Engines.chargame")
 	t.check(examples != null and examples.item_ids_made_on(GarmentItem.ENGINE).size() == 7, "examples/Engines.chargame has seven engines")
+	var cars := GameFile.load_from("res://examples/Vehicles.chargame")
+	var out: Array[String] = []
+	for id in cars.item_ids_made_on(GarmentItem.VEHICLE):
+		for place: Dictionary in cars.item(id).engines:
+			if VehicleShape.hood_room(cars.item(id), cars.item(String(place["engine"]))) < 0.0:
+				out.append(id)
+	t.check(out.is_empty(), "drawn bold, no example vehicle's engine comes through its hood", str(out))
 
 
 ## The engines of an engine house (wider than EngineShape.HOUSE): each layout and count in both bores, on feet and bare.
@@ -137,10 +144,10 @@ static func _run_giants(t: TestReport) -> void:
 				count += 1
 	t.check(wrong.is_empty() and count == 36, "engines of 45 and 60 cm are giants: on a solid base, the shaft 2.5 m up, its end at the end of their blocks, in the middle of an odd number across", "\n".join(wrong.slice(0, 3)))
 	var house := EngineShape.make_coded("engine-i6-600-pushrod-water-duty-injection-feet")
-	t.check(house.blocks_size == [3, 7, 6], "the one in Diesel_world's engine houses takes 3 by 7 by 6 blocks", str(house.blocks_size))
+	t.check(house.blocks_size == [3, 8, 6], "the one in Diesel_world's engine houses takes 3 by 8 by 6 blocks", str(house.blocks_size))
 	var long := EngineShape.make("e", "E", {"cylinders": 8, "bore": 60.0, "cooling": "air"})
-	t.check(ObjectShape.blocks_of(long) == [5, 10, 6] and ObjectGlb.facts_of(long)["size"]["deep"] == 10.0 and ObjectShape.clean_size([1, 10, 1]) == [1, 8, 1],
-		"an inline 8 of 60 cm is 10 blocks long, and the game is told so; any other object still has 8 at most", str(ObjectShape.blocks_of(long)))
+	t.check(ObjectShape.blocks_of(long) == [5, 11, 6] and ObjectGlb.facts_of(long)["size"]["deep"] == 11.0 and ObjectShape.clean_size([1, 10, 1]) == [1, 8, 1],
+		"an inline 8 of 60 cm is 11 blocks long, and the game is told so; any other object still has 8 at most", str(ObjectShape.blocks_of(long)))
 
 
 ## Engines in other objects: linked, saved, brought in, deleted, and run from the exported files as the game does it.
@@ -356,7 +363,7 @@ static func run_linked(t: TestReport) -> void:
 	var small_facts := ObjectGlb.facts_of(EngineShape.make("s", "S"))
 	t.check(EngineMount.fits(mount, facts_of.call("v8")) and EngineMount.fits(mount, small_facts)
 		and not EngineMount.fits(mount, ObjectGlb.facts_of(EngineShape.make("b", "B", {"cylinders": 6, "bore": 16.0})))
-		and is_equal_approx(EngineMount.gap_under(mount, small_facts), 0.11) and EngineMount.gap_under(mount, facts_of.call("single-cylinder")) < 0.001,
+		and absf(EngineMount.gap_under(mount, small_facts) - 0.11) < 0.001 and EngineMount.gap_under(mount, facts_of.call("single-cylinder")) < 0.001,
 		"the game asks whether one fits, a smaller one too, and how high a stand it needs: 11 cm for a small one, none for its own")
 	jack.free()
 
