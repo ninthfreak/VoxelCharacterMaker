@@ -2,7 +2,7 @@
 
 For the game's session. Owner, 2027-01-01: the game knows how to build every engine, rather than have them all made and saved.
 
-**In short**: the engine builder makes 11,880 different engines. Each has a **code**. The game keeps the code where it now keeps an
+**In short**: the engine builder makes 14,040 different engines. Each has a **code**. The game keeps the code where it now keeps an
 engine's id, and builds the engine the first time it is needed. Nothing is exported, and nothing is saved but the code.
 
 Exported engines (`v8`, `muscle-v12`, ...) stay as they are. They are for engines that are special: a name, colors of their own, or
@@ -22,7 +22,7 @@ What they need is in the game already, and was the same on 2027-01-01.
 | Part | Here | Can be |
 |---|---|---|
 | layout and cylinders | `v8` | `i` 1 2 3 4 5 6 8, `v` 2 4 6 8 10 12, `f` (flat) 2 4 6 8 12 |
-| bore, in mm | `100` | 50 65 80 90 100 115 130 160 200 250 300 |
+| bore, in mm | `100` | 50 65 80 90 100 115 130 160 200 250 300 450 600 |
 | valves | `dohc` | `pushrod` `sohc` `dohc` |
 | cooling | `water` | `air` `water` |
 | fuel | `spec` | `standard` `spec` `duty` |
@@ -41,7 +41,10 @@ Never put a code together by hand: ask `EngineShape`. What a code means never ch
 | `ObjectGlb.packed_of(engine)` | `[PackedScene, facts]`: what loading its `.glb` and `.json` would give |
 | `EngineShape.LAYOUTS`, `COUNTS[layout]`, `CHOICES` | what there is to choose from |
 
-**An engine's size** (small to huge) needs it built: it is in its facts. About 3 in 100 are too big for every mount; their size is `""`.
+**An engine's size** (small to giant) needs it built: it is in its facts. Every engine has one.
+
+**Giant** is for engine houses. Every engine of 45 or 60 cm is one: on feet it has a solid base to the floor and its shaft 2.5 m up; its shaft ends at the end
+of its blocks, in the middle of an odd number across. It can be 10 blocks long. The 429 giants of 30 cm or less stand as they always did.
 
 ## What to change
 
@@ -68,7 +71,7 @@ Never put a code together by hand: ask `EngineShape`. What a code means never ch
 **4. Choosing one: the engine window.** The owner's to decide how it looks; this is a proposal.
 - Keep the grid of exported engines, and add a tile, "Build one".
 - It opens one row of buttons for each part: layout, cylinders, bore, valves, cooling, fuel, feed, mounting. Eight rows, never a
-  list of 11,880. A choice that does not go with the others is grayed out where it stands, and says why.
+  list of 14,040. A choice that does not go with the others is grayed out where it stands, and says why.
 - Show the name and power at once; the picture, the size and whether it fits when the background build is done.
 - Then it is dragged to the box, as the others are.
 

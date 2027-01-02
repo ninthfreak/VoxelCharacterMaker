@@ -379,7 +379,7 @@ static func _r(v: float) -> float:
 
 ## What the .json beside the .glb says.
 static func facts_of(it: GarmentItem) -> Dictionary:
-	var size := ObjectShape.clean_size(it.blocks_size)
+	var size := ObjectShape.blocks_of(it)
 	var out := {"generator": GENERATOR, "id": it.id, "name": it.name,
 		"size": {"across": size[0], "deep": size[1], "tall": size[2]},
 		"roles": Array(it.roles), "first_palette": it.first_palette(), "palettes": palettes_of(it), "pieces": pieces_of(it),

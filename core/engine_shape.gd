@@ -22,17 +22,23 @@ extends RefCounted
 ## shaft's end is the point it is mounted by (its outlet "shaft"). Its clip "Running" is one whole cycle, two turns of the
 ## crank, and does not run by itself: the game starts it (EngineMount).
 ##
-## It is one of four sizes (ROOMS; owner, 2026-12: small, medium, large, huge), worked out, never chosen: the smallest whose
+## It is one of five sizes (ROOMS; owner, 2026-12: small, medium, large, huge; 2027-01: giant, for what stays where it is built), worked out, never chosen: the smallest whose
 ## room it does not stick out of. A room is a box back from the shaft's end, the shaft in the middle of its width and "up" over
 ## its floor. A mount in equipment has a size too, and takes an engine of that size or any smaller one. On feet, an engine
 ## stands as high as its size's shaft does; bare, the game's stand makes up what is left.
+##
+## Wider than 30 cm (HOUSE), it is an engine house's: on feet it stands on a solid base down to the floor, and it is set in its blocks by
+## its shaft, whose end is the end of them, in the middle of an odd number of blocks, so that it meets a shaft in a wall. None of that
+## touches a smaller engine, one of the size "giant" too: maps hold their codes.
 
 const INLINE := "inline"
 const VEE := "vee"
 const FLAT := "flat"
 const LAYOUTS: Array[String] = [INLINE, VEE, FLAT]
 const COUNTS := {INLINE: [1, 2, 3, 4, 5, 6, 8], VEE: [2, 4, 6, 8, 10, 12], FLAT: [2, 4, 6, 8, 12]}
-const BORES: Array = [5.0, 6.5, 8.0, 9.0, 10.0, 11.5, 13.0, 16.0, 20.0, 25.0, 30.0]
+const BORES: Array = [5.0, 6.5, 8.0, 9.0, 10.0, 11.5, 13.0, 16.0, 20.0, 25.0, 30.0, 45.0, 60.0]
+const HOUSE := 30.0                   ## cm of bore: wider, it is built in an engine house
+const MOST_BLOCKS := 11               ## an engine is this many blocks each way at most (any other object ObjectShape.MAX_BLOCKS)
 const VALVES: Array[String] = ["pushrod", "sohc", "dohc"]
 const COOLINGS: Array[String] = ["air", "water"]
 const FUELS: Array[String] = ["standard", "spec", "duty"]
@@ -42,10 +48,11 @@ const CHOICES := {"layout": LAYOUTS, "bore": BORES, "valves": VALVES, "cooling":
 const START := {"layout": INLINE, "cylinders": 1, "bore": 6.5, "valves": "pushrod", "cooling": "air", "fuel": "standard", "feed": "carburetor", "mount": "feet"}
 const PLACE_NAME := "Engine"            ## a mount for one, in another object
 const SIZES := EngineMount.SIZES
-const SIZE_LABELS := {"small": "Small", "medium": "Medium", "large": "Large", "huge": "Huge"}
+const SIZE_LABELS := {"small": "Small", "medium": "Medium", "large": "Large", "huge": "Huge", "giant": "Giant"}
 ## Each size's room, in meters: how wide, how deep back from the shaft's end, how tall, and how far up the shaft is in it.
 const ROOMS := {"small": {"wide": 0.5, "deep": 0.5, "tall": 0.55, "up": 0.19}, "medium": {"wide": 0.8, "deep": 1.2, "tall": 0.9, "up": 0.3},
-	"large": {"wide": 1.4, "deep": 2.2, "tall": 1.5, "up": 0.6}, "huge": {"wide": 2.0, "deep": 4.0, "tall": 3.0, "up": 0.9}}
+	"large": {"wide": 1.4, "deep": 2.2, "tall": 1.5, "up": 0.6}, "huge": {"wide": 2.0, "deep": 4.0, "tall": 3.0, "up": 0.9},
+	"giant": {"wide": 5.0, "deep": 11.0, "tall": 6.0, "up": 2.5}}
 const MOST_TURNS := 1000.0
 const MOST_KW := 5000.0
 ## The power rules (owner, 2026-12: "simple engine power rules. We'll revise them later"): all of them are these numbers.
@@ -90,6 +97,7 @@ var ends := []                        ## its lowest and highest corners
 var on := ""                          ## the piece the parts being made are in
 var air: bool
 var feet: bool
+var house: bool                       ## wider than HOUSE
 
 static func make(id: String, name: String, raw: Dictionary = START) -> GarmentItem:
 	var item := ObjectShape.make(id, name)
@@ -299,7 +307,7 @@ static func _made_of(item: GarmentItem) -> Dictionary:
 			over.append(maker._over(size))
 		var fits := over.find("")
 		var size: String = SIZES[fits] if fits >= 0 else ""
-		if maker.feet and not size.is_empty() and ROOMS[size]["up"] / FigureAxes.UNIT > maker.lift:
+		if maker.feet and not size.is_empty() and (size != SIZES[-1] or maker.house) and ROOMS[size]["up"] / FigureAxes.UNIT > maker.lift:
 			maker = EngineShape.new()
 			maker._make(one, ROOMS[size]["up"] / FigureAxes.UNIT)
 			ends = maker.ends
@@ -390,6 +398,7 @@ func _make(item: GarmentItem, up: float = 0.0) -> void:
 	b = 0.24 * float(v["bore"])
 	air = v["cooling"] == "air"
 	feet = v["mount"] == "feet"
+	house = v["bore"] > HOUSE
 	var n: int = v["cylinders"]
 	m = n if v["layout"] == INLINE else n / 2
 	pitch = (1.72 if air else 1.28) * b
@@ -438,18 +447,23 @@ static func _colors(item: GarmentItem) -> void:
 	item.finishes = LightSettings.clean_finishes(item.finishes, item.roles)
 
 
-## Set it in the middle of the fewest blocks that hold it.
+## Set it in the middle of the fewest blocks that hold it; an engine house's by its shaft, in the middle of an odd number of them across,
+## its end at the end of them.
 func _settle() -> void:
 	var lo: Vector3 = ends[0]
 	var hi: Vector3 = ends[1]
 	var by := -0.5 * (lo + hi)
+	var size := (hi - lo) / BlockShape.CELL
+	if house:
+		size.x = 2.0 * maxf(-lo.x, hi.x) / BlockShape.CELL
+		size.x = 2.0 * ceilf(0.5 * (size.x - 0.01 - 1.0)) + 1.0
+		by = Vector3(0.0, 0.5 * ceilf(size.y - 0.01) * BlockShape.CELL - hi.y, 0.0)
 	ends = [lo + Vector3(by.x, by.y, 0.0), hi + Vector3(by.x, by.y, 0.0)]
 	for list: Array in [[it.parts, "position"], [it.pieces, "pivot"], [it.outlets, "place"]]:
 		for thing: Dictionary in list[0]:
 			var p: Array = thing[list[1]]
 			thing[list[1]] = [_r(float(p[0]) + by.x), _r(float(p[1]) + by.y), _r(float(p[2]))]
-	var size := (hi - lo) / BlockShape.CELL
-	it.blocks_size = ObjectShape.clean_size([ceili(size.x - 0.01), ceili(size.y - 0.01), ceili(hi.z / BlockShape.CELL - 0.01)])
+	it.blocks_size = ObjectShape.clean_size([ceili(size.x - 0.01), ceili(size.y - 0.01), ceili(hi.z / BlockShape.CELL - 0.01)], MOST_BLOCKS)
 
 
 static func _r(x: float) -> float:
@@ -973,6 +987,27 @@ func _shaft() -> void:
 	it.outlets.append(ItemPoints.clean_outlet({"kind": ItemPoints.SHAFT, "place": at(0, end, 0), "way": "+y"}))
 
 
+## What an engine house's stands on: a bed of cast iron from the floor up to its crankcase, under its radiator and its tank too, with a
+## door to each crank in its sides. Under a big single it is low where its wheels turn.
+func _base(front: float, back: float, z: float) -> void:
+	var one: bool = v["cylinders"] == 1
+	var top := -2.65 if one else -1.75
+	var wide := 1.95 if one else 1.7
+	if one:
+		front = -1.8 * b
+		back = 1.8 * b
+		outline("iron", [-1.45, 1.45], [-0.8 * b, 0.8 * b], [top - 0.05, -1.55], [[0, 0], [16, 0], [13, 16], [3, 16]])
+	else:
+		outline("iron", [-1.6, 1.6], [-0.5 * long, 0.5 * long], [top - 0.05, -1.0], [[0, 0], [16, 0], [14, 16], [2, 16]])
+	box("iron", [-wide, wide], [front + 0.1 * b, back - 0.1 * b], [z, top])
+	box("steel", [-wide - 0.2, wide + 0.2], [front, back], [z, z + 0.2])
+	for s: float in [-1.0, 1.0]:
+		for k in m:
+			var y := _ys(k)
+			box("steel", [minf(s * wide, s * (wide + 0.08)), maxf(s * wide, s * (wide + 0.08))], [y - 0.44 * b, y + 0.44 * b], [z + 0.4, top - 0.2])
+			bar("slots", at(s * wide, y, 0.5 * (z + top) + 0.1), at(s * (wide + 0.16), y, 0.5 * (z + top) + 0.1), 0.3, 8)
+
+
 ## Two rails to stand on, and its own tank.
 func _feet() -> void:
 	var one: bool = v["cylinders"] == 1
@@ -985,7 +1020,9 @@ func _feet() -> void:
 		if not air:
 			front = -0.5 * long - 2.2 * b
 	var top := -1.75 if one else -0.9
-	for s: float in [-1.0, 1.0]:
+	if house:
+		_base(front, back, z)
+	for s: float in [-1.0, 1.0] if not house else []:
 		var x := [minf(s * 0.75, s * 1.35), maxf(s * 0.75, s * 1.35)] if one else [minf(s * 1.15, s * 1.6), maxf(s * 1.15, s * 1.6)]
 		box("steel", x, [front, back], [z, z + 0.35])
 		for q: float in [-1.0, 1.0]:

@@ -2120,7 +2120,7 @@ them. Many will be single cylinder utility motors, various sizes, but there will
 is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `EngineShape`): none of its parts is moved by hand.
 
 - **The values** (`GarmentItem.engine`): **layout** (inline, V, flat), **cylinders** (inline 1 to 6 and 8; V 2 to 12, flat 2,
-  4, 6, 8 and 12), **bore** in cm (eleven steps, 5 to 30), **valves** (push rod, SOHC, DOHC), **cooling** (air, water), **fuel**
+  4, 6, 8 and 12), **bore** in cm (thirteen steps, 5 to 60), **valves** (push rod, SOHC, DOHC), **cooling** (air, water), **fuel**
   (the world's Standard, Spec and Duty oil), **feed** (injection, carburetor), **mounting** (on feet, bare). What does not go
   together is set right (`clean`): a count the layout has not becomes the nearest it has, and duty oil is always injected.
 - **Everything is measured in bores**, so a size is the same engine bigger. A single of 9 cm or more has two open flywheels; a
@@ -2138,14 +2138,14 @@ is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `Engin
 - **The file holds only the values**, the name, the palettes and the roles' looks (version 53). The parts are made again when it
   is read, so a change to the rule changes every engine. Its color roles are the rule's: they are not added to, renamed or removed.
 - **A new game has one**, the pump jack's. `examples/Engines.chargame` has seven to bring in (`tools/engines/make_game.gd`).
-- **Every engine has a code** (owner, 2027-01-01: the game builds engines itself, rather than have all 11,880 saved): all its values in one id,
+- **Every engine has a code** (owner, 2027-01-01: the game builds engines itself, rather than have all of them saved, 14,040 by now): all its values in one id,
   "engine-v8-100-dohc-water-spec-injection-bare" (`EngineShape.code_of`, `from_code`, `make_coded`), and what the game needs of one with no files,
   `ObjectGlb.packed_of`. Maps hold codes, so what one means never changes. The game's side is in `docs/ENGINE_CODES.md`. Measured: all of them
   saved would make a game file take minutes to open, and their export some 5 GB. Only special engines are saved: named, in colors of
   their own, or the one something comes with.
 - **No Python twin**: it makes no character shape.
-- **Four sizes** (owner, 2026-12-31): small, medium, large, huge. "A small engine goes in anything"; every vehicle takes a medium
-  one; only a large chassis takes a large one; huge is for things bigger than vehicles. Motors smaller than that are drawn into
+- **Five sizes** (owner, 2026-12-31: small, medium, large, huge; 2027-01: giant). "A small engine goes in anything"; every vehicle takes a medium
+  one; only a large chassis takes a large one; huge is for things bigger than vehicles; giant is for engines that stay where they are built. Motors smaller than that are drawn into
   their item and are not swapped. A size is **worked out, never chosen** (`EngineShape.size_of`): the smallest whose **room** the
   engine does not stick out of, a box back from the end of its shaft (`EngineShape.ROOMS`, meters):
 
@@ -2155,9 +2155,15 @@ is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `Engin
   | medium | 0.8 | 1.2 | 0.9 | 0.3 |
   | large | 1.4 | 2.2 | 1.5 | 0.6 |
   | huge | 2 | 4 | 3 | 0.9 |
+  | giant | 5 | 11 | 6 | 2.5 |
 
   Small and medium are as measured on our engines and pictured for the owner; a V8 of 10 cm is medium. Bores of 20, 25 and 30 cm
-  are there so that huge has engines. A few of those are too big for any mount, and the Engines tab says by how much. The tab draws the room.
+  are there so that huge has engines, and 45 and 60 for giant. Every engine has a size now. The tab draws the room.
+- **Engine houses** (owner, 2027-01; file version 73): engines of 45 and 60 cm "dominate a room 11 m wide and 7 m tall". They are all giant. On feet they stand on a
+  **solid base** down to the floor, with a door to each crank. The shaft is 2.5 m up, so on a base one block high it is in the middle of a block, where the
+  shafts in the walls are. It ends at the end of the engine's blocks, in the middle of an odd number of them across. An engine may be 11 blocks long
+  (`EngineShape.MOST_BLOCKS`); any other object 8. **An engine of 30 cm or less is exactly as it was**, since maps hold its code: the 429 that had no size
+  (inline 8s of 25 and 30 cm, and V and flat engines of 30) are giant too, but are not raised and have no base.
 - **The end of the shaft is the point it is mounted by**: the farthest back of anything of it, an outlet of kind `shaft`. On feet, its legs
   bring the shaft to its size's height. Bare, or in a bigger mount, the gap under it is filled by a stand the game makes.
 - **Mounts** (owner, 2026-12-31: "motor mounts can hold any engine size up to their own size"; file version 55; `GarmentItem.engines`,
