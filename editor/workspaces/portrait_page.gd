@@ -42,6 +42,7 @@ var ws: PreviewWorkspace
 var who_kind := "character"
 var archetype_id := ""
 var number := 0
+var facts := {}                      ## what the game would know of them: {"job": "miner"}. The rest is rolled
 var values: Dictionary = Portrait.defaults()
 ## The portrait open (its id), or NEW.
 var open_id := NEW
@@ -70,6 +71,7 @@ var _delete: Button = null
 var _who: Array[Button] = []
 var _archetype: OptionButton = null
 var _number: SpinBox = null
+var _as: FactPicks = null
 var _stock: Array[Button] = []
 var _choices := {}                   ## value key -> its buttons
 var _shapes: Array[Button] = []
@@ -142,6 +144,12 @@ func build() -> void:
 			changed())
 	rolled.add_child(_number)
 	ws.row(body, "Archetype", rolled)
+	_as = FactPicks.new()
+	_as.in_column = true
+	_as.chosen.connect(func(now: Dictionary) -> void:
+		facts = now
+		changed())
+	ws.row(body, "As", _as)
 
 	_stock = _row(body, "Start from", Portrait.STOCK_ORDER, "A stock pose: every value below stays yours to change.",
 		func(i: int) -> void: use_stock(Portrait.STOCK_ORDER[i]))
@@ -293,7 +301,7 @@ func _color_button(parent: Container, text: String, key: String) -> Button:
 ## Who is painted, as kept.
 func who() -> Dictionary:
 	if who_kind == "rolled":
-		return Portrait.who_rolled(archetype_id, number)
+		return Portrait.who_rolled(archetype_id, number, facts)
 	return Portrait.who_character(ws.editor.character_id if ws.editor != null else "")
 
 
@@ -339,6 +347,7 @@ func open(id: String) -> void:
 		who_kind = "rolled"
 		archetype_id = String(who_kept["archetype"])
 		number = int(who_kept["number"])
+		facts = (who_kept.get("facts", {}) as Dictionary).duplicate()
 	else:
 		who_kind = "character"
 		var cid := String(who_kept.get("character", ""))
@@ -453,7 +462,7 @@ func _key() -> String:
 	if w_who.has("character") and w.character(String(w_who["character"])) != null:
 		person = w.character(String(w_who["character"])).to_json()
 	elif w_who.has("archetype") and w.archetypes.has(String(w_who["archetype"])):
-		person = w.roll(String(w_who["archetype"]), int(w_who["number"])).to_json()
+		person = w.roll(String(w_who["archetype"]), int(w_who["number"]), w_who.get("facts", {})).to_json()
 	return JSON.stringify([w_who, values, person])
 
 
@@ -574,6 +583,7 @@ func refresh() -> void:
 	_number.editable = rolled
 	_number.tooltip_text = rolled_why if not rolled else "The same number is the same person, every time."
 	_number.set_value_no_signal(number)
+	facts = _as.fill(w.facts, facts, rolled_why)
 
 	var stock_at := -1
 	for i in Portrait.STOCK_ORDER.size():

@@ -1253,7 +1253,7 @@ static func _cloth_arrays_of(of: LowpolyFigure, flat_shaded: bool, these: Array 
 			var on := -1                                 # the symbol it has some of, and where in its picture it is
 			var at := PackedVector2Array()
 			for i in of.symbols.size():
-				if on < 0 and of.symbols[i]["by"] == cloth.by and of.symbols[i]["place"] == ClothSymbols.BACK:
+				if on < 0 and ClothSymbols.on_cape(of.symbols[i], cloth):
 					var corners := PackedVector3Array()
 					for k in ids:
 						corners.append(Vec64.to_vector3(Vec64.at(points, k)))

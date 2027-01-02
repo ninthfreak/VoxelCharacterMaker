@@ -108,6 +108,21 @@ static func _placed(t: TestReport, library: LowpolyLibrary) -> void:
 				if f2.points[k].y > ClothSymbols.MIDDLE:
 					low = minf(low, f2.points[k].z)
 	t.check(top < low, "on a cloak the symbol is below the hood that hangs over its back", "%s under %s" % [top, low])
+	t.check(_hanging(f2) == 1, "and is painted on the cape")
+	# A hood over a skirt, all one garment: the skirt is no cape, and the back has the symbol once, where a back's is.
+	var robe := w.item("shirt")
+	var plain := LowpolyAssembler.assemble(library, _request(w, _who(w, [ClothSymbols.entry("shirt", "default", {"back": "arrow"})])))
+	for kind in ["hood", "skirt"]:
+		robe.specials.append({"type": kind, "params": SpecialItem.default_params(kind)})
+	var f3 := LowpolyAssembler.assemble(library, _request(w, _who(w, [ClothSymbols.entry("shirt", "default", {"back": "arrow"})])))
+	t.check(f3.cloths.size() == 1 and _hanging(f3) == 0 and f3.symbols[0]["center"] == plain.symbols[0]["center"],
+		"on a garment with a hood and a skirt the back's symbol stays on its back, and none is on the skirt", str([f3.cloths.size(), _hanging(f3)]))
+
+
+## How many of a figure's symbol surfaces are on hanging cloth.
+static func _hanging(f: LowpolyFigure) -> int:
+	LowpolyCloth.bind_all(f)
+	return LowpolyRig._symbol_surfaces(f, false).filter(func(one: Array) -> bool: return one[1] == "cull_disabled").size()
 
 
 ## Two jobs with a logo each and two cities with colors each, over a uniform for everybody.

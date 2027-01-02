@@ -255,7 +255,8 @@ static func faces(it: GarmentItem) -> Array:
 ## The block's faces as they are exported: its parts joined into one closed shape, with nothing hidden inside and nothing
 ## drawn where parts meet or overlap (the game's request, 2027-01). As faces(), but each face a triangle. The joining is
 ## Godot's own (CSGCombiner3D), about a thousandth of a second a block. A block of one part is as faces() has it; so is one that
-## Godot cannot join (a drawing that crosses itself is no closed piece), which still exports, parts overlapping.
+## Godot cannot join (a drawing that crosses itself is no closed piece), which still exports, parts overlapping; and one
+## whose joined shape is over the game's most triangles where its parts alone are not (a grate of ten crossing bars).
 static func joined_faces(it: GarmentItem) -> Array:
 	var plain := faces(it)
 	var pieces := {}                                         # one closed piece for each part, and for each copy of it
@@ -306,6 +307,8 @@ static func joined_faces(it: GarmentItem) -> Array:
 				near = d
 				best = f["normal"]
 		out.append({"pts": PackedVector3Array(tri), "normal": best})
+	if out.size() > BlockGlb.MAX_TRIS and _triangles_in(plain) <= BlockGlb.MAX_TRIS:
+		return plain
 	return out
 
 
@@ -381,7 +384,11 @@ static func volume(it: GarmentItem) -> float:
 
 ## How many triangles the block's .glb will have.
 static func triangle_count(it: GarmentItem) -> int:
+	return _triangles_in(joined_faces(it))
+
+
+static func _triangles_in(some: Array) -> int:
 	var n := 0
-	for f in joined_faces(it):
+	for f in some:
 		n += (f["pts"] as PackedVector3Array).size() - 2
 	return n

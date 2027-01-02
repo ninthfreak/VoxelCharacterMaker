@@ -13,6 +13,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_worn(t, library)
 	_helmet(t, library)
 	_helmet_versions(t, library)
+	_helmet_with(t, library)
 
 
 ## A top hat as the Items tab would make it: a tall crown, a brim, a band.
@@ -282,7 +283,52 @@ static func _helmet_versions(t: TestReport, library: LowpolyLibrary) -> void:
 		right = right and who.worn.size() == 1 and who.worn[0].get("version") == "visor"
 		ways[who.worn[0].get("open") if not who.worn.is_empty() else null] = true
 	t.check(right and ways.size() == 2 and ways.has("visor_up") and ways.has("visor_down"), "a policy says which version, and whether the visor is up", str(ways))
+	var next: String = it.version_names()[1]
+	var shape: Dictionary = it.versions[next]["helmet"]
 	it.remove_version("standard")
-	t.check(it.version == "visor" and it.helmet["visor"] == "down" and it.version_names().size() == 2, "its first taken away, the next is its first")
+	t.check(it.version == next and it.helmet == shape and it.version_names().size() == 2, "its first taken away, the next in the list is its first")
 	it.set_helmet({})
 	t.check(it.versions.is_empty() and it.version == GarmentItem.DEFAULT_VERSION, "a plain hat again, it has no versions")
+
+
+## A helmet with a hood and with lenses: the hood is worn down, and lenses take a lowered visor's color.
+static func _helmet_with(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("a helmet with what else is worn on the head")
+	var w := GameFile.create_default()
+	var it := GarmentItem.create_hat("helmet", "Helmet")
+	it.set_helmet({"sides": 2, "visor": "down"})
+	w.add_item(it)
+	var hood: Dictionary = w.item("cloak").specials.filter(func(s: Dictionary) -> bool: return s["type"] == "hood")[0]
+	hood["params"]["raised"] = true
+	var top := func(worn: Array) -> float:
+		var req := CharacterRequest.make("male_average", "round", w)
+		req.worn = worn
+		var f := LowpolyAssembler.assemble(library, req)
+		var high := -INF
+		for p in f.polygons:
+			if p["piece"] == "shape:hood":
+				for k in p["corners"]:
+					high = maxf(high, f.points[k].z)
+		return high
+	var cloak := {"item": "cloak", "palette": w.item("cloak").first_palette()}
+	var raised: float = top.call([cloak])
+	hood["params"]["raised"] = false
+	var down: float = top.call([cloak])
+	hood["params"]["raised"] = true
+	var under: float = top.call([cloak, {"item": "helmet", "palette": "default"}])
+	t.check(under == down and raised > down + 5.0, "a raised hood is worn down with a helmet", str([raised, down, under]))
+	var lens := func(worn: Array) -> Dictionary:
+		var req := CharacterRequest.make("male_average", "round", w)
+		req.worn = worn
+		req.glasses = GlassesSettings.clean({"style": "round", "lenses": "tinted"})
+		var f := LowpolyAssembler.assemble(library, req)
+		return f.polygons.filter(func(p: Dictionary) -> bool: return p["at"] is String and p["at"] == "lens")[0]
+	var bare: Dictionary = lens.call([])
+	var behind: Dictionary = lens.call([{"item": "helmet", "palette": "default"}])
+	var visor := GameColors.color(String(it.palettes["default"]["visor"]))
+	# over white: the lens over it, and then the visor over that
+	var two: Color = Color.WHITE.lerp(bare["color"], bare["see_through"]).lerp(visor, LowpolyHelmet.SEE_THROUGH)
+	t.check(Color.WHITE.lerp(behind["color"], behind["see_through"]).is_equal_approx(two), "a lens behind a lowered visor shows the visor's color too",
+		str([behind["color"], behind["see_through"], two]))
+	var up: Dictionary = lens.call([{"item": "helmet", "palette": "default", "open": "visor_up"}])
+	t.check(up["color"] == bare["color"] and up["see_through"] == bare["see_through"], "and with the visor up, only its own")

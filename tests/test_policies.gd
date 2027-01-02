@@ -153,6 +153,12 @@ static func _wins(t: TestReport, w: GameFile) -> void:
 		guards = guards and PersonRoll.roll(turned, "town", number, {"region": "north"})["facts"]["job"] == "guard"
 	t.check(guards and PersonRoll.roll(w, "town", 1, {"region": "north"})["why"]["fact:job"]["by"] == "",
 		"a region's own mix of jobs, where the region is settled first; not where it comes after")
+	var cities := GameFile.from_json(JSON.parse_string(JSON.stringify(w.to_json())))
+	cities.policies["cities"] = CharacterPolicy.from_json("cities", {"name": "City folk", "mix": {"city": [["frostport", 4], ["hillside", 1]]}})
+	cities.archetypes["town"]["links"].push_front({"policy": "cities"})
+	var south := PersonRoll.roll(cities, "town", 3, {"region": "south"})
+	t.check(south["facts"].get("city") == "sunvale" and south["why"]["fact:city"]["by"] == "" and PersonRoll.roll(cities, "town", 3, {"region": "north"})["why"]["fact:city"]["by"] == "cities",
+		"a mix of cities with none in their region says nothing of them: they have one as common as it is", str(south["why"]["fact:city"]))
 	t.check(PersonRoll.wrong_facts(w.facts, {"job": "pilot", "rank": "x", "city": "frostport", "region": "south"}).size() == 3 and PersonRoll.wrong_facts(w.facts, {"job": "miner"}).is_empty(),
 		"facts that are none, or do not go together, are said")
 	# off, order, nothing said, and a target that could not see

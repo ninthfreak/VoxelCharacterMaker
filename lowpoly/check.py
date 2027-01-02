@@ -213,7 +213,22 @@ def armor_on(sex, build, w):
                     chest = np.array([b["pivots"]["chest"]], float)
                     if (c - chest[0]) @ n < 0: continue              # its inside: what is over that is the panel's own thickness
                     most[min(at, 1)] = max(most[min(at, 1)], float(sp._above(probe, n, tris, limit=2.0).max()))
-    return notes, bool(whole), most[0], most[1]
+    # a hood and a cape hang over it: under no place of a panel, back or front, is there any of them
+    look = ld.dress(b, w, [("trousers", "default"), ("shirt", "default"), ("cloak", "default"), ("armor_full", "default")])
+    bent, cloths = ps.laid(b, look, {})
+    over = [p for q, p in bent if q["piece"] == "shape:hood"] + [p for _, made in cloths for p, _ in made]
+    tris = np.array([p[[0, i, i + 1]] for p in map(np.asarray, over) for i in range(1, len(p) - 1)])
+    through = 0.0
+    for q, p in bent:
+        if q["piece"] != "shape:armor" or not q.get("stiff"): continue
+        n = np.zeros(3)
+        for i in range(len(p)): n += vec.cross(p[i], p[(i + 1) % len(p)])
+        n = hang.unit(n); c = p.mean(axis=0)
+        if abs(n[1]) < 0.5 or (c - np.array(b["pivots"]["chest"], float)) @ n < 0: continue
+        probe = np.array([c] + [c + k * (v - c) for v in p for k in (0.45, 0.9)])
+        covered = sp._above(probe, n, tris, limit=3.0) > 0.0          # its lining may well be: the hood itself is over that
+        through = max(through, float(np.where(covered, 0.0, sp._above(probe, -n, tris, limit=1.0)).max()))
+    return notes, bool(whole), most[0], most[1], through
 
 
 def worst_of(body_id):
@@ -276,6 +291,18 @@ for name in hd.NAMES:
     close = np.array(disk["vertices"]).shape == np.array(fresh["vertices"]).shape and bool(np.allclose(np.array(disk["vertices"]), np.array(fresh["vertices"]), atol=2e-4))
     expect(close and all(disk[k] == fresh[k] for k in fresh if k != "vertices"), f"{os.path.relpath(path, HERE)} is what a rebuild gives")
 
+def same(a, b, within=1e-3):
+    """Whether two pieces of JSON are the same, numbers to `within`: another computer's last digit is not a change."""
+    number = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+    if number(a) and number(b): return abs(a - b) <= within
+    if type(a) is not type(b): return False
+    if isinstance(a, dict): return a.keys() == b.keys() and all(same(a[k], b[k], within) for k in a)
+    if isinstance(a, list): return len(a) == len(b) and all(map(lambda x, y: same(x, y, within), a, b))
+    return a == b
+
+expect(same([1, {"a": 2.0}], [1.0004, {"a": 2}]) and not same([1.0], [1.01]) and not same({"a": 1}, {"b": 1}) and not same([1], [1, 2])
+       and not same(True, 1), "comparing two files: the last digit is not a change, and anything else is")
+
 from outfit_checks import THROUGH, SIT_THROUGH, CLIPS_LOOSE, CLIP_THROUGH, chest, through   # (section 6; outfit_checks.py)
 
 print("== clothing ==")
@@ -323,7 +350,7 @@ else:
         import expected                                              # what the Godot side is checked against, built here meanwhile
         on_disk = json.load(open(expected.OUT)) if os.path.exists(expected.OUT) else {}
         fresh = json.loads(json.dumps(expected.data(tables, ld.GameFile(game.game_path()))))
-        expect(all(on_disk.get(k) == fresh[k] for k in fresh),            # every section (it compared 6 of 16 until 2026-12)
+        expect(all(same(on_disk.get(k), fresh[k]) for k in fresh),            # every section (it compared 6 of 16 until 2026-12)
                f"tests/lowpoly_expected.json ({len(fresh['cases'])} posed figures, {len(fresh['dressed'])} dressed, {len(fresh['faces'])} faces, for the Godot tests) "
                f"is what a rebuild gives (run: python3 lowpoly/expected.py)")
         for results in dressing.get():
@@ -1288,6 +1315,7 @@ else:
            f"the chest" + (f" | NOTES: {notes}" if notes else ""))
     still, moving = max(r[2] for r in rows), max(r[3] for r in rows)
     expect(still <= 0.0, f"standing, nothing worn under it comes through a panel (most: {still:.2f})")
+    expect(max(r[4] for r in rows) <= 0.02, f"a cloak and its hood lie over it, front and back (most of them under a panel: {max(r[4] for r in rows):.2f})")
     expect(moving < 0.25, f"nor by more than 1 cm in the game's test poses (most: {moving:.2f} units)")
 
     # ---- what is worn on the head beside the ear: a cap that leaves the nape bare ends square at the side seam and at

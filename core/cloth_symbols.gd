@@ -165,11 +165,17 @@ static func put(f: LowpolyFigure, body: LowpolyLibrary.Body, req: CharacterReque
 					p["symbol_at"] = at
 
 
+## Whether a symbol is painted on a hanging cloth: a back's, on the cape of its own garment. Never on its skirt, which hangs from
+## the waist: there the garment's own back has it.
+static func on_cape(s: Dictionary, cloth: LowpolyCloth) -> bool:
+	return s["place"] == BACK and cloth.over == LowpolyCloth.OVER_CAPE and cloth.by == s["by"]
+
+
 ## A back symbol on a cape with a hood of its own goes below the hood, which hangs down over the place it would have
 ## (`shaped`: the polygons from there on are the shapes').
 static func below_hoods(f: LowpolyFigure, shaped: int) -> void:
 	for s: Dictionary in f.symbols:
-		if s["place"] != BACK or not f.cloths.any(func(c: LowpolyCloth) -> bool: return c.by == s["by"]):
+		if s["place"] != BACK or not f.cloths.any(func(c: LowpolyCloth) -> bool: return on_cape(s, c)):
 			continue
 		var low: float = s["center"].z + s["size"] * 0.5 + GAP
 		for i in range(shaped, f.polygons.size()):

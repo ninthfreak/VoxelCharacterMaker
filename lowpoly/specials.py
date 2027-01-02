@@ -206,9 +206,9 @@ def skirt(fit, params, colors, name="skirt"):
 # ------------------------------------------------------------------------------------------------------- cape ---
 
 def _cape_over(q):
-    # The torso, the legs, and any cloth already hanging (a skirt). Not the arms: a raised arm would carry the cape's
+    # The torso, the legs, armor on them, and any cloth already hanging (a skirt). Not the arms: a raised arm would carry the cape's
     # edge up with it (tried: the cape turns into a funnel), so an arm swung far back goes through the edge instead.
-    return (q["piece"] == "skin" and q["band"] in TORSO_BANDS + LEG_BANDS) or q["piece"].startswith(("foot", "cloth"))
+    return (q["piece"] == "skin" and q["band"] in TORSO_BANDS + LEG_BANDS) or q["piece"].startswith(("foot", "cloth", "shape:armor"))
 
 
 def cape(fit, params, colors, name="cape"):

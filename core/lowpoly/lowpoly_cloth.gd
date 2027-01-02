@@ -135,9 +135,9 @@ func pairs() -> Array:
 ## Whether a cloth of this kind hangs over a polygon of the figure (its piece and band).
 static func hangs_over(kind: String, piece: String, band: String) -> bool:
 	if kind == OVER_CAPE:
-		# the torso, the legs, and any cloth already hanging (a skirt); not the arms (lowpoly/specials.py)
+		# the torso, the legs, armor on them, and any cloth already hanging (a skirt); not the arms (lowpoly/specials.py)
 		return (piece == "skin" and (TORSO_BANDS.has(band) or LEG_BANDS.has(band))) or piece.begins_with("foot") \
-			or piece.begins_with("cloth")
+			or piece.begins_with("cloth") or piece == "shape:armor"
 	return (piece == "skin" and (band == "hips" or LEG_BANDS.has(band))) or piece.begins_with("foot")
 
 

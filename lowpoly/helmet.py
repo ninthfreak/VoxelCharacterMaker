@@ -44,6 +44,7 @@ HIGH = 8.9                      # the dome's height over BASE, inside
 DOME = (72.0, 52.0, 33.0)       # the dome's rings over the brow line, degrees from level (top first)
 MADE = (8.9, 8.2, 9.35)         # the shell parts are made on: half its width, half its depth, and its dome's height over BASE
 VISOR_OFF = 0.35                # the visor stands this far off the shell
+PRESSED = 0.05                  # what is worn on the face stays this far inside a lowered visor
 VISOR_PAST = 9.0                # and reaches this many degrees past the opening
 VISOR_LOW = 29.2                # its lower edge, where there is no chin bar
 VISOR_UP = 72.0                 # raised, it is turned this far about its pivots
@@ -220,6 +221,54 @@ def polygons(item, head, F):
     mid = np.array([CX, MID + 0.5 * (outer.b - outer.f), BASE])
     polys += [(list(mid + np.asarray(pts) * k), role) for pts, _, role in held.polygons(item, oval=MADE[0] / MADE[1])]
     return polys
+
+
+def _cut(pts, n, d):
+    """The part of a polygon where n . v <= d."""
+    out = []
+    for i in range(len(pts)):
+        a, b = pts[i - 1], pts[i]; da, db = float(a @ n) - d, float(b @ n) - d
+        if (da <= 0.0) != (db <= 0.0): out.append(a + da / (da - db) * (b - a))
+        if db <= 0.0: out.append(b)
+    return out if len(out) >= 3 else []
+
+
+def tuck(pieces, item, F, raise_=0.0):
+    """What is worn on the face (glasses, a mask) with the helmet over it: [(corners, role)], cut off where the shell covers
+    it, as ears are left out. What shows in the face opening stays, and what hangs below the shell's edge. Behind a chin bar
+    nothing stands out past the shell either (a gas mask's can), and behind a lowered visor it is pressed back clear of it."""
+    p = settings(item); outer = F.grown(THICK); top = BROW + BROW_STEP * p["opening"]; half = HALF + HALF_STEP * p["opening"]
+    t = 0.8 * outer.angle(half); c = outer.reach(t) * np.sin(t)      # the opening's upper corner is cut from here
+    closed = p["sides"] == 3; side = SIDES[p["sides"]] + raise_; back = BACK[p["back"]] + raise_; top += raise_
+    X, Y, Z = np.eye(3)
+    window = [(X, CX + half), (-X, half - CX), (Z, top)] \
+        + [(np.array([s * CORNER, 0.0, half - c]), s * CORNER * CX + CORNER * c + (half - c) * top) for s in (1.0, -1.0)]
+    if closed: window += [(-Z, -(BAR - BAR_STEP * p["opening"] + raise_)), (-Y, outer.f - MID)]
+    G = outer.grown(VISOR_OFF - PRESSED)
+
+    def press(v):
+        """Back to just inside the visor, if the corner is in front of it."""
+        z = v[2] - raise_
+        if p["visor"] != "down" or not VISOR_LOW <= z <= BROW + BROW_STEP * p["opening"]: return v
+        left = 1.0 - (abs(v[0] - CX) / G.w) ** POWER - (max(0.0, z - BASE) / G.h) ** POWER
+        return v if left <= 0.0 else np.array([v[0], max(v[1], MID - G.f * left ** (1.0 / POWER)), v[2]])
+
+    kept = []
+    for pts, role in pieces:
+        pts = [np.asarray(v, float) for v in pts]
+        front = _cut(pts, Y, MID); parts = []
+        if front:
+            if not closed: parts.append(_cut(front, Z, side)); front = _cut(front, -Z, -side)
+            for n, d in window:
+                if front: front = _cut(front, n, d)
+            parts.append(front)
+        behind = _cut(pts, -Y, -MID)
+        if behind: parts.append(_cut(behind, Z, min(back, side)))
+        for q in parts:
+            q = [q[i] for i in range(len(q)) if np.linalg.norm(q[i] - q[i - 1]) > 1e-6]
+            if len(q) >= 3 and np.linalg.norm(sum(vec.cross(q[i] - q[0], q[i + 1] - q[0]) for i in range(1, len(q) - 1))) > 1e-9:
+                kept.append((np.array([press(v) if v[1] < MID else v for v in q]), role))
+    return kept
 
 
 def on_head(polys, item, colors, head, head_dz):

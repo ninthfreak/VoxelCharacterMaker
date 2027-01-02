@@ -82,5 +82,7 @@ func _rename_version(text: String) -> void:
 		return
 	if selection.version == old:
 		selection.version = name
-	commit("Rename the version %s to %s" % [old, name])
+	editor.commit("Rename the version %s to %s" % [old, name], workspace)
 	refresh()
+	# The list is told later, not now: typing often ends with a click on another row, which a list filled again under it would lose.
+	workspace.edited.emit.call_deferred(self)

@@ -1343,6 +1343,8 @@ twin `lowpoly/helmet.py`; game file version 71). Made on the Items tab's Fit pag
 - **Its visor up or down is the wearer's** (`ClothWear`, a worn entry's `"open"`: `visor_up`, `visor_down`), as a front open or closed is: the Worn page's Visor,
   a policy's `"open.<its id>"`, and `GameCharacter.wear_open` in the game. Left out, as the version is made. No new shape: no Python twin.
 - Parts can be added, as a badge: made on a shell of one size (`MADE`) and stretched with it.
+- **A raised hood is worn down with a helmet**: there is no room for it under the shell, nor for the shell under it. The hood's own setting is kept.
+- **Lenses behind a lowered visor take its color too** (`LowpolyHelmet.tint_behind`).
 
 ### 7.6c Body armor (owner, 2027-01-01)
 A special shape, "Body armor" (type `armor`), added on a garment's Shapes page (`core/lowpoly/lowpoly_armor.gd`, `LowpolyArmor`; twin
@@ -1353,6 +1355,7 @@ other clothing": an item for it is one solid color, drawn flat (Hard), in the la
   with a band across each. It is fixed to the chest, and never bends.
 - **Three values**: length (to the chest, belly or waist), thickness (1 to 3), back (mesh, a panel like the front's, or only the straps). Color roles:
   plate, back, strap.
+- **A hood and a cape lie over it**, whichever was put on first: armor is built before any other shape, and hoods and capes stand clear of its panels.
 - **It presses the chest under it** (owner: "body armor will suppress breast shape a bit"): half of what stands out past the line of the ribs, under
   whatever is worn, is pushed in (`KEEP`). One rule, which asks nothing about the body type: a flat chest hardly changes.
 
@@ -1437,7 +1440,8 @@ fully zipped up or partially open." Split by whose the choice is, so that polici
     (owner, 2027-01: "Every piece of clothing should have its own options for how it's worn"; until then one setting was for all they wore, so a jacket worn
     open had the shirt under it open too). Each is rolled on its own and won on its own, after the kit, over an outfit's; `as_made` undoes an outfit's. The
     Kit page has a row for each garment of the kit that opens; a limit can be about one. A garment deleted takes its settings along.
-  - In the game: `GameCharacter.wear_open(way, item, later)`, always about one garment, and `put_on(..., open)`; left out, it stays as it was.
+  - In the game: `GameCharacter.wear_open(way, item, later)`, always about one garment, and `put_on(..., open)`; left out, it stays as it was. A
+    way the garment cannot have changes nothing; a word that is no way is an error, said.
 - **How it is made is the garment's. Built** (`GarmentItem.versions`; file version 68): a short list of versions on an item, each its own front and pockets, the same
   cloth and palettes. A different shape (short sleeves) is another item, but for a helmet, whose versions are its shapes (section 7.6b).
   - In the file: the item's own `closing` and `pockets` are its first version, named by `"version"`; the others are `"versions": {"buttons": {"closing": "buttons",
@@ -1534,6 +1538,8 @@ Directory." It replaced the groups under groups archetypes were until then. Buil
 - **Region and city colors are palettes** (owner: "I think regional colors can be represented by palettes"): a policy names a
   palette, and every piece that has one of that name is worn in it. Each piece takes the nearest the top it has. A piece whose
   choice names palettes keeps to those; an outfit's pieces do not count as naming theirs.
+- **The mix of a fact in another** counts only what can be: a policy whose mix of cities has none in the region rolled says nothing of
+  them, and the next one down does.
 - **A kit choice may be a saved outfit**, followed as the outfit changes.
 - **The game asks with facts**: `setup_rolled(game file, archetype, number, {"job": "miner", "city": "frostport"})`. What it leaves
   out is rolled. A person's face hangs on the number alone, so they keep it in another job; two people need two numbers.
@@ -1572,6 +1578,7 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   why.
 - **One closed shape** (the game's request, 2027-01): a block's parts are joined as it is exported, by Godot's CSG, so nothing is hidden
   inside and no faces lie together where parts meet (`BlockShape.joined_faces`). In the editor the parts stay apart, to be changed.
+  A block that joining would take over the 500 triangles, as a grate of ten crossing bars, is exported with its parts apart.
 - **No Python twin**: a block is not a character, and the rules are the parts' own (`HeldItemShape`), already shared.
 - **Materials are the editor's too** (owner, 2026-12: "Materials are built into the editor so we can test and see
   how it looks, but it ultimately it defines shapes and materials as separate things. In the game we place shapes
@@ -2001,7 +2008,8 @@ for character portraits in-game"). The look was chosen from mock-ups: **B with a
 with just a hint of C? C is far too wobbly", then "Build with 15 percent").
 
 - **Who**: a saved character by id, or a person of an archetype by number (the person that number rolls, as
-  everywhere). Nothing about the person is chosen again: the figure is the real one, built by `GameCharacter`.
+  everywhere), as somebody if the facts say so (file version 76: `"facts": {"job": "miner"}`; the page's As row). Nothing about the
+  person is chosen again: the figure is the real one, built by `GameCharacter`.
 - **The renderer is one piece of runtime code**, `runtime/portrait.gd` (Portrait), which the editor calls too:
   `await Portrait.paint(game_file, who, values)` gives a 256 by 256 picture (null with no renderer: `--headless`).
   The figure is drawn in a window of its own off screen, framed by its own joints, then painted in

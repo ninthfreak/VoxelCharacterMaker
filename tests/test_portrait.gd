@@ -21,6 +21,7 @@ static func run(t: TestReport) -> void:
 	_variation(t)
 	_arms(t)
 	_game_file(t)
+	_facts(t)
 	_export(t)
 	_board(t)
 	_board_pictures(t)
@@ -194,6 +195,13 @@ static func _game_file(t: TestReport) -> void:
 	old["version"] = 41
 	var opened := GameFile.from_json(old)
 	t.check(opened != null and opened.portraits.is_empty(), "an older file opens, with no portraits")
+
+
+## A rolled person's facts are kept with them: the same number of another job is somebody else's clothes.
+static func _facts(t: TestReport) -> void:
+	var who := Portrait.who_rolled("guard", 12, {"job": "miner", "region": ""})
+	t.check(who == {"archetype": "guard", "number": 12, "facts": {"job": "miner"}} and Portrait.clean_who(JSON.parse_string(JSON.stringify(who))) == who
+		and Portrait.who_said(who) == "guard number 12 (miner)" and not Portrait.who_rolled("guard", 12).has("facts"), "a rolled person painted as of a job keeps it, in the file too", str(who))
 
 
 static func _export(t: TestReport) -> void:

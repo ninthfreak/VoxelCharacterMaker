@@ -523,10 +523,13 @@ func _sync_sewn_roles() -> void:
 	_sync_painted_role(ClothDetails.POCKET_ROLE, ways.any(func(v: Dictionary) -> bool: return not v["pockets"].is_empty()), ClothDetails.pocket_color)
 
 
-## Its versions, its first one first. One alone is no choice.
+## Its versions, its first one first, the others by name (as palettes: a file read back has them in another order). One alone is
+## no choice.
 func version_names() -> Array[String]:
-	var out: Array[String] = [version]
-	out.append_array(versions.keys())
+	var out: Array[String] = []
+	out.assign(versions.keys())
+	out.sort()
+	out.push_front(version)
 	return out
 
 
@@ -614,7 +617,7 @@ func remove_version(name: String) -> void:
 	if versions.is_empty() or not has_version(name):
 		return
 	if name == version:
-		version = versions.keys()[0]
+		version = version_names()[1]
 		if versions[version].has("helmet"):
 			helmet = versions[version]["helmet"]
 		else:

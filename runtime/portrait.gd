@@ -149,29 +149,38 @@ static func hands_shown(values: Dictionary) -> bool:
 	return String(values.get("framing", "")) != "head"
 
 
-## Who is painted, as kept: {"character": id} or {"archetype": id, "number": n}.
+## Who is painted, as kept: {"character": id} or {"archetype": id, "number": n, "facts": {kind: value}}, the facts as the game gives
+## them for a roll (PersonRoll), left out where there are none.
 static func who_character(character_id: String) -> Dictionary:
 	return {"character": character_id}
 
 
-static func who_rolled(archetype_id: String, number: int) -> Dictionary:
-	return {"archetype": archetype_id, "number": number}
+static func who_rolled(archetype_id: String, number: int, facts: Dictionary = {}) -> Dictionary:
+	var out := {"archetype": archetype_id, "number": number}
+	var known := {}
+	for kind in facts:
+		if facts[kind] is String and not String(facts[kind]).is_empty():
+			known[String(kind)] = facts[kind]
+	if not known.is_empty():
+		out["facts"] = known
+	return out
 
 
 static func clean_who(raw: Dictionary) -> Dictionary:
 	if not String(raw.get("character", "")).is_empty():
 		return who_character(String(raw["character"]))
 	if not String(raw.get("archetype", "")).is_empty():
-		return who_rolled(String(raw["archetype"]), int(raw.get("number", 0)))
+		return who_rolled(String(raw["archetype"]), int(raw.get("number", 0)), raw["facts"] if raw.get("facts") is Dictionary else {})
 	return {}
 
 
-## Who, in words: "baron" or "soldier number 12".
+## Who, in words: "baron", "soldier number 12" or "soldier number 12 (north, guard)".
 static func who_said(who: Dictionary) -> String:
 	if who.has("character"):
 		return String(who["character"])
 	if who.has("archetype"):
-		return "%s number %d" % [who["archetype"], int(who.get("number", 0))]
+		return "%s number %d%s" % [who["archetype"], int(who.get("number", 0)),
+			" (%s)" % ", ".join(PackedStringArray((who["facts"] as Dictionary).values())) if who.has("facts") else ""]
 	return "nobody"
 
 
@@ -622,7 +631,7 @@ static func _figure(tree: SceneTree, game: GameFile, who: Dictionary, values: Di
 	c.blinks = false
 	v.add_child(c)
 	var built := c.setup(game, String(who["character"])) if who.has("character") \
-		else c.setup_rolled(game, String(who["archetype"]), int(who.get("number", 0)))
+		else c.setup_rolled(game, String(who["archetype"]), int(who.get("number", 0)), who.get("facts", {}))
 	if not built:
 		v.queue_free()
 		return []

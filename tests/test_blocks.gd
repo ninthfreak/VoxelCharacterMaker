@@ -131,6 +131,16 @@ static func _export(t: TestReport) -> void:
 	t.check(open_.is_empty(), "every block is closed: each edge is met by one other", ", ".join(open_))
 	t.check_equal(BlockShape.joined_faces(BlockShape.starter("octagon_full")), BlockShape.faces(BlockShape.starter("octagon_full")), "a block of one part is as it was")
 
+	var bars: Array = []                              # ten bars that cross: 120 triangles apart, 620 joined
+	for i in 5:
+		var at := -12.0 + 24.0 * (i + 0.5) / 5.0
+		bars.append({"kind": "box", "position": [0, at, 1], "rotation": [0, 0, 0], "size": [24, 2, 2]})
+		bars.append({"kind": "box", "position": [at, 0, 1], "rotation": [0, 0, 0], "size": [2, 24, 2]})
+	var grate := BlockShape.make("grate", "Grate", bars)
+	t.check_equal([BlockGlb.validate_bytes(BlockGlb.bytes_of(grate))["errors"], BlockShape.triangle_count(grate)], [[], 120],
+		"a block that joining would take over the most triangles is exported with its parts apart")
+	t.check(DirAccess.make_dir_recursive_absolute(OUT) == OK and BlockGlb.export(grate, OUT).is_empty(), "and is written, not refused")
+
 	var reaching := BlockShape.starter("cube")
 	reaching.parts[0]["position"] = [3.0, 0.0, 12.0]
 	DirAccess.remove_absolute(OUT.path_join("cube.glb"))

@@ -134,8 +134,9 @@ func reference_topic() -> Dictionary:
 			"target": "Whom it is for, {} for everybody: {\"facts\": {\"job\": [\"miner\", \"guard\"]}, \"when\": {\"body_type\": {\"from\": 51}}}. "
 				+ "All of it must hold; a list is any of them. For 'or' between different things make two policies.",
 			"people": "{aspect: what it can be}. A list of [choice, how common]: [[\"pale\", 4], [\"tan\", 1]]. For "
-				+ "body_type, body_build, scale and eye_size also one range, {\"from\": 60, \"to\": 100}, or ranges as "
-				+ "choices, [[{\"from\": 60, \"to\": 100}, 4], [{\"from\": 0, \"to\": 40}, 1]]. An aspect no policy sets "
+				+ "body_type, body_build, scale and eye_size also one range, {\"from\": 60, \"to\": 100}; for body_type and body_build "
+				+ "also ranges as choices, [[{\"from\": 60, \"to\": 100}, 4], [{\"from\": 0, \"to\": 40}, 1]]; for scale and eye_size "
+				+ "the choices are the steps one by one. An aspect no policy sets "
 				+ "stays as a new character has it (but genitals: see the aspect). In set_policy only the aspects given change; null takes one out.",
 			"kit": "The whole list of slots: {\"slot\": a name, \"at\": a place, \"choices\": [[pieces, how common], ...]}. pieces is a "
 				+ "list of {\"item\": id, \"palettes\": [names]} or, where worn, a saved outfit, {\"outfit\": name}: all of the choice is put on "
@@ -260,13 +261,15 @@ func _check_range(aspect: String, value: Dictionary, fields: Dictionary, where: 
 func _check_choice(aspect: String, value: Variant, fields: Dictionary, where: String, out: Array[String]) -> void:
 	var f := Catalog.entry(aspect)
 	if Catalog.is_number(aspect):
-		if value is Dictionary:
+		if value is Dictionary and not f.has("ends"):
+			out.append("%s: a choice of %s is one step, %d to %d, not a range: give each step its own." % [where, aspect, int(f["low"]), int(f["high"])])
+		elif value is Dictionary:
 			_check_range(aspect, value, fields, where, out)
 		else:
 			var n: Variant = McpTools._int_of(value)
 			if n == null or int(n) < int(f["low"]) or int(n) > int(f["high"]):
-				out.append("%s: %s is a whole number from %d to %d (or a range of them), not %s." % [where, aspect,
-					int(f["low"]), int(f["high"]), JSON.stringify(value)])
+				out.append("%s: %s is a whole number from %d to %d%s, not %s." % [where, aspect,
+					int(f["low"]), int(f["high"]), " (or a range of them)" if f.has("ends") else "", JSON.stringify(value)])
 		return
 	if Catalog.is_switch(aspect):
 		if not (value is bool):
@@ -501,10 +504,7 @@ func _check_target(target: Variant, fields: Dictionary, about: Array, out: Array
 		if not condition_keys().has(k):
 			out.append("%s: a target can ask about %s." % [at, McpTools._quote(condition_keys())])
 			continue
-		for aspect in about:
-			if PersonRoll.place_of(k) >= PersonRoll.place_of(aspect):
-				out.append("%s: %s is settled before %s, so this policy could never see it (reference topic 'archetypes', "
-					% [at, aspect, k] + "aspects_in_the_order_rolled).")
+		_check_seen(k, about, out)
 		if Catalog.is_number(k):
 			if want is Dictionary:
 				_check_range(k, want, fields, at, out, false)
@@ -529,6 +529,14 @@ func _check_target(target: Variant, fields: Dictionary, about: Array, out: Array
 					out.append("%s: a list of words, not %s." % [at, JSON.stringify(word)])
 
 
+## Whether a target that asks about `k` can see it for the aspects the policy is `about`.
+static func _check_seen(k: String, about: Array, out: Array[String]) -> void:
+	for aspect in about:
+		if PersonRoll.place_of(k) >= PersonRoll.place_of(aspect):
+			out.append("target, when %s: %s is settled before %s, so this policy could never see it (reference topic 'archetypes', "
+				% [k, aspect, k] + "aspects_in_the_order_rolled).")
+
+
 func _check_fact(kind: String, value: Variant, where: String, out: Array[String]) -> void:
 	var kinds: Array = _w().facts
 	var ids := kinds.map(func(k: Dictionary) -> String: return k["id"])
@@ -546,8 +554,9 @@ func _check_given(args: Dictionary) -> Array[String]:
 	return PersonRoll.wrong_facts(_w().facts, given)
 
 
-## What is wrong with these values for the policy `id` ("" for a new one): [] if nothing.
-func check(id: String, values: Dictionary) -> Array[String]:
+## What is wrong with these values for the policy `id` ("" for a new one): [] if nothing. What the policy has already (`was`) is not
+## checked again, or something gone from the file since would keep everything else from being changed: only that the two fit together.
+func check(id: String, values: Dictionary, was: CharacterPolicy = null) -> Array[String]:
 	var out: Array[String] = []
 	var fields := tools.character_fields()
 	for key in values.keys():
@@ -595,10 +604,17 @@ func check(id: String, values: Dictionary) -> Array[String]:
 	var about: Array = []
 	if values.has("limits"):
 		_check_limits(values["limits"], fields, about, out)
+	var given: Dictionary = values["people"] if values.get("people") is Dictionary else {}
+	about.append_array(given.keys().filter(func(a: String) -> bool: return given[a] != null and Catalog.has(a)))
 	if values.has("target"):
-		if values.get("people") is Dictionary:
-			about.append_array((values["people"] as Dictionary).keys().filter(func(a: String) -> bool: return values["people"][a] != null and Catalog.has(a)))
+		if was != null:
+			about.append_array(was.people.keys().filter(func(a: String) -> bool: return not given.has(a)))
+			if not values.has("limits"):
+				about.append_array(was.limits.filter(func(l: Dictionary) -> bool: return l.has("aspect")).map(func(l: Dictionary) -> String: return l["aspect"]))
 		_check_target(values["target"], fields, about, out)
+	elif was != null:
+		for key in was.target["when"]:
+			_check_seen(String(key), about, out)
 	return out
 
 
@@ -661,7 +677,7 @@ func set_policy(args: Dictionary) -> Dictionary:
 			data["people"] = people
 		else:
 			data[String(key)] = values[key]
-	var wrong := check(id, data)                         # as it would be: a target given must fit what was there
+	var wrong := check(id, values, before)
 	var into := String(args.get("link_to", ""))
 	if not into.is_empty() and not w.archetypes.has(into):
 		wrong.append("link_to: there is no archetype '%s'. The archetypes are: %s." % [into, McpTools._quote(w.archetype_ids())])
@@ -688,8 +704,10 @@ func set_policy(args: Dictionary) -> Dictionary:
 		editor.archetypes.policy_id = id
 		_show(shown, 1)
 	editor.set_status_hint("Claude %s the policy %s" % ["made" if before == null else "changed", after.name])
-	return McpTools.answer("%s the policy %s (id '%s'), for %s; it sets %s. %s" % ["Made" if before == null else "Changed", after.name, id,
+	var never: Array[String] = editor.archetypes.who_page.problems(after)
+	return McpTools.answer("%s the policy %s (id '%s'), for %s; it sets %s. %s%s" % ["Made" if before == null else "Changed", after.name, id,
 		editor.archetypes.target_words(after), editor.archetypes.sets_words(after),
+		"" if never.is_empty() else "To put right:\n- %s\n" % "\n- ".join(never),
 		"It is in no archetype yet: give link_to, or the links of set_archetype." if linked.is_empty()
 		else "It is in: %s. Shown on the Archetypes tab. Eight people of %s:\n%s%s" % [", ".join(linked), w.archetype(shown)["name"],
 			_said(shown, 1, ArchetypesWorkspace.CROWD), _warnings()]])
@@ -703,6 +721,9 @@ func set_facts(args: Dictionary) -> Dictionary:
 		return McpTools.answer("Nothing was changed. facts must be the whole list of kinds, in the order they are settled: [{\"id\", \"name\", "
 			+ "\"in\": a kind before it (may be left out), \"values\": [{\"id\", \"name\", \"in\": a value of that kind, \"common\": %s}]}]. " % STEP_WORDS
 			+ "Every id is its own, and a value of a kind that is in another says which one it is in. What could be read: %s" % JSON.stringify(clean), true)
+	var wrong := _check_facts(raw)
+	if not wrong.is_empty():
+		return McpTools.problems(wrong)
 	var used: Array[String] = []
 	for kind: Dictionary in w.facts if args.get("anyway", false) != true else []:
 		for value in PersonRoll.values_of(w.facts, kind["id"]):
@@ -723,6 +744,32 @@ func set_facts(args: Dictionary) -> Dictionary:
 		for problem in editor.archetypes.who_page.problems(w.policy(id)):
 			lost.append("%s: %s" % [id, problem])
 	return McpTools.answer("The facts are: %s%s" % [as_lines(clean, 3), "" if lost.is_empty() else "\nPolicies to put right:\n- " + "\n- ".join(lost)])
+
+
+## What is wrong with the names of the facts given, and how common each is: [] if nothing. How common a value is there now stays as it is.
+func _check_facts(raw: Array) -> Array[String]:
+	var out: Array[String] = []
+	for kind: Dictionary in raw:
+		var of := "facts, %s" % kind["id"]
+		_check_named(kind, ["id", "name", "in", "values"], of, out)
+		for value: Dictionary in kind.get("values", []):
+			var where := "%s %s" % [of, value["id"]]
+			_check_named(value, ["id", "name", "in", "common"], where, out)
+			var now := {}
+			for there in _w().facts:
+				if there["id"] == kind["id"]:
+					now = PersonRoll._value(there, value["id"])
+			if value.has("common") and (now.is_empty() or not McpTools._is_number(value["common"]) or float(value["common"]) != float(now["common"])):
+				_check_step(value["common"], where, out)
+	return out
+
+
+func _check_named(entry: Dictionary, keys: Array, where: String, out: Array[String]) -> void:
+	for key in entry:
+		if not keys.has(String(key)):
+			out.append("%s: it holds %s, not '%s'." % [where, McpTools._quote(keys), key])
+	if entry.has("name") and (not entry["name"] is String or String(entry["name"]).strip_edges().is_empty()):
+		out.append("%s: its name must be text, and not empty." % where)
 
 
 ## The ids of kinds and of their values, to see whether any was left out.

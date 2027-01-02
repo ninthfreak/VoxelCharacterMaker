@@ -113,6 +113,9 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	who.put_on("suit_jacket", "tan")
 	t.check(who.definition.worn[0] == {"item": "suit_jacket", "palette": "tan", "open": "closed"}, "another palette: it stays closed", str(who.definition.worn))
 	t.check(who.wear_open("", "suit_jacket") and not who.definition.worn[0].has("open"), "and is as made again")
+	t.check(not who.wear_open("visor_up", "suit_jacket") and not who.definition.worn[0].has("open"), "a jacket has no visor: nothing changed")
+	who.wear_open("closed", "suit_jacket")
+	t.check(not who.wear_open("unzipped", "suit_jacket") and who.definition.worn[0]["open"] == "closed", "a word that is no way to wear it: an error is said, and it stays as it was")
 	who.free()
 
 

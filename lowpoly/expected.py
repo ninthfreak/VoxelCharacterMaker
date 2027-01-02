@@ -151,6 +151,9 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("female_heavy", "round", [("trousers", "default"), ("shirt", "default"), ("test_armor", "default")], SHORT),
            ("male_slim", "boxy", [("trousers", "default"), ("shirt", "default"), ("suit_jacket", "charcoal"), ("test_armor_full", "default")], SHORT),
            ("mix_30_85", "round", [("trousers", "default"), ("shirt", "default"), ("test_belt", "default"), ("test_armor_plate", "default"), ("cloak", "default")], SHORT),
+           # and with a hood over its panels: a cloak's, lowered, over a thick back; a raised one
+           ("male_average", "round", [("shirt", "default"), ("cloak", "default"), ("test_armor_full", "default")], SHORT),
+           ("female_slim", "round", [("tunic", "default"), ("test_hood_up", "default"), ("test_armor", "default")], SHORT),
            # long hair over a cape, on a short body
            ("female_short", "round", [("test_front_two", "default"), ("test_cape_narrow", "default")], "Long, parted", "brown"),
            # two hanging items: a cape over a skirt; two skirts at once (each over the one before), with straps
@@ -236,6 +239,8 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("male_short", "strong", [("shirt", "default"), ("test_helmet_high", "default")], SHORT, "black"),
            ("male_average", "round", [("tunic", "default"), ("test_helmet_jaw", "default")], "Ponytail", "brown", fh.values(fh.PARTS, "short")),
            ("female_slim", "boxy", [("shirt", "default"), ("test_helmet_closed", "default")], "Bob with bangs", "blond"),
+           # a helmet over a raised hood: the hood is worn down
+           ("male_heavy", "round", [("tunic", "default"), ("test_hood_up", "default"), ("test_helmet", "default")], SHORT),
            # a suit (front.py): the starter suit; tails over a white waistcoat and a bow tie, on a body with a bust;
            # every other setting: a V to the chest with no lapels over an open collar; a V to the waist with wide lapels,
            # cut away a little, over a band collar and a tie, on a short body; a navy jacket over a waistcoat, on a heavy

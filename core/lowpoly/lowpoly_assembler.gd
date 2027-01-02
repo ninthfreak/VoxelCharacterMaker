@@ -128,6 +128,7 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 	# child"; dress.py)
 	var age := LowpolyAge.NONE if library.body(req.body_id).child else req.age_lines
 	_draw_face(f, head, raise, req, skin, dressed[1], age)
+	var bare := f.polygons.size()
 	# the marks on the body's bare skin, as dressed (here, with the face: a change of them dresses nothing again).
 	# Where they lie hangs on the dressing alone, so it is worked out once a dressing and kept in it (dressed[2]):
 	# a blink or another face only colors and adds them again
@@ -140,6 +141,8 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 	if MaskSettings.clean(req.mask).is_empty():
 		LowpolyGlasses.add(f, head, raise, req.glasses)              # a full-face mask is worn over them: not drawn
 	LowpolyMask.add(f, head, raise, req.mask)
+	for it: GarmentItem in _helmets(req):
+		LowpolyHelmet.tint_behind(f, bare, it)
 	MirrorCuts.figure(f, faced)                  # the face's cuts mirror too (glasses and masks are made so)
 	_hold(f, req)
 	return f
@@ -739,6 +742,13 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 		LowpolyArmor.press(fit)                           # armor presses the chest under it
 	var raised_hood := func(s: Array) -> bool:
 		return String(s[4]) == "hood" and LowpolyShapes._flag(LowpolyShapes.settings("hood", s[5])["raised"])
+	if hats.size() > 0 and LowpolyHelmet.is_helmet(hats[0][0]):    # a helmet has no room for a hood: it is worn down
+		shapes = shapes.map(func(s: Array) -> Array:
+			if String(s[4]) != "hood":
+				return s
+			var down := s.duplicate()
+			down[5] = (s[5] as Dictionary).merged({"raised": false}, true)
+			return down)
 	var order := shapes.duplicate()
 	order.sort_custom(func(a: Array, b: Array) -> bool:
 		if bool(a[0]) != bool(b[0]):
@@ -747,6 +757,8 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 		var hb: bool = raised_hood.call(b)
 		if ha != hb:
 			return not ha
+		if (String(a[4]) == "armor") != (String(b[4]) == "armor"):    # armor first: a hood stands clear of its panels
+			return String(a[4]) == "armor"
 		if int(a[1]) != int(b[1]):
 			return int(a[1]) < int(b[1])
 		return int(a[2]) < int(b[2]))

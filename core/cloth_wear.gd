@@ -102,9 +102,14 @@ static func ways_of(it: GarmentItem) -> Array:
 static func give(c: CharacterDef, item_id: String, way: String) -> void:
 	for e: Dictionary in c.worn:
 		if e["item"] == item_id:
-			e.erase("open")
-			if not clean(way).is_empty():
-				e["open"] = way
+			put(e, way)
+
+
+## The same of one worn entry.
+static func put(entry: Dictionary, way: String) -> void:
+	entry.erase("open")
+	if not clean(way).is_empty():
+		entry["open"] = way
 
 
 ## The garment's special shapes worn that way, [{"type", "params"}]: its own (not copies: not to be changed) where it is as made.

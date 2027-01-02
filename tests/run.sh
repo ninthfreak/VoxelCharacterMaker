@@ -39,12 +39,16 @@ if [ "$NEEDS_IMPORT" = "1" ]; then
   [ -f "$CACHE" ] && touch "$CACHE"
 fi
 
+# A part that fails does not stop the ones after it: the run fails at the end (until 2027-01 one number in the Python
+# check kept every Godot check from running).
+EARLIER=0
+
 # The low-poly bodies, heads and clothing (lowpoly/) are rebuilt and checked too, where numpy is installed to build
 # them. Without it this step is skipped, not failed. It runs after the import above because its clothing checks
 # ask Godot for the game's starter game file and test poses, which needs the script cache.
 if command -v python3 >/dev/null 2>&1 && python3 -c "import numpy" >/dev/null 2>&1; then
   echo "== checking the low-poly bodies, heads and clothing =="
-  GODOT="$GODOT_BIN" python3 lowpoly/check.py
+  GODOT="$GODOT_BIN" python3 lowpoly/check.py || EARLIER=1
 else
   echo "== low-poly: skipped (python3 with numpy not found) =="
 fi
@@ -52,7 +56,7 @@ fi
 # The bridge Claude Desktop starts (tools/mcp_bridge.py): plain Python, nothing to install.
 if command -v python3 >/dev/null 2>&1; then
   echo "== checking the Claude bridge =="
-  python3 tests/test_mcp_bridge.py
+  python3 tests/test_mcp_bridge.py || EARLIER=1
 fi
 
 echo
@@ -65,6 +69,7 @@ set +e
 "$GODOT_BIN" --headless --path . --script res://tests/run_tests.gd 2>&1 | tee "$LOG"
 STATUS=${PIPESTATUS[0]}
 set -e
+if [ "$EARLIER" != "0" ]; then STATUS=1; fi
 if grep -q "SCRIPT ERROR" "$LOG"; then
   echo >&2
   echo "FAILED: a script error stopped part of the suite; the checks after it did not run." >&2

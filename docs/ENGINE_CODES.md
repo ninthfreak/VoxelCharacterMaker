@@ -10,10 +10,10 @@ the one a vehicle comes with.
 
 ## Copy in from Character Maker
 
-- `core/engine_shape.gd`
-- `core/object_glb.gd`
+- All of `core/` and `runtime/`, as always.
 
-What they need is in the game already, and was the same on 2027-01-01.
+Not only the files named here: the engine builder (`core/engine_shape.gd`, `core/object_glb.gd`) uses others that changed with it, among
+them `core/object_shape.gd`, `core/garment_item.gd` and `runtime/engine_mount.gd`.
 
 ## The code
 

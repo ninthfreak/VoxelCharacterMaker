@@ -195,6 +195,8 @@ static func roll(w: GameFile, archetype_id: String, number: int, given: Dictiona
 			var fits := func(o: Array) -> bool:
 				var value := _value(kind, o[0])
 				return not value.is_empty() and (not kind.has("in") or value["in"] == known.get(kind["in"], ""))
+			while not said.is_empty() and not (said[0].mix[id] as Array).any(fits):
+				said.pop_front()                            # a mix with nothing for them, as cities of other regions, says nothing of them
 			var odds: Array = (said[0].mix[id] if not said.is_empty() else usual).filter(fits)
 			var came: Variant = Archetype._pick(odds, Archetype._rng(number, "person/fact:" + id))
 			if came != null:

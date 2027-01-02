@@ -98,6 +98,22 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	who.put_on("shirt", "rust")
 	t.check(who.definition.worn == [{"item": "shirt", "palette": "rust", "version": "buttons"}], "the game puts one on, and it stays in another palette", str(who.definition.worn))
 	who.free()
+	_in_order(t)
+
+
+## The others by name, whatever order they were made in: a file read back has them so.
+static func _in_order(t: TestReport) -> void:
+	var w := GameFile.create_default()
+	var it := w.item("shirt")
+	it.set_closing("zip")
+	var pockets: Array[String] = []
+	for name in ["worn", "late", "early"]:
+		it.versions[name] = {"closing": "buttons", "pockets": pockets}
+	var back := GameFile.from_json(JSON.parse_string(JSON.stringify(w.to_json(), "\t", true))).item("shirt")
+	t.check_equal(it.version_names(), back.version_names(), "versions are in one order, before a save and after it")
+	it.remove_version(it.version)
+	back.remove_version(back.version)
+	t.check(it.version == "early" and back.version == "early", "and the same one is its first when the first is removed", "%s, %s" % [it.version, back.version])
 
 
 static func run_editor(t: TestReport, ed: CharacterEditor) -> void:
@@ -126,6 +142,20 @@ static func run_editor(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(it.has_version("old") and tab.clothes.version == "old", "renamed")
 	ed.undo()
 	t.check(ed.game_file.item("shirt").has_version("buttons") and tab.clothes.version == "", "undo: its old name, and the first is shown")
+	# Its name typed, and then a click on another garment in the list: the click counts (the name is given as the line is left).
+	d._version_name.grab_focus()
+	d._version_name.edit()
+	d._version_name.text = "snaps"
+	var rows := tab._list._list
+	var at := tab._list._ids.find("tunic")
+	TestEditor._lay_out(tab)
+	rows.force_update_list_size()
+	rows.get_v_scroll_bar().value = rows.get_item_rect(at).position.y - 40.0
+	TestArchetypeEditor._click_at(ed, rows.get_global_transform_with_canvas() * (rows.get_item_rect(at).position + Vector2(80, 5) - Vector2(0, rows.get_v_scroll_bar().value)))
+	t.check(ed.game_file.item("shirt").has_version("snaps") and tab.clothes.item_id == "tunic", "a version renamed, then another garment clicked: named, and that garment is chosen",
+		"%s, %s" % [ed.game_file.item("shirt").version_names(), tab.clothes.item_id])
+	ed.undo()
+	tab.clothes.select("shirt")
 
 	tab.show_section(ClothesWorkspace.WORN_PAGE)
 	ed.current_character().worn = [{"item": "shirt", "palette": "rust"}]

@@ -663,6 +663,8 @@ def dress(body, game_file, worn, skin=SKIN, paint=None, features=(), eyes=None, 
     import hang
     # a raised hood after everything else that lies on the figure, so that it stands clear of a ponytail or a bun too
     # (a lowered one lies on the back under them)
+    if helmets:                                                      # a helmet has no room for a hood: it is worn down
+        shapes = [s[:5] + ({**s[5], "raised": False},) + s[6:] if s[4] == "hood" else s for s in shapes]
     up = lambda s: s[4] == "hood" and bool(specials.settings("hood", s[5])["raised"])
     shaped = len(out)
     hood_up = any(up(s) for s in shapes)
@@ -685,7 +687,8 @@ def dress(body, game_file, worn, skin=SKIN, paint=None, features=(), eyes=None, 
             add(made, back, item_id); notes += more
         if on_top == "spikes" and not hatted: add(hair_parts.spikes(cut, colors["hair"], head, head_dz), "hair", item_id)
         if on_top == "crest" and not hatted: add(hair_parts.crest(colors["hair"], head, head_dz), "hair", item_id)
-    for hangs, _, _, item_id, kind, params, colors in sorted(shapes, key=lambda s: (s[0], up(s)) + s[1:3]):
+    # armor first: a hood, raised or lowered, stands clear of its panels, whichever is worn over which
+    for hangs, _, _, item_id, kind, params, colors in sorted(shapes, key=lambda s: (s[0], up(s), s[4] != "armor") + s[1:3]):
         if not hangs:
             made, more = specials.BUILT[kind](fit, params, colors, name=item_id)
             add(made, kind, item_id)

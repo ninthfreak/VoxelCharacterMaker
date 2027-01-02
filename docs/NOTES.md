@@ -7655,3 +7655,15 @@ SPEC.md 7.6c. `core/lowpoly/lowpoly_armor.gd`, `lowpoly/armor.py`. File version 
 - The press is done once, on the dressed chest, before any shape is measured; straps and panels are then measured from what is left.
 - Weak spots: a symbol on the back of what is under it is hidden by the mesh, and armor has no places for symbols of its own. An arm held across the chest
   can pass into the panel's edge a little.
+
+## A review of two days of work, findings 1 to 20 (2027-01-02)
+
+- **The expected file compared by rounded text** failed check.py on a number that fell on the other side of a rounding. It is compared by
+  how far apart the numbers are now (`same`, a thousandth). And one part of `tests/run.sh` that fails no longer keeps the rest from running.
+- **Joining a block's parts can make more triangles than it saves** (a grate of ten bars: 120 to 620). Over the limit, and under it with its
+  parts apart, it is exported with its parts apart.
+- **Hoods, capes and armor**: armor is built before the other shapes, and a cape counts it among what it hangs over.
+  Weak spot: with a raised hood over plate armor on the heaviest body, the panel's top corner comes through by up to 3 mm.
+- **See-through over see-through** does not work in `LowpolyRig.GLASS_SHADER`, which reads the opaque picture: a lens behind a visor is given
+  both colors instead (`LowpolyHelmet.tint_behind`). Seen past the visor's edge, from below, it still has both.
+- **A mask in a closed helmet** ends at the top of the chin bar: from above, a sliver of chin shows under it.

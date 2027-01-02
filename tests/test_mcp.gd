@@ -611,6 +611,7 @@ static func _archetypes(t: TestReport, ed: CharacterEditor) -> void:
 		"one person rolled with a fact given: who it is, and why, policy by policy", captain.right(900))
 	t.check(_text(_call(ed, "roll_archetype", {"id": "soldier", "facts": {"rank": "king"}})).contains("no rank 'king'")
 		and bool(_call(ed, "look", {"archetype": "soldier", "facts": {"rank": "king"}})["isError"]), "a fact that is none: said")
+	_policy_checks(t, ed)
 	steps_now = ed.history._entries.size()
 
 	# Rolling: people in words, and a count.
@@ -693,6 +694,72 @@ static func _archetypes(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(not bool(deleted["isError"]) and not holds_spear and _text(deleted).contains("policy's kit"),
 		"an item deleted is out of every policy's kit, and the answer says so")
 	TestEditor._fresh(ed)
+
+
+## What is checked of a policy and of the facts, and what is said of one that can never be in force (review, 2027-01).
+static func _policy_checks(t: TestReport, ed: CharacterEditor) -> void:
+	var w := ed.game_file
+	w.policy("captains").palettes.assign(["of a garment since deleted"])
+	var renamed := _call(ed, "set_policy", {"id": "captains", "values": {"name": "Captains of old"}})
+	t.check(not bool(renamed["isError"]) and w.policy("captains").name == "Captains of old", "something in a policy that is gone since does not keep the rest from being changed", _text(renamed))
+	_call(ed, "set_policy", {"id": "captains", "values": {"name": "Captains", "palettes": []}})
+	_call(ed, "set_policy", {"id": "captains", "values": {"target": {"facts": {"rank": ["captain"]}, "when": {"body_type": {"from": 51}}}}})
+	t.check(bool(_call(ed, "set_policy", {"id": "captains", "values": {"people": {"body_type": {"from": 0, "to": 10}}}})["isError"]),
+		"an aspect given that the target it has cannot see: refused")
+	_call(ed, "set_policy", {"id": "captains", "values": {"target": {"facts": {"rank": ["captain"]}}}})
+	var steps := _call(ed, "set_policy", {"id": "captains", "values": {"people": {"scale": [[{"from": -1, "to": 1}, 4]]}}})
+	t.check(bool(steps["isError"]) and _text(steps).contains("give each step its own") and not w.policy("captains").people.has("scale")
+		and not bool(_call(ed, "set_policy", {"id": "captains", "values": {"people": {"scale": [[1, 4]]}}})["isError"]), "a range as one choice of scale, which the tab has no control for: refused", _text(steps))
+	_call(ed, "set_policy", {"id": "captains", "values": {"people": {"scale": null}}})
+	var facts: Array = JSON.parse_string(JSON.stringify(w.facts))
+	facts[-1]["values"][0]["common"] = -5
+	facts[-1]["values"][1]["name"] = ""
+	facts[-1]["values"][1]["rare"] = true
+	var odd := _call(ed, "set_facts", {"facts": facts})
+	t.check(bool(odd["isError"]) and _text(odd).contains("rank private: how common") and _text(odd).contains("rank captain: its name") and _text(odd).contains("not 'rare'")
+		and PersonRoll._value(w.facts[-1], "private")["common"] == 8, "facts with a value that is none: refused, each said", _text(odd))
+
+	# A policy that asks what is held must be above the one that puts it there, and a mix is settled before anything asked about but facts.
+	var held := _call(ed, "set_policy", {"values": {"name": "Banner bearers", "target": {"when": {"right_hand_id": ["spear"]}},
+		"kit": [{"slot": "bearer cloak", "choices": [[[{"item": "cloak"}], 4]]}]}})
+	_call(ed, "set_policy", {"values": {"name": "Spears for all", "kit": [{"slot": "spear in hand", "at": "right_hand", "choices": [[[{"item": "spear"}], 4]]}]}})
+	_call(ed, "set_archetype", {"values": {"name": "Bearer", "links": ["spears_for_all", "banner_bearers"]}})
+	var page := ed.archetypes.who_page
+	var wrong_way := page.problems(w.policy("banner_bearers"))
+	var never: bool = not PersonRoll.roll(w, "bearer", 1)["why"].has("kit:bearer cloak")
+	_call(ed, "set_archetype", {"id": "bearer", "values": {"links": ["banner_bearers", "spears_for_all"]}})
+	t.check(not bool(held["isError"]) and never and wrong_way.size() == 1 and wrong_way[0].contains("in Bearer, nothing below it") and wrong_way[0].contains("right hand")
+		and page.problems(w.policy("banner_bearers")).is_empty() and PersonRoll.roll(w, "bearer", 1)["why"].has("kit:bearer cloak"),
+		"a policy that asks what is held, under the one that puts it there: said that it is never in force; above it, it is, and nothing is said", str(wrong_way))
+	var mix := _call(ed, "set_policy", {"id": "banner_bearers", "values": {"mix": {"rank": [["captain", 4]]}}})
+	t.check(not bool(mix["isError"]) and _text(mix).contains("To put right:") and _text(mix).contains("its mix of rank is not used"), "a mix that is never used: Claude is told", _text(mix).left(300))
+
+	# The Why page, with a policy and an item of the people shown gone since.
+	ed.archetypes.archetype_id = "bearer"
+	ed.archetypes.refresh()
+	ed.archetypes.rebuild()
+	ed.archetypes.chosen = 0
+	w.policies.erase("spears_for_all")
+	ed.archetypes.why_page.show_why()
+	t.check(ed.archetypes.why_page.lines.has("kit:spear in hand") and ed.archetypes.policy_names(["spears_for_all"]) == "spears_for_all" and ed.archetypes.item_name("gone") == "gone",
+		"the Why page of somebody rolled before their policy was deleted: it is called by its id")
+
+	# A portrait of one of its people, as of a job.
+	var job := ed.mcp.tools.call_tool("portrait", {"archetype": "soldier", "number": 3.0, "facts": {"rank": "captain"}})
+	t.check(job.has("picture") and job["picture"]["who"] == {"archetype": "soldier", "number": 3, "facts": {"rank": "captain"}}
+		and bool(_call(ed, "portrait", {"archetype": "soldier", "number": 3.0, "facts": {"rank": "king"}}).get("isError", false)), "portrait: with facts, and one that is none is said", str(job.get("picture", job)))
+	for id in ["banner_bearers", "spears_for_all"]:
+		w.remove_policy(id)
+	w.remove_archetype("bearer")
+	ed.commit("put back")
+	_show_soldiers(ed)
+
+
+static func _show_soldiers(ed: CharacterEditor) -> void:
+	ed.archetypes.archetype_id = "soldier"
+	ed.archetypes.chosen = -1
+	ed.archetypes.refresh()
+	ed.archetypes.rebuild()
 
 
 ## The connection the bridge uses: a line of JSON in, a line out, in order.

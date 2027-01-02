@@ -1193,7 +1193,10 @@ func _portrait(args: Dictionary) -> Dictionary:
 		if number == null or int(number) < 0:
 			wrong.append("number must be a whole number, 0 or more: which of the archetype's people.")
 		else:
-			who = Portrait.who_rolled(kind, int(number))
+			var unknown := archetypes._check_given(args)
+			wrong.append_array(unknown)
+			if unknown.is_empty():
+				who = Portrait.who_rolled(kind, int(number), args.get("facts", {}))
 	else:
 		who = Portrait.who_character(character if not character.is_empty() else editor.character_id)
 	if not who.is_empty():
@@ -1295,6 +1298,7 @@ func paint_portrait(job: Dictionary) -> Image:
 	if who.has("archetype"):
 		page.archetype_id = String(who["archetype"])
 		page.number = int(who["number"])
+		page.facts = (who.get("facts", {}) as Dictionary).duplicate()
 	elif String(who["character"]) != editor.character_id:
 		editor.select_character(String(who["character"]))
 	page.values = values.duplicate()

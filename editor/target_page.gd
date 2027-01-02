@@ -324,4 +324,41 @@ func problems(p: CharacterPolicy) -> Array[String]:
 			later = later or known.find(other) >= known.find(id)
 		if later:
 			out.append("! Order: its mix of %s is not used: that is settled before what the policy asks about." % String(id))
+	for id in workspace.editor.game_file.archetype_ids():
+		for key in p.target["when"]:
+			if HELD.has(key) and not _sees_held(p, id, key):
+				out.append("! Order: in %s, nothing below it in the list puts such a thing in the %s first, so it is never in force there." % [
+					workspace.editor.game_file.archetype(id)["name"], String(HELD[key][1]).replace("_", " ")])
 	return out
+
+
+## Whether a policy that asks what is held can see it, in an archetype. The slots are filled from the bottom of the list up
+## (PersonRoll.roll): one of something asked for must be filled by another policy, before something that this one sets.
+func _sees_held(p: CharacterPolicy, archetype_id: String, key: String) -> bool:
+	var w := workspace.editor.game_file
+	var list: Array[CharacterPolicy] = []
+	for link: Dictionary in w.archetype(archetype_id)["links"]:
+		if not link.has("off") and w.policy(link["policy"]) != null:
+			list.push_front(w.policy(link["policy"]))
+	if not list.has(p):
+		return true                                        # (switched off there: nothing to say)
+	var slots: Array = []                                  # in the order they are filled
+	var held_at := -1                                      # the first that may hold it
+	for other in list:
+		for slot in other.kit:
+			if not slots.has(slot["slot"]):
+				slots.append(slot["slot"])
+	for other in list:
+		for slot in other.kit if other != p else []:
+			if slot["at"] == HELD[key][1] and (slot["choices"] as Array).any(func(choice: Array) -> bool:
+					return (choice[0] as Array).any(func(piece: Dictionary) -> bool: return (p.target["when"][key] as Array).has(piece.get("item", "")))):
+				var at := slots.find(slot["slot"])
+				held_at = at if held_at < 0 else mini(held_at, at)
+	if held_at < 0:
+		return false
+	if p.people.keys().any(func(aspect: String) -> bool: return Catalog.after_kit(aspect)):
+		return true
+	var on_kit: bool = not p.palettes.is_empty() or not p.versions.is_empty() or p.limits.any(func(l: Dictionary) -> bool: return l.has("items"))
+	if p.kit.is_empty() and not on_kit:
+		return true                                        # what it sets is settled long before: said already
+	return (on_kit and held_at < slots.size() - 1) or p.kit.any(func(slot: Dictionary) -> bool: return slots.find(slot["slot"]) > held_at)

@@ -367,6 +367,26 @@ static func in_own_space(made: Array, how: Array, colors: Dictionary) -> Array:
 	return out
 
 
+## Lenses behind a lowered visor, from polygon `from` on: they take its color too. A see-through color is mixed with what is
+## behind it that is not see-through (LowpolyRig.GLASS_SHADER), so of two, one behind the other, only the last would show: each
+## lens is given the two together.
+static func tint_behind(f: LowpolyFigure, from: int, it: GarmentItem) -> void:
+	if clean(it.helmet)["visor"] != "down":
+		return
+	var visor := Color.MAGENTA
+	for p in f.polygons:
+		if p["by"] == it.id and p.has("see_through"):
+			visor = p["color"]
+			break
+	for i in range(from, f.polygons.size()):
+		var p: Dictionary = f.polygons[i]
+		if p.has("see_through"):
+			var own := float(p["see_through"])
+			var both := 1.0 - (1.0 - own) * (1.0 - SEE_THROUGH)
+			p["color"] = Color((p["color"] as Color).lerp(visor, SEE_THROUGH / both), 1.0)
+			p["see_through"] = both
+
+
 ## A helmet's polygons on a dressed figure: as LowpolyHat.on_head.
 static func on_head(f: LowpolyFigure, item: GarmentItem, colors: Dictionary, head: LowpolyLibrary.Head, raise: float) -> Array:
 	var form := form_on(f, raise)

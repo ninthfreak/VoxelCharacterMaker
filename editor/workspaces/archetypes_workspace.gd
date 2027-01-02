@@ -75,8 +75,10 @@ var symbols_note: Label = null
 var limits: LimitsPage = null
 var facts_page: FactsPage = null
 var why_page: WhyPage = null
-var as_picks := {}                   ## fact -> its picker in the bar
-var _as: HBoxContainer = null
+var as_picks: Dictionary:            ## fact -> its picker in the bar
+	get:
+		return _as.picks
+var _as: FactPicks = null
 var _pick: OptionButton = null
 var _tree: Tree = null
 var _name: LineEdit = null
@@ -141,7 +143,11 @@ func _build() -> void:
 	_keep.text = "Keep as a character"
 	_keep.pressed.connect(_keep_chosen)
 	_bar_group("People", [_size, _back, _shown, _roll, _keep])
-	_as = HBoxContainer.new()
+	_as = FactPicks.new()
+	_as.chosen.connect(func(now: Dictionary) -> void:
+		given = now
+		_fill_as()
+		rebuild())
 	_bar_group("As", [_as])
 	view.person_clicked.connect(func(index: int) -> void:
 		chosen = index
@@ -407,7 +413,16 @@ func linked() -> Array[CharacterPolicy]:
 
 
 func policy_names(ids: Array) -> String:
-	return ", ".join(PackedStringArray(ids.map(func(id: String) -> String: return editor.game_file.policy(id).name)))
+	return ", ".join(PackedStringArray(ids.map(policy_name)))
+
+
+## A policy's or an item's name; its id if it is gone (the people shown may have been rolled before that).
+func policy_name(id: String) -> String:
+	return editor.game_file.policy(id).name if editor.game_file.policy(id) != null else id
+
+
+func item_name(id: String) -> String:
+	return editor.game_file.item(id).name if editor.game_file.item(id) != null else id
 
 
 ## Whom a policy is for, in a few words.
@@ -458,7 +473,7 @@ func chosen_roll() -> Dictionary:
 func thing_words(thing: String) -> String:
 	var garment := ClothWear.item_of(thing)
 	if not garment.is_empty():
-		return editor.game_file.item(garment).name if editor.game_file.item(garment) != null else garment
+		return item_name(garment)
 	if thing.begins_with("fact:"):
 		for kind in editor.game_file.facts:
 			if kind["id"] == thing.trim_prefix("fact:"):
@@ -470,7 +485,7 @@ func came_words(thing: String, came: Variant, why: Dictionary = {}) -> String:
 	if why.has("on") and came != null:
 		if (why["on"] as Array).is_empty():
 			return "%s, but nothing they wear has a place for it" % choice_words(thing, came)
-		return "%s, on the %s" % [choice_words(thing, came), ", ".join(PackedStringArray(why["on"].map(func(id: String) -> String: return editor.game_file.item(id).name)))]
+		return "%s, on the %s" % [choice_words(thing, came), ", ".join(PackedStringArray(why["on"].map(item_name)))]
 	if came == null:
 		return "none" if thing.begins_with("fact:") else "as a new character has"
 	if thing.begins_with("fact:"):
@@ -481,12 +496,12 @@ func came_words(thing: String, came: Variant, why: Dictionary = {}) -> String:
 	for piece in came:
 		var in_it: String = " in %s" % piece["palette"] if not String(piece["palette"]).is_empty() else ""
 		if not String(piece["palette_by"]).is_empty():
-			in_it += " (%s)" % editor.game_file.policy(piece["palette_by"]).name
+			in_it += " (%s)" % policy_name(piece["palette_by"])
 		if piece.has("version"):
 			in_it += ", %s" % piece["version"]
 			if not String(piece["version_by"]).is_empty():
-				in_it += " (%s)" % editor.game_file.policy(piece["version_by"]).name
-		said.append(editor.game_file.item(piece["item"]).name + in_it)
+				in_it += " (%s)" % policy_name(piece["version_by"])
+		said.append(item_name(piece["item"]) + in_it)
 	return ", ".join(said) if not said.is_empty() else "nothing"
 
 
@@ -550,6 +565,8 @@ func options(aspect: String, spec: Array) -> Array:
 
 ## A choice that is not one of the stock ones, as a chip.
 func _other_option(aspect: String, value: Variant) -> Dictionary:
+	if value is Dictionary and Catalog.is_number(aspect):        # a range, written by hand
+		return {"value": value, "label": "%s to %s" % [value.get("from", ""), value.get("to", "")]}
 	if value is Dictionary:
 		var says: Callable = Catalog.entry(aspect).get("describe", func(v: Dictionary, _own: Dictionary) -> String: return FacialHairSettings.describe(v))
 		var words: String = says.call(value, _styles())
@@ -1208,48 +1225,9 @@ static func _color_line(item: TreeItem, on: bool) -> void:
 
 ## The bar's "As": a picker for each kind of fact, for what the game would know of the people shown.
 func _fill_as() -> void:
-	var ids := editor.game_file.facts.map(func(kind: Dictionary) -> String: return kind["id"])
-	if as_picks.keys() != ids:                           # the kinds themselves changed: a picker for each
-		for child in _as.get_children():
-			_as.remove_child(child)
-			child.queue_free()
-		as_picks.clear()
-		for id in ids:
-			var made := OptionButton.new()
-			made.item_selected.connect(func(index: int) -> void: show_as(id, String(made.get_item_metadata(index))))
-			_as.add_child(made)
-			as_picks[id] = made
-	for kind in editor.game_file.facts:
-		var id: String = kind["id"]
-		if given.has(id) and not PersonRoll.values_of(editor.game_file.facts, id).has(given[id]):
-			given.erase(id)
-		var pick: OptionButton = as_picks[id]
-		pick.clear()
-		pick.add_item("Any %s" % String(kind["name"]).to_lower())
-		pick.set_item_metadata(0, "")
-		for value in kind["values"]:
-			pick.add_item(value["name"])
-			pick.set_item_metadata(pick.item_count - 1, value["id"])
-		select_value(pick, given.get(id, ""))
-		pick.disabled = (kind["values"] as Array).is_empty()
-		pick.tooltip_text = "There are none yet: make them on the Facts page." if pick.disabled \
-			else "Show people the game says this of. Any: as common as each is."
+	given = _as.fill(editor.game_file.facts, given)
 
 
 ## Show people of a fact ("" for any). What it is in goes with it; what was chosen in another no longer fits.
 func show_as(kind_id: String, value: String) -> void:
-	var kinds: Array = editor.game_file.facts
-	if value.is_empty():
-		given.erase(kind_id)
-	else:
-		given[kind_id] = value
-	for kind in kinds:
-		if not kind.has("in") or not given.has(kind["id"]):
-			continue
-		var home: String = PersonRoll._value(kind, given[kind["id"]])["in"]
-		if kind["id"] == kind_id and not value.is_empty():
-			given[kind["in"]] = home
-		elif given.get(kind["in"], "") != home:
-			given.erase(kind["id"])
-	_fill_as()
-	rebuild()
+	_as.choose(kind_id, value)
