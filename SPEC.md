@@ -1755,6 +1755,8 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   seat on its edge, or one on each side, and a spot to lie on for each who sleeps in it ("Sleeper", or "Left sleeper" and "Right sleeper"). Someone sitting on a lower bunk has their head close against the one above.
 - **What carries power** (owner, 2027-01; `tools/belts/make_game.gd`, `examples/Belts.chargame`; not in a new game): a small and a big belt wheel,
   a generator 2 blocks deep, and three **driveshafts** of one block: plain, on a bearing, and through a wall (a housing that fills the block).
+  The bearing's support is 50 cm thick (owner, 2027-01: as if two of the first ones stood side by side), and its flange's corners are clipped to
+  stand within an octagonal block.
   Every shaft runs across, 12 units up, 6 thick and ten-sided (owner: "driveshafts will be decagons"), to both sides of its block; a driveshaft has
   half a coupling 12 across at each end, which hides the step to an engine's thicker shaft.
   - **A line of driveshafts** has as few couplings as it can (owner, 2027-01: "they would use longer driveshafts and fewer couplings when possible";

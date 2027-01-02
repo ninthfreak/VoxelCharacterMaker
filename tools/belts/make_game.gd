@@ -87,18 +87,23 @@ static func driveshaft() -> GarmentItem:
 	return it
 
 
-## The same on a pillow block: a round housing on a foot that widens down to a base bolted to the floor, clear of the couplings' bolts.
+## The same on a pillow block as thick as two side by side (owner, 2027-01: "more substantial"): a round housing on a foot that widens down to
+## a flange bolted to the floor, clear of the couplings' bolts. The flange's corners are clipped, so that it stands within an octagonal
+## block, a whole block from flat to flat.
 static func on_bearing() -> GarmentItem:
 	var it := _driveshaft("driveshaft_bearing", "Driveshaft, bearing")
-	it.parts.append(StarterWorks._bar("stand", "cylinder", [-3.0, 0.0, UP], [3.0, 0.0, UP], 10.0, 10))
-	var foot := ObjectShape._part("outline", "stand", [0.0, 0.0, 6.0], [14.0, 4.4, 10.0], [0.0, 0.0, 90.0])
+	it.parts.append(StarterWorks._bar("stand", "cylinder", [-6.0, 0.0, UP], [6.0, 0.0, UP], 10.0, 10))
+	var foot := ObjectShape._part("outline", "stand", [0.0, 0.0, 6.0], [14.0, 8.8, 10.0], [0.0, 0.0, 90.0])
 	foot["points"] = [[0, 0], [16, 0], [13, 16], [3, 16]]
 	it.parts.append(foot)
-	it.parts.append(ObjectShape._box("stand", [-4.0, 4.0], [-10.0, 10.0], [0.0, 1.6]))
+	var flange := ObjectShape._part("outline", "stand", [0.0, 0.0, 0.8], [16.0, 1.6, 20.0], [90.0, 0.0, 0.0])
+	flange["points"] = [[2, 0], [14, 0], [16, 2], [16, 14], [14, 16], [2, 16], [0, 14], [0, 2]]
+	it.parts.append(flange)
 	for side: float in [-1.0, 1.0]:
-		it.parts.append(StarterWorks._bar("marks", "cylinder", [0.0, side * 8.4, 1.5], [0.0, side * 8.4, 2.5], 2.0, 6))
-		it.parts.append(StarterWorks._bar("marks", "cylinder", [side * 2.9, 0.0, UP], [side * 3.4, 0.0, UP], 7.4, 10))      # the seal the shaft goes in by
-	it.parts.append(StarterWorks._bar("marks", "cylinder", [0.0, 0.0, 16.8], [0.0, 0.0, 18.2], 1.4, 6))                      # where it is greased
+		for end: float in [-4.0, 4.0]:
+			it.parts.append(StarterWorks._bar("marks", "cylinder", [end, side * 8.4, 1.5], [end, side * 8.4, 2.5], 2.0, 6))
+		it.parts.append(StarterWorks._bar("marks", "cylinder", [side * 5.9, 0.0, UP], [side * 6.4, 0.0, UP], 7.4, 10))      # the seal the shaft goes in by
+		it.parts.append(StarterWorks._bar("marks", "cylinder", [side * 3.0, 0.0, 16.8], [side * 3.0, 0.0, 18.2], 1.4, 6))    # where it is greased
 	return it
 
 

@@ -1245,6 +1245,19 @@ static func _shaft_runs(t: TestReport) -> void:
 
 
 static func _run_power(t: TestReport) -> void:
+	var support := GameFile.load_from("res://examples/Belts.chargame").item("driveshaft_bearing")
+	var beyond: Array = []
+	var low := 0
+	for p: Dictionary in support.parts:
+		if p.get("role", "") == "stand":
+			for face: PackedFloat64Array in HeldItemShape.part_polygons(p):
+				for k in face.size() / 3:
+					var c := Vec64.at(face, k)
+					if c[2] < 2.0:
+						low += 1
+						if absf(c[0]) + absf(c[1]) > 12.0 * sqrt(2.0) or maxf(absf(c[0]), absf(c[1])) > 12.0:
+							beyond.append(c)
+	t.check(low >= 16 and beyond.is_empty(), "the bearing support's flange stands within an octagonal block a whole block across", str(beyond))
 	var game := GameFile.load_from("res://examples/Belts.chargame")
 	var wrong: Array[String] = []
 	for id: String in ["belt_wheel_small", "belt_wheel_big", "belt_generator", "driveshaft", "driveshaft_bearing", "driveshaft_wall"]:
