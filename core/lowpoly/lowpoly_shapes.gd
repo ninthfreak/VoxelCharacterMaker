@@ -16,10 +16,11 @@ extends RefCounted
 ##            ordinary garment would (coverage()).
 ##   cape     hanging cloth, fixed along the shoulder line at the back.
 ##   armor    a stiff panel on the chest, on shoulder straps: LowpolyArmor.
+##   pouches  on a belt, toward the front and the back: LowpolyPouches.
 ##
 ## Full precision throughout (Vec64), as for the face and the cloth.
 
-const BUILT: Array[String] = ["skirt", "cape", "straps", "hood", "ponytail", "bun", "horns", "pauldrons", "armor"]
+const BUILT: Array[String] = ["skirt", "cape", "straps", "hood", "ponytail", "bun", "horns", "pauldrons", "armor", "pouches"]
 const HANGS: Array[String] = ["skirt", "cape"]       ## placed after everything else worn; by layer, then draw order, among themselves
 
 const SKIRT_LENGTH := {"to_seat": "upper_thigh", "to_knee": "knee", "to_shin": "shin", "to_ankle": "ankle"}   ## the band whose floor the hem reaches

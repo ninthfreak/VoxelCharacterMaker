@@ -153,6 +153,9 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("female_heavy", "round", [("trousers", "default"), ("shirt", "default"), ("test_armor", "default")], SHORT),
            ("male_slim", "boxy", [("trousers", "default"), ("shirt", "default"), ("suit_jacket", "charcoal"), ("test_armor_full", "default")], SHORT),
            ("mix_30_85", "round", [("trousers", "default"), ("shirt", "default"), ("test_belt", "default"), ("test_armor_plate", "default"), ("cloak", "default")], SHORT),
+           # pouches on a belt: over a shirt, and over a jacket
+           ("female_heavy", "round", [("trousers", "default"), ("shirt", "default"), ("test_belt", "default"), ("test_pouches", "default")], SHORT),
+           ("male_slim", "boxy", [("trousers", "default"), ("shirt", "default"), ("suit_jacket", "charcoal"), ("test_pouches_back", "default")], SHORT),
            # long hair over a cape, on a short body
            ("female_short", "round", [("test_front_two", "default"), ("test_cape_narrow", "default")], "Long, parted", "brown"),
            # two hanging items: a cape over a skirt; two skirts at once (each over the one before), with straps
@@ -303,6 +306,10 @@ def test_items(game_file):
         return dict(name="test: armor", category="top", layer="armor", draw_order=40, edge_style="hard", mirror=True, roles=["plate", "back", "strap"],
                     palettes={"default": {"plate": "cool gray 2", "back": "warm gray 1", "strap": "brown 2"}}, coverage={},
                     specials=[dict(type="armor", params=params)])
+    def pouched(**params):
+        return dict(name="test: pouches", category="belt", layer="over", draw_order=52, edge_style="hard", mirror=True, roles=["pouch", "flap", "handle", "metal"],
+                    palettes={"default": {"pouch": "olive 1", "flap": "warm gray 1", "handle": "flame 5", "metal": "cool gray 3"}}, coverage={},
+                    specials=[dict(type="pouches", params=params)])
     return {
         "test_skirt_two": like("skirt", "skirt", panels="two", opening="none", length="to_knee", flare=3, slant=3, side="right",
                                waistband=False, hem_trim=False),
@@ -327,6 +334,8 @@ def test_items(game_file):
         "test_armor": armored(length="to_belly", thick=2, back="mesh"),
         "test_armor_full": armored(length="to_waist", thick=3, back="panel"),
         "test_armor_plate": armored(length="to_chest", thick=1, back="straps"),
+        "test_pouches": pouched(where="both", size=2, holds="tools"),
+        "test_pouches_back": pouched(where="back", size=3, holds="nothing"),
         # layers (GarmentItem.LAYERS): plain garments of regions, each in its own layer and color
         "test_under": plain("under", "top", "cool gray 4", 2, TORSO + ARMS + ("hips",)),
         "test_jumper": plain("clothes", "top", "olive 2", 2, TORSO + ARMS),

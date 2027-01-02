@@ -226,6 +226,8 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   twin (`LowpolyHelmet`, `lowpoly/helmet.py`). Hair is pressed flat under it and ears it covers are left out. Its versions are other shapes of it, and its visor up or down is the wearer's ("open": "visor_up"). Never an ear plate or shell built of parts.
 - **Body armor** (owner, 2027-01; SPEC.md section 7.6c): a special shape, `armor`: a stiff panel on shoulder straps, over the uniform, with a Python twin (`LowpolyArmor`,
   `lowpoly/armor.py`). Its item is one solid color. It presses the chest under it by one rule for every body, which asks nothing about the body type.
+- **Pouches** (owner, 2027-01; SPEC.md section 7.6d): a special shape for a belt, `pouches`, toward the front and the back, clear of the arms, with a Python twin
+  (`LowpolyPouches`, `lowpoly/pouches.py`). Never a held item hung at a hip, which is under the arm.
 - **Zips, buttons and pockets** (owner, 2027-01; SPEC.md section 7.7c): on the garment, never on who wears it (`core/cloth_details.gd`, `ClothDetails`), colored by its roles "closing" and
   "pocket". Paint, as symbols are: drawn by the shader (`LowpolyRig`, `DETAILS`), one rule for every body, no Python twin.
 - **Versions of a garment** (owner, 2027-01; SPEC.md section 7.7d): one item made more than one way, its front and pockets only (`GarmentItem.versions`; a helmet's, its five values); another shape is

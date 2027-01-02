@@ -1357,6 +1357,17 @@ other clothing": an item for it is one solid color, drawn flat (Hard), in the la
 - **It presses the chest under it** (owner: "body armor will suppress breast shape a bit"): half of what stands out past the line of the ribs, under
   whatever is worn, is pushed in (`KEEP`). One rule, which asks nothing about the body type: a flat chest hardly changes.
 
+### 7.6d Pouches (owner, 2027-01)
+A special shape, "Pouches" (type `pouches`), for a belt: a tool belt, a duty belt, webbing (`core/lowpoly/lowpoly_pouches.gd`, `LowpolyPouches`; twin
+`lowpoly/pouches.py`; game file version 77). Not the hip carry spot, which is under the arm, leans what hangs there back, and is for a lamp or a pistol.
+
+- **Where**: a pair toward the front, a pair toward the back, or both; always clear of the arms. **Size** 1 to 3: 8, 12 and 15 cm across. **Holds** nothing
+  (closed, with a flap and a stud) or tools: a hammer on the wearer's left and two screwdrivers on the right, in the front pair (the back, if there is
+  no front); the other pair stays closed. Color roles: pouch, flap, handle, metal.
+- **One rule for every body**: a pouch lies flat against a plane that touches the belt and leans out with the hips. It rides the pelvis and never bends.
+  Sitting, the lap comes up over the lower part of a front pouch.
+- Cloth that hangs (a long coat's skirt, an apron) does not know of them.
+
 ### 7.7 A suit (owner, 2026-12)
 
 The owner: "we'll also need more advanced clothing capabilities, to be able to build a conventional suit. Can this be

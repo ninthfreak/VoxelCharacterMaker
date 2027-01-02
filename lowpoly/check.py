@@ -216,6 +216,39 @@ def armor_on(sex, build, w):
     return notes, bool(whole), most[0], most[1]
 
 
+def pouches_on(sex, build, w):
+    """Pouches on one body's belt, over a shirt and over a jacket: (notes, are they whole, how far what is worn under them comes
+    into one standing, and how far an arm does standing and in the game's walk and run)."""
+    b = lb.build(sex, build); notes = []; whole = True; most = [0.0, 0.0]
+    clips = game.tables()["animations"]
+    poses = [{}] + [ps.from_game(ps.sample(clips[n], k / 8 * clips[n]["length"])) for n in ("walk", "run") if n in clips for k in range(8)]
+    for jacket in (False, True):
+        for item in ("pouches_1", "pouches_2", "pouches_3"):
+            worn = [("trousers", "default"), ("shirt", "default")] + ([("suit_jacket", "charcoal")] if jacket else []) + [("pouch_belt", "default"), (item, "default")]
+            look = ld.dress(b, w, worn); notes += look.notes
+            mine = [q for q in look.polys if q["piece"] == "shape:pouches"]
+            whole &= bool(mine) and len(mine) % 6 == 0 and all(s_ == {"pelvis": 1.0} for q in mine for s_ in q["shares"])
+            bags = [q for q in mine if tuple(q["rgb"]) == tuple(w.colors["olive 1"])]
+            corners = {tuple(np.round(p, 4) + 0.0) for q in bags for p in q["pts"]}
+            whole &= all(any(np.allclose((2 * lb.CX - x, y, z), c, atol=2e-4) for c in corners) for x, y, z in corners)
+            for at, pose in enumerate(poses):
+                bent = [(q, p) for q, p in ps.laid(b, look, pose)[0]]
+                shape = [(q, p) for q, p in bent if q["piece"] == "shape:pouches"]
+                others = {"arm": [], "under": []}
+                for q, p in bent:
+                    kind = "arm" if any(k in q["part"] for k in ("arm", "hand")) else "under" if q["piece"] == "skin" and not q["hidden"] and at == 0 else None
+                    if kind: others[kind] += list(p) + [p.mean(axis=0)] + [0.5 * (p[i - 1] + p[i]) for i in range(len(p))]
+                for k in range(0, len(shape), 6):                    # a box is six faces: a point is as deep in it as its nearest face
+                    if tuple(shape[k][0]["rgb"]) != tuple(w.colors["olive 1"]): continue
+                    faces = [p for _, p in shape[k:k + 6]]; mid = np.mean(np.concatenate(faces), axis=0); planes = []
+                    for p in faces:
+                        n = hang.unit(vec.cross(p[1] - p[0], p[2] - p[0])); whole &= bool((p[0] - mid) @ n > 0); planes.append((n, p[0]))
+                    for j, kind in enumerate(("under", "arm")):
+                        if others[kind]:
+                            P = np.array(others[kind]); most[j] = max(most[j], float(np.min([(c - P) @ n for n, c in planes], axis=0).max()))
+    return notes, bool(whole), most[0], most[1]
+
+
 def worst_of(body_id):
     """A body from the files: (twisted polygons, its shortest edge, the furthest a four-cornered polygon's corner is from the other three's plane)."""
     b = expected.figure_from_files(body_id, "round"); bow = 0; short = 1e9; bent = 0.0
@@ -1289,6 +1322,24 @@ else:
     still, moving = max(r[2] for r in rows), max(r[3] for r in rows)
     expect(still <= 0.0, f"standing, nothing worn under it comes through a panel (most: {still:.2f})")
     expect(moving < 0.25, f"nor by more than 1 cm in the game's test poses (most: {moving:.2f} units)")
+
+    # ---- pouches on a belt (pouches.py; owner, 2027-01)
+    print("== pouches ==")
+    import pouches as po
+    PARTS = {"pouch": "olive 1", "flap": "warm gray 1", "handle": "flame 5", "metal": "cool gray 3"}
+    w.items["pouch_belt"] = dict(name="belt", category="belt", layer="over", draw_order=50, edge_style="hard", mirror=True, roles=["leather"], palettes={"default": {"leather": "brown 2"}},
+                                 coverage={f"waist.L.{f}": dict(role="leather", bulk=3) for f in "FB"})
+    for size, where, holds in ((1, "both", "nothing"), (2, "both", "tools"), (3, "back", "tools")):
+        w.items[f"pouches_{size}"] = dict(name="pouches", category="belt", layer="over", draw_order=52, edge_style="hard", mirror=True, roles=list(PARTS),
+                                          palettes={"default": PARTS}, coverage={}, specials=[dict(type="pouches", params=dict(size=size, where=where, holds=holds))])
+    with multiprocessing.Pool(4) as pool:
+        rows = pool.starmap(pouches_on, [(sex, build, w) for sex, build in lb.BODIES])
+    notes = sorted({n for r in rows for n in r[0]})
+    expect(not notes and all(r[1] for r in rows), f"pouches on {len(rows)} bodies, {len(rows) * 6} ways: built of closed boxes, the same on both sides, riding the pelvis"
+           + (f" | NOTES: {notes}" if notes else ""))
+    under, arms = max(r[2] for r in rows), max(r[3] for r in rows)
+    expect(under <= 0.0, f"standing, nothing worn under one comes into it (most: {under:.2f})")
+    expect(arms < 0.25, f"no arm goes more than 1 cm into one, standing, walking or running (most: {arms:.2f} units)")
 
     # ---- what is worn on the head beside the ear: a cap that leaves the nape bare ends square at the side seam and at
     # 31, at any thickness, in the planes the ear's front is made from (heads.ear_planes, 1 mm out of the cap's edge).

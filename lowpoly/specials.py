@@ -12,6 +12,7 @@ body and stands clear of whatever is worn under it.
            where the cloth is cut open, how much it flares.
   cape     hanging cloth, fixed along the shoulder line at the back.
   armor    a stiff panel on the chest, on shoulder straps (armor.py).
+  pouches  on a belt, toward the front and the back (pouches.py).
 """
 import numpy as np
 import vec
@@ -31,6 +32,7 @@ DEFAULTS = {
     "horns": {"length": 2, "curve": 1, "spread": 1, "thickness": 2},
     "pauldrons": {"size": 2, "drop": 1},
     "armor": {"length": "to_belly", "thick": 2, "back": "mesh"},
+    "pouches": {"where": "both", "size": 2, "holds": "nothing"},
 }
 BUN_POSITIONS = ("top", "back", "nape")
 SKIRT_LENGTH = {"to_seat": "upper_thigh", "to_knee": "knee", "to_shin": "shin", "to_ankle": "ankle"}   # the band whose floor the hem reaches
@@ -455,6 +457,11 @@ def armor(fit, params, colors, name="armor"):
     return ar.armor(fit, params, colors, name)
 
 
+def pouches(fit, params, colors, name="pouches"):
+    import pouches as po
+    return po.pouches(fit, params, colors, name)
+
+
 def _shape_type(kind):
     def build(fit, params, colors, name=kind):
         import drawn
@@ -462,6 +469,6 @@ def _shape_type(kind):
     return build
 
 
-BUILT = {"skirt": skirt, "cape": cape, "straps": straps, "hood": hood, "armor": armor}
+BUILT = {"skirt": skirt, "cape": cape, "straps": straps, "hood": hood, "armor": armor, "pouches": pouches}
 BUILT.update({kind: _shape_type(kind) for kind in ("beard", "ponytail", "bun", "horns", "pauldrons")})
 HANGS = ("skirt", "cape")                # placed after everything else that is worn, in draw order among themselves

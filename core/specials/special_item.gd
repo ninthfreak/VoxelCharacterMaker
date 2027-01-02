@@ -47,7 +47,7 @@ const ANCHORS := {
 
 ## The types an item can be given. The old drawn shape is not among them: it is only read from old files.
 static func types() -> Array[String]:
-	return ["skirt", "cape", "hood", "straps", "ponytail", "bun", "horns", "pauldrons", "armor", "front", "collar", "tie"]
+	return ["skirt", "cape", "hood", "straps", "ponytail", "bun", "horns", "pauldrons", "armor", "pouches", "front", "collar", "tie"]
 
 
 ## The shapes of their own.
@@ -77,6 +77,7 @@ static func roles_of(type: String) -> Dictionary:
 		"horns": return {"horn": "cool gray 4"}
 		"pauldrons": return {"plate": "cool gray 2"}
 		"armor": return {"plate": "cool gray 2", "back": "warm gray 1", "strap": "warm gray 1"}
+		"pouches": return {"pouch": SAME_AS_ITEM, "flap": "warm gray 1", "handle": "warm gray 5", "metal": "cool gray 3"}
 		"front": return {"lapel": SAME_AS_ITEM}
 		"collar": return {"collar": SAME_AS_ITEM}
 		"tie": return {"tie": "red 3"}
@@ -91,7 +92,7 @@ static func hangs_clear(type: String) -> bool:
 
 ## Whether the low-poly figure builds this type yet.
 static func is_built(type: String) -> bool:
-	return type in ["skirt", "cape", "straps", "hood", "armor", "front", "collar", "tie"] or type in OWN_SHAPES
+	return type in ["skirt", "cape", "straps", "hood", "armor", "pouches", "front", "collar", "tie"] or type in OWN_SHAPES
 
 
 static func display_name(type: String) -> String:
@@ -107,6 +108,7 @@ static func display_name(type: String) -> String:
 		"horns": return "Horns"
 		"pauldrons": return "Pauldrons"
 		"armor": return "Body armor"
+		"pouches": return "Pouches"
 		"front": return "Open front"
 		"collar": return "Shirt collar"
 		"tie": return "Tie"
@@ -127,6 +129,7 @@ static func anchor_description(type: String, params: Dictionary = {}) -> String:
 		"shape": return "Not drawn on this figure."
 		"straps": return "Over both shoulders, front to back."
 		"armor": return "A stiff panel on the chest, on shoulder straps, its sides open."
+		"pouches": return "On the belt, toward the front and the back, clear of the arms."
 		"front": return "A V from the neck, lapels, and the fronts parted below the button."
 		"collar": return "Round the neck, over the shirt."
 		"tie": return "Down the front of the shirt, under a waistcoat or jacket."
@@ -218,6 +221,13 @@ static func param_spec(type: String) -> Array:
 			{"name": "thick", "label": "Thickness", "type": "int", "default": 2, "min": 1, "max": 3},
 			{"name": "back", "label": "Back", "type": "enum", "default": "mesh", "options": ["mesh", "panel", "straps"],
 				"hint": "Mesh: thin and close. Panel: like the front. Straps: nothing but the straps"},
+		]
+		"pouches": return [
+			{"name": "where", "label": "Where", "type": "enum", "default": "both", "options": ["front", "back", "both"],
+				"hint": "A pair toward the front, a pair toward the back, or both"},
+			{"name": "size", "label": "Size", "type": "int", "default": 2, "min": 1, "max": 3},
+			{"name": "holds", "label": "Holds", "type": "enum", "default": "nothing", "options": ["nothing", "tools"],
+				"hint": "Tools: a hammer and screwdrivers stand in the front pair. Nothing: closed, with a flap"},
 		]
 		"front": return [
 			{"name": "depth", "label": "V down to", "type": "enum", "default": "to_belly", "options": DEPTHS,

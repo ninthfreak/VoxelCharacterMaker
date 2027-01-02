@@ -806,6 +806,7 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 		match kind:
 			"straps": made = LowpolyShapes.straps(fit, params, colors, item_id)
 			"armor": made = LowpolyArmor.armor(fit, params, colors, item_id)
+			"pouches": made = LowpolyPouches.pouches(fit, params, colors, item_id)
 			"skirt": made = LowpolyShapes.skirt(fit, params, colors, item_id)
 			"cape": made = LowpolyShapes.cape(fit, params, colors, item_id)
 			"hood": made = LowpolyHood.hood(fit, params, colors, item_id)
