@@ -1344,6 +1344,10 @@ twin `lowpoly/helmet.py`; game file version 71). Made on the Items tab's Fit pag
   a policy's `"open.<its id>"`, and `GameCharacter.wear_open` in the game. Left out, as the version is made. No new shape: no Python twin.
 - Parts can be added, as a badge: made on a shell of one size (`MADE`) and stretched with it.
 - **A raised hood is worn down with a helmet**: there is no room for it under the shell, nor for the shell under it. The hood's own setting is kept.
+- **Glasses and masks are cut where the shell covers them** (owner, 2027-01: "Build the helmet fix for glasses and masks"; `LowpolyHelmet.tuck`, twin
+  `helmet.py` `tuck`), as ears are left out: what shows in the face opening stays, and what hangs below the shell's edge. Behind a chin bar a gas mask's
+  can is left out. Behind a lowered visor they are squeezed back until they are clear of it. The helmet is no bigger for them. A painted mask keeps its
+  picture where it was.
 - **Lenses behind a lowered visor take its color too** (`LowpolyHelmet.tint_behind`).
 
 ### 7.6c Body armor (owner, 2027-01-01)

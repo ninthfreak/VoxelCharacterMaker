@@ -44,6 +44,8 @@ HIGH = 8.9                      # the dome's height over BASE, inside
 DOME = (72.0, 52.0, 33.0)       # the dome's rings over the brow line, degrees from level (top first)
 MADE = (8.9, 8.2, 9.35)         # the shell parts are made on: half its width, half its depth, and its dome's height over BASE
 VISOR_OFF = 0.35                # the visor stands this far off the shell
+RIMS = 1.1                      # over a chin bar, what is worn on the face stands out past the shell's front this far at most: a gas
+                                # mask's rims do, and its can is cut off
 PRESSED = 0.05                  # what is worn on the face stays this far inside a lowered visor
 VISOR_PAST = 9.0                # and reaches this many degrees past the opening
 VISOR_LOW = 29.2                # its lower edge, where there is no chin bar
@@ -236,23 +238,14 @@ def _cut(pts, n, d):
 def tuck(pieces, item, F, raise_=0.0):
     """What is worn on the face (glasses, a mask) with the helmet over it: [(corners, role)], cut off where the shell covers
     it, as ears are left out. What shows in the face opening stays, and what hangs below the shell's edge. Behind a chin bar
-    nothing stands out past the shell either (a gas mask's can), and behind a lowered visor it is pressed back clear of it."""
+    nothing stands out past the shell either (a gas mask's can), and behind a lowered visor it is squeezed back clear of it."""
     p = settings(item); outer = F.grown(THICK); top = BROW + BROW_STEP * p["opening"]; half = HALF + HALF_STEP * p["opening"]
     t = 0.8 * outer.angle(half); c = outer.reach(t) * np.sin(t)      # the opening's upper corner is cut from here
     closed = p["sides"] == 3; side = SIDES[p["sides"]] + raise_; back = BACK[p["back"]] + raise_; top += raise_
     X, Y, Z = np.eye(3)
     window = [(X, CX + half), (-X, half - CX), (Z, top)] \
         + [(np.array([s * CORNER, 0.0, half - c]), s * CORNER * CX + CORNER * c + (half - c) * top) for s in (1.0, -1.0)]
-    if closed: window += [(-Z, -(BAR - BAR_STEP * p["opening"] + raise_)), (-Y, outer.f - MID)]
-    G = outer.grown(VISOR_OFF - PRESSED)
-
-    def press(v):
-        """Back to just inside the visor, if the corner is in front of it."""
-        z = v[2] - raise_
-        if p["visor"] != "down" or not VISOR_LOW <= z <= BROW + BROW_STEP * p["opening"]: return v
-        left = 1.0 - (abs(v[0] - CX) / G.w) ** POWER - (max(0.0, z - BASE) / G.h) ** POWER
-        return v if left <= 0.0 else np.array([v[0], max(v[1], MID - G.f * left ** (1.0 / POWER)), v[2]])
-
+    if closed: window += [(-Z, -(BAR - BAR_STEP * p["opening"] + raise_)), (-Y, outer.f + RIMS - MID)]
     kept = []
     for pts, role in pieces:
         pts = [np.asarray(v, float) for v in pts]
@@ -267,8 +260,28 @@ def tuck(pieces, item, F, raise_=0.0):
         for q in parts:
             q = [q[i] for i in range(len(q)) if np.linalg.norm(q[i] - q[i - 1]) > 1e-6]
             if len(q) >= 3 and np.linalg.norm(sum(vec.cross(q[i] - q[0], q[i + 1] - q[0]) for i in range(1, len(q) - 1))) > 1e-9:
-                kept.append((np.array([press(v) if v[1] < MID else v for v in q]), role))
-    return kept
+                kept.append((np.array(q), role))
+    return _squeeze(kept, F, outer.grown(VISOR_OFF - PRESSED), top, raise_) if p["visor"] == "down" else kept
+
+
+def _squeeze(pieces, F, visor, top, raise_):
+    """Pieces back to just inside a lowered visor: how far each corner behind it stands off the head's own form, all by the one
+    share that gets the farthest of them in, so that what is in front of another stays so."""
+    head = F.grown(-GAP)
+
+    def off(v):
+        """(the depth of the head's form there, how far the corner is in front of it, how far the visor is), or None."""
+        if v[1] >= MID or v[2] - raise_ < VISOR_LOW or v[2] > top: return None
+        at = [max(0.0, 1.0 - (abs(v[0] - CX) / G.w) ** POWER - (max(0.0, v[2] - raise_ - BASE) / G.h) ** POWER) ** (1.0 / POWER) * G.f for G in (head, visor)]
+        return (MID - at[0], MID - at[0] - v[1], at[1] - at[0]) if MID - at[0] - v[1] > 0.0 else None
+
+    share = min([1.0] + [o[2] / o[1] for pts, _ in pieces for o in map(off, pts) if o])
+
+    def back(v):
+        o = off(v)
+        return v if o is None else np.array([v[0], o[0] - share * o[1], v[2]])
+
+    return [(np.array([back(v) for v in pts]), role) for pts, role in pieces] if share < 1.0 else pieces
 
 
 def on_head(polys, item, colors, head, head_dz):

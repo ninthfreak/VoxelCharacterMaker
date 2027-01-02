@@ -24,8 +24,8 @@ const ARM_REST := 0.05
 const ARM_SIDE := 0.1
 
 
-## Add a character's glasses to a figure, on its head raised by `raise`.
-static func add(figure: LowpolyFigure, head: LowpolyLibrary.Head, raise: float, settings: Dictionary) -> void:
+## Add a character's glasses to a figure, on its head raised by `raise`, under the helmet it wears (null: none).
+static func add(figure: LowpolyFigure, head: LowpolyLibrary.Head, raise: float, settings: Dictionary, helmet: GarmentItem = null) -> void:
 	var g := GlassesSettings.clean(settings)
 	if g.is_empty():
 		return
@@ -38,7 +38,11 @@ static func add(figure: LowpolyFigure, head: LowpolyLibrary.Head, raise: float, 
 			shows = GlassesSettings.CLEAR_SHOWS
 		"tinted":
 			shows = GlassesSettings.TINT_SHOWS
-	for piece in pieces(head, raise, g):
+	var made := pieces(head, raise, g)
+	var form := LowpolyHelmet.form_on(figure, raise) if helmet != null else null
+	if form != null:
+		made = LowpolyHelmet.tuck(made, helmet, form, raise)
+	for piece in made:
 		var corners := PackedInt32Array()
 		var pts: Array = piece[0]
 		for q in pts:

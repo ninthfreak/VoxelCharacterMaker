@@ -14,6 +14,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_helmet(t, library)
 	_helmet_versions(t, library)
 	_helmet_with(t, library)
+	_helmet_over_face(t, library)
 
 
 ## A top hat as the Items tab would make it: a tall crown, a brim, a band.
@@ -332,3 +333,109 @@ static func _helmet_with(t: TestReport, library: LowpolyLibrary) -> void:
 		str([behind["color"], behind["see_through"], two]))
 	var up: Dictionary = lens.call([{"item": "helmet", "palette": "default", "open": "visor_up"}])
 	t.check(up["color"] == bare["color"] and up["see_through"] == bare["see_through"], "and with the visor up, only its own")
+
+
+## What a helmet leaves of glasses and masks: as the Python makes it, and on a dressed figure of every head.
+static func _helmet_over_face(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("a helmet over glasses and masks: as lowpoly/helmet.py cuts them")
+	var expected := TestReport.expected_file("res://tests/lowpoly_expected.json")
+	var cases: Array = expected.get("tucked", [])
+	t.check(cases.size() == 7, "tests/lowpoly_expected.json has them", "run: python3 lowpoly/expected.py")
+	for c: Dictionary in cases:
+		var head := library.head(String(c["head"]))
+		var s: Dictionary = c["settings"]
+		var raise := float(c["raise"])
+		var made := LowpolyMask.pieces(head, raise, s) if c["mask"] else LowpolyGlasses.pieces(head, raise, s)
+		var it := GarmentItem.create_hat("helmet", "Helmet")
+		it.set_helmet(c["helmet"])
+		var left := LowpolyHelmet.tuck(made, it, LowpolyHelmet.Form.of(c["form"][0], c["form"][1], c["form"][2], c["form"][3]), raise)
+		var want: Array = c["polygons"]
+		var worst := 0.0 if left.size() == want.size() else INF
+		for i in want.size() if worst == 0.0 else 0:
+			var pts: Array = want[i]["points"]
+			if (left[i][0] as Array).size() != pts.size() or left[i][1] != want[i]["role"]:
+				worst = INF
+				break
+			for k in pts.size():
+				worst = maxf(worst, Vec64.norm(Vec64.sub(left[i][0][k], Vec64.v(pts[k][0], pts[k][1], pts[k][2]))))
+		t.check(worst <= float(expected["tolerance"]), "%s on the %s head, sides %s, visor %s: %d polygons, every corner" % [s["style"], c["head"],
+			c["helmet"]["sides"], c["helmet"].get("visor", "none"), want.size()], "%s off, %d polygons" % [worst, left.size()])
+	t.group("a helmet over glasses and masks: on every head")
+	var w := GameFile.create_default()
+	var through: Array[String] = []
+	var gone: Array[String] = []
+	for v: Dictionary in [{"sides": 0, "opening": 3}, {"sides": 1}, {"sides": 2, "opening": 0, "visor": "down"}, {"sides": 3, "visor": "down"}]:
+		var it := GarmentItem.create_hat("helmet_%d" % v["sides"], "Helmet")
+		it.set_helmet(v)
+		w.add_item(it)
+		for shape in library.head_shapes():
+			for on in [["glasses", {"style": "round", "thickness": "thick", "lenses": "tinted"}], ["mask", {"style": "full_face"}], ["mask", {"style": "gas"}]]:
+				var req := CharacterRequest.make("male_average", shape, w)
+				req.worn = [{"item": it.id, "palette": "default"}]
+				req.set(on[0], GlassesSettings.clean(on[1]) if on[0] == "glasses" else MaskSettings.clean(on[1]))
+				var f := LowpolyAssembler.assemble(library, req)
+				var name := "%s, %s, sides %d" % [shape, on[1]["style"], v["sides"]]
+				var most := _through(f, it, library.body("male_average").head_raise, String(on[0]))
+				if most < 0.0:
+					gone.append(name)
+				elif most > 0.01:
+					through.append("%s: %.2f" % [name, most])
+	t.check(through.is_empty(), "nothing of them is in front of the shell beside its opening, nor through a lowered visor", str(through))
+	t.check(gone.is_empty(), "and all of them are still seen in the opening", str(gone))
+	# A painted mask keeps its picture, cut with it: a corner's place in the picture goes by its place on the mask.
+	var req := CharacterRequest.make("male_average", "round", w)
+	req.mask = {"style": "full_face", "texture": "Skull", "color": "white", "paint": MaskPaint.starters()["Skull"]}
+	var whole := _in_picture(LowpolyAssembler.assemble(library, req), library)
+	req.worn = [{"item": "helmet_2", "palette": "default"}]
+	var cut := _in_picture(LowpolyAssembler.assemble(library, req), library)
+	t.check(whole[0] > 0 and cut[0] > 0 and maxf(whole[1], cut[1]) < 0.008, "a painted mask's picture stays where it was on what is left of it", str([whole, cut]))
+
+
+## How far what is on the face comes in front of the shell beside the opening, or of a lowered visor, in units; -1 with nothing of it
+## in the opening.
+static func _through(f: LowpolyFigure, it: GarmentItem, raise: float, piece: String) -> float:
+	var p := LowpolyHelmet.clean(it.helmet)
+	var outer := LowpolyHelmet.form_on(f, raise).grown(LowpolyHelmet.THICK)
+	var edge := LowpolyHelmet._edge(outer, p)
+	var visor := outer.grown(LowpolyHelmet.VISOR_OFF)
+	var most := 0.0
+	var seen := false
+	for q in f.polygons:
+		if q["piece"] != piece:
+			continue
+		for k in q["corners"]:
+			var at := f.point64(k)
+			var theta := absf(atan2(at[0] - LowpolyHelmet.CX, LowpolyHelmet.MID - at[1]))
+			var z := at[2] - raise
+			var low := 0.0
+			for i in edge.size() - 1:
+				if theta >= edge[i][0] and theta <= edge[i + 1][0] and edge[i + 1][0] > edge[i][0]:
+					low = lerpf(edge[i][1], edge[i + 1][1], (theta - edge[i][0]) / (edge[i + 1][0] - edge[i][0]))
+			seen = seen or (theta < 0.5 and z > 31.0 and z < 36.0)
+			var over: LowpolyHelmet.Form = null
+			if p["visor"] == "down" and theta < 0.9 and z > LowpolyHelmet.VISOR_LOW and z < LowpolyHelmet.BROW:
+				over = visor
+			elif z > low + 0.02 and theta > edge[3][0] + 0.12:      # on the shell, and not at its very edge
+				over = outer
+			if over != null:
+				var wall := over.at(theta, z)
+				most = maxf(most, Vec64.norm(Vec64.v(at[0] - LowpolyHelmet.CX, at[1] - LowpolyHelmet.MID, 0.0))
+					- Vec64.norm(Vec64.v(wall[0] - LowpolyHelmet.CX, wall[1] - LowpolyHelmet.MID, 0.0)))
+	return most if seen else -1.0
+
+
+## [how many of the mask's polygons have the picture, how far at most a corner's place in it is from where its place on the
+## mask says: the mask's edge takes its color from LowpolyMask.EDGE_IN inside it, a 170th of the picture].
+static func _in_picture(f: LowpolyFigure, library: LowpolyLibrary) -> Array:
+	var n := 0
+	var worst := 0.0
+	var raise := library.body(f.body_id).head_raise
+	for q in f.polygons:
+		if q["piece"] == LowpolyMask.PIECE and q.has("uv"):
+			n += 1
+			if (q["uv"] as PackedVector2Array).size() != (q["corners"] as PackedInt32Array).size():
+				return [n, INF]
+			for i in q["uv"].size():
+				var want := LowpolyMask.picture_at(library.head(f.head_shape), raise, f.point64(q["corners"][i]))
+				worst = maxf(worst, Vector2(want[0], want[1]).distance_to(q["uv"][i]))
+	return [n, worst]

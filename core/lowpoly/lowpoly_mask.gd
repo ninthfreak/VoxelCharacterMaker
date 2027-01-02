@@ -63,8 +63,8 @@ const STRAP_STEPS := 48                 ## corners along each strap from the pla
 const STRAPS := [[35.6, 0.8, 2.4], [29.4, -0.8, -0.6]]
 
 
-## Add a character's mask to a figure, on its head raised by `raise`.
-static func add(figure: LowpolyFigure, head: LowpolyLibrary.Head, raise: float, settings: Dictionary) -> void:
+## Add a character's mask to a figure, on its head raised by `raise`, under the helmet it wears (null: none).
+static func add(figure: LowpolyFigure, head: LowpolyLibrary.Head, raise: float, settings: Dictionary, helmet: GarmentItem = null) -> void:
 	var m := MaskSettings.clean(settings)
 	if m.is_empty():
 		return
@@ -77,19 +77,26 @@ static func add(figure: LowpolyFigure, head: LowpolyLibrary.Head, raise: float, 
 	if pictured:
 		figure.mask_picture = paint
 		shape = half(head.mirror_x)
-	for piece in pieces(head, raise, m, figure_surface(figure) if gas else []):
+	var made := pieces(head, raise, m, figure_surface(figure) if gas else [])
+	if pictured:                                        # each corner with where in the picture it is, so that a cut keeps it
+		for piece in made:
+			var uv := picture_places(head, raise, piece[0], shape) if String(piece[1]) == "mask" else PackedVector2Array()
+			for i in uv.size():
+				piece[0][i] = piece[0][i] + PackedFloat64Array([uv[i].x, uv[i].y])
+	var form := LowpolyHelmet.form_on(figure, raise) if helmet != null else null
+	if form != null:
+		made = LowpolyHelmet.tuck(made, helmet, form, raise)
+	for piece in made:
 		var corners := PackedInt32Array()
 		for q in piece[0]:
-			corners.push_back(figure.add_point(q, {"head": 1.0}))
+			corners.push_back(figure.add_point(q.slice(0, 3), {"head": 1.0}))
 		var role := String(piece[1])
 		var poly := {"corners": corners, "color": role_color(role, color, palette), "region": "", "part": "head",
 			"piece": PIECE, "hidden": false, "by": "", "at": role, "unlit": role == "dot"}
 		if role == "glass":
 			poly["see_through"] = GLASS_SHOWS
-		if pictured and role == "mask":
-			var uv := picture_places(head, raise, piece[0], shape)
-			if not uv.is_empty():
-				poly["uv"] = uv
+		if (piece[0][0] as PackedFloat64Array).size() > 3:
+			poly["uv"] = PackedVector2Array((piece[0] as Array).map(func(q: PackedFloat64Array) -> Vector2: return Vector2(q[3], q[4])))
 		figure.polygons.append(poly)
 
 

@@ -7666,4 +7666,7 @@ SPEC.md 7.6c. `core/lowpoly/lowpoly_armor.gd`, `lowpoly/armor.py`. File version 
   Weak spot: with a raised hood over plate armor on the heaviest body, the panel's top corner comes through by up to 3 mm.
 - **See-through over see-through** does not work in `LowpolyRig.GLASS_SHADER`, which reads the opaque picture: a lens behind a visor is given
   both colors instead (`LowpolyHelmet.tint_behind`). Seen past the visor's edge, from below, it still has both.
-- **A mask in a closed helmet** ends at the top of the chin bar: from above, a sliver of chin shows under it.
+- **Glasses and masks under a helmet**: cut by the opening's own lines rather than making the helmet hold them, which would be 4 cm wider all round.
+  Behind a visor, pressing each corner back on its own put a gas mask's rims inside its plates; now all of it goes back by one share.
+  Weak spots: in a closed helmet a mask ends at the top of the chin bar, so from above a sliver of chin shows under it, and the top of a gas mask's
+  snout shows over the bar.

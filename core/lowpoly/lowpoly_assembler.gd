@@ -138,11 +138,13 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 	if not kept.has(key):
 		kept[key] = LowpolySkin.placed(f, faced, body, library.region_map(), req.muscle, age, req.genitals)
 	LowpolySkin.put(f, kept[key], skin, CharacterRequest.hair_tones(req)[1], age)
+	var helmets := _helmets(req)
+	var helmet: GarmentItem = null if helmets.is_empty() else helmets[0]
 	if MaskSettings.clean(req.mask).is_empty():
-		LowpolyGlasses.add(f, head, raise, req.glasses)              # a full-face mask is worn over them: not drawn
-	LowpolyMask.add(f, head, raise, req.mask)
-	for it: GarmentItem in _helmets(req):
-		LowpolyHelmet.tint_behind(f, bare, it)
+		LowpolyGlasses.add(f, head, raise, req.glasses, helmet)      # a full-face mask is worn over them: not drawn
+	LowpolyMask.add(f, head, raise, req.mask, helmet)
+	if helmet != null:
+		LowpolyHelmet.tint_behind(f, bare, helmet)
 	MirrorCuts.figure(f, faced)                  # the face's cuts mirror too (glasses and masks are made so)
 	_hold(f, req)
 	return f

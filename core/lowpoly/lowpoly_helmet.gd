@@ -38,6 +38,8 @@ const HIGH := 8.9
 const DOME: Array[float] = [72.0, 52.0, 33.0]
 const MADE: Array[float] = [8.9, 8.2, 9.35]
 const VISOR_OFF := 0.35
+const RIMS := 1.1
+const PRESSED := 0.05
 const VISOR_PAST := 9.0
 const VISOR_LOW := 29.2
 const VISOR_UP := 72.0
@@ -365,6 +367,106 @@ static func in_own_space(made: Array, how: Array, colors: Dictionary) -> Array:
 			flat.append_array(Vec64.v((v[0] - CX) / float(how[1]), (v[1] - float(how[0])) / float(how[2]), (v[2] - float(how[4])) / float(how[3])))
 		out.append({"pts": flat, "color": colors.get(q[1], Color8(128, 128, 128)), "role": q[1]})
 	return out
+
+
+## The part of a polygon where n . v <= d. A corner may have more numbers than its place (where in a picture it is): they are
+## cut with it.
+static func _cut(pts: Array, n: PackedFloat64Array, d: float) -> Array:
+	var out: Array = []
+	for i in pts.size():
+		var a: PackedFloat64Array = pts[i - 1]
+		var b: PackedFloat64Array = pts[i]
+		var da := Vec64.dot(a, n) - d
+		var db := Vec64.dot(b, n) - d
+		if (da <= 0.0) != (db <= 0.0):
+			var on := a.duplicate()
+			for k in a.size():
+				on[k] = a[k] + da / (da - db) * (b[k] - a[k])
+			out.append(on)
+		if db <= 0.0:
+			out.append(b)
+	return out if out.size() >= 3 else []
+
+
+## What is worn on the face (glasses, a mask) with the helmet over it, [corners, role] each: cut off where the shell covers it, as
+## ears are left out. What shows in the face opening stays, and what hangs below the shell's edge. Behind a chin bar nothing stands
+## out past the shell either (a gas mask's can), and behind a lowered visor it is squeezed back clear of it. (helmet.py tuck)
+static func tuck(pieces: Array, item: GarmentItem, form: Form, raise: float) -> Array:
+	var p := clean(item.helmet)
+	var opening := int(p["opening"])
+	var outer := form.grown(THICK)
+	var half := HALF + HALF_STEP * opening
+	var t := 0.8 * outer.angle(half)
+	var c := outer.reach(t) * sin(t)                    # the opening's upper corner is cut from here
+	var closed := int(p["sides"]) == 3
+	var side := SIDES[int(p["sides"])] + raise
+	var back := BACK[int(p["back"])] + raise
+	var top := BROW + BROW_STEP * opening + raise
+	var x := Vec64.v(1.0, 0.0, 0.0)
+	var y := Vec64.v(0.0, 1.0, 0.0)
+	var z := Vec64.v(0.0, 0.0, 1.0)
+	var window: Array = [[x, CX + half], [Vec64.neg(x), half - CX], [z, top]]
+	for s: float in [1.0, -1.0]:
+		window.append([Vec64.v(s * CORNER, 0.0, half - c), s * CORNER * CX + CORNER * c + (half - c) * top])
+	if closed:
+		window += [[Vec64.neg(z), -(BAR - BAR_STEP * opening + raise)], [Vec64.neg(y), outer.f + RIMS - MID]]
+	var kept: Array = []
+	for piece: Array in pieces:
+		var parts: Array = []
+		var front := _cut(piece[0], y, MID)
+		if not front.is_empty():
+			if not closed:
+				parts.append(_cut(front, z, side))
+				front = _cut(front, Vec64.neg(z), -side)
+			for w: Array in window:
+				front = _cut(front, w[0], w[1])
+			parts.append(front)
+		parts.append(_cut(_cut(piece[0], Vec64.neg(y), -MID), z, minf(back, side)))
+		for part: Array in parts:
+			var q: Array = []
+			for i in part.size():
+				if Vec64.norm(Vec64.sub(part[i], part[i - 1])) > 1e-6:
+					q.append(part[i])
+			var n := Vec64.v(0.0, 0.0, 0.0)
+			for i in range(1, q.size() - 1):
+				n = Vec64.add(n, Vec64.cross(Vec64.sub(q[i], q[0]), Vec64.sub(q[i + 1], q[0])))
+			if q.size() >= 3 and Vec64.norm(n) > 1e-9:
+				kept.append([q, piece[1]])
+	if p["visor"] == "down":
+		_squeeze(kept, form.grown(-GAP), outer.grown(VISOR_OFF - PRESSED), top, raise)
+	return kept
+
+
+## Pieces back to just inside a lowered visor, in place: how far each corner behind it stands off the head's own form, all by the
+## one share that gets the farthest of them in, so that what is in front of another stays so.
+static func _squeeze(pieces: Array, head: Form, visor: Form, top: float, raise: float) -> void:
+	var share := 1.0
+	for piece: Array in pieces:
+		for v: PackedFloat64Array in piece[0]:
+			var o := _off_head(v, head, visor, top, raise)
+			if not o.is_empty():
+				share = minf(share, o[2] / o[1])
+	if share >= 1.0:
+		return
+	for piece: Array in pieces:
+		for i in (piece[0] as Array).size():
+			var v: PackedFloat64Array = (piece[0][i] as PackedFloat64Array).duplicate()   # two pieces may have one corner in common
+			var o := _off_head(v, head, visor, top, raise)
+			if not o.is_empty():
+				v[1] = o[0] - share * o[1]
+				piece[0][i] = v
+
+
+## [the depth of the head's form at a corner behind a lowered visor, how far the corner is in front of it, how far the visor is];
+## nothing for any other corner.
+static func _off_head(v: PackedFloat64Array, head: Form, visor: Form, top: float, raise: float) -> PackedFloat64Array:
+	if v[1] >= MID or v[2] - raise < VISOR_LOW or v[2] > top:
+		return PackedFloat64Array()
+	var at := PackedFloat64Array()
+	for g: Form in [head, visor]:
+		at.append(pow(maxf(0.0, 1.0 - pow(absf(v[0] - CX) / g.w, POWER) - pow(maxf(0.0, v[2] - raise - BASE) / g.h, POWER)), 1.0 / POWER) * g.f)
+	var off := MID - at[0] - v[1]
+	return PackedFloat64Array([MID - at[0], off, at[1] - at[0]]) if off > 0.0 else PackedFloat64Array()
 
 
 ## Lenses behind a lowered visor, from polygon `from` on: they take its color too. A see-through color is mixed with what is
