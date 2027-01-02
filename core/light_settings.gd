@@ -15,7 +15,8 @@ extends RefCounted
 ##   on        an object's: the piece it is on and moves with ("": the body)
 ##
 ## And how an item's color roles are finished (GarmentItem.finishes, role -> one of these; a role not there is plain):
-## GLOWS is drawn in its own color whatever the light is, and goes out with the light; GLASS is see-through.
+## GLOWS is drawn in its own color whatever the light is, and goes out with the light; GLASS is see-through;
+## WORN is an object's only: uneven tones over its color, as on worn metal (WornMetal).
 ##
 ## Runtime: ItemLight makes Godot's own lights of it.
 
@@ -39,8 +40,9 @@ const START := {"kind": AROUND, "place": [0.0, 0.0, 0.0], "color": "brown 5", "r
 const PLAIN := "plain"
 const GLOWS := "glows"
 const GLASS := "glass"
-const FINISHES: Array[String] = [PLAIN, GLOWS, GLASS]
-const FINISH_LABELS: Array[String] = ["Plain", "Glows", "See-through"]
+const WORN := "worn"
+const FINISHES: Array[String] = [PLAIN, GLOWS, GLASS, WORN]
+const FINISH_LABELS: Array[String] = ["Plain", "Glows", "See-through", "Worn metal"]
 const GLASS_ALPHA := 0.38                ## how solid see-through is
 
 
@@ -70,7 +72,7 @@ static func clean_finishes(raw: Variant, roles: Array) -> Dictionary:
 	if raw is Dictionary:
 		for role in roles:
 			var finish: Variant = (raw as Dictionary).get(role)
-			if finish is String and String(finish) in [GLOWS, GLASS]:
+			if finish is String and String(finish) in [GLOWS, GLASS, WORN]:
 				out[String(role)] = String(finish)
 	return out
 

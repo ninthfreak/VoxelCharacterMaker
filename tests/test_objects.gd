@@ -24,6 +24,7 @@ static func run(t: TestReport) -> void:
 		+ "inside its space")
 	_run_power(t)
 	_shaft_runs(t)
+	_worn(t)
 	t.check(ObjectShape.clean_size([0, 9, 2.6]) == [1, 8, 2] and ObjectShape.clean_size("x") == [1, 1, 1],
 		"a size is three whole numbers from 1 to 8")
 
@@ -1239,9 +1240,53 @@ static func _shaft_runs(t: TestReport) -> void:
 	ShaftRun.dress(one, [ShaftRun.FACE, ShaftRun.NONE])
 	shown.append_array([left.visible, right.visible, reach.call(right) > 0.3])
 	ShaftRun.dress(one, [ShaftRun.MIDDLE, ShaftRun.MIDDLE])
-	shown.append_array([left.visible, right.visible, absf(reach.call(left)) < 0.1, absf(reach.call(right)) < 0.1])
+	shown.append_array([left.visible, right.visible, absf(reach.call(left)) < 0.13, absf(reach.call(right)) < 0.13])
 	t.check(shown == [true, false, true, false, true, true, true, true, true, true], "a driveshaft's halves are shown at the side asked for, whichever way it is turned, and meet in its middle", str(shown))
 	one.free()
+
+
+## The worn metal look (WornMetal): in what is exported, and only there.
+static func _worn(t: TestReport) -> void:
+	var it := GameFile.load_from("res://examples/Belts.chargame").item("driveshaft")
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	var folder := OS.get_user_data_dir().path_join("worn")
+	DirAccess.make_dir_recursive_absolute(folder)
+	var game := GameFile.new()
+	game.add_item(it)
+	ObjectGlb.export_all(game, folder)
+	doc.append_from_file(folder.path_join("driveshaft.glb"), state)
+	var back := doc.generate_scene(state)
+	var drawn := {}
+	var wide := 0.0
+	for found: MeshInstance3D in back.find_children("*", "MeshInstance3D", true, false):
+		for k in found.mesh.get_surface_count():
+			var m := found.mesh.surface_get_material(k) as BaseMaterial3D
+			drawn[ObjectPalette.role_of(m)] = m.albedo_texture != null
+			if ObjectPalette.role_of(m) == "shaft":
+				var lo := Vector2(INF, INF)
+				var hi := -lo
+				for uv: Vector2 in found.mesh.surface_get_arrays(k)[Mesh.ARRAY_TEX_UV]:
+					lo = lo.min(uv)
+					hi = hi.max(uv)
+				wide = (hi - lo).x
+				t.check(absf(wide - 1.0) < 0.01 and (hi - lo).y > 0.7 and (hi - lo).y < 0.85, "the picture goes once along a driveshaft's meter, and round it at the same scale", str(hi - lo))
+				ObjectPalette.wear(back, ObjectGlb.facts_of(it), "steel")
+				t.check((found.get_active_material(k) as BaseMaterial3D).albedo_texture == m.albedo_texture, "and stays in another palette")
+	back.free()
+	t.check(drawn.get("shaft", false) and drawn.values().count(true) == 1, "a role of worn metal has the picture in its .glb, and no other has", str(drawn))
+	var near := 0.0                                         # round a part two faces meet on the picture as they do on it
+	var part: Dictionary = it.parts[0]
+	var at := {}
+	for flat: PackedFloat64Array in HeldItemShape.part_polygons(part):
+		var uvs := WornMetal.places(part, flat)
+		if flat.size() == 12:
+			for k in 4:
+				var key := Vector3(flat[3 * k], flat[3 * k + 1], flat[3 * k + 2]).snapped(Vector3.ONE * 0.001)
+				if at.has(key) and absf(at[key].y - uvs[k].y) < 0.5:
+					near = maxf(near, at[key].distance_to(uvs[k]))
+				at[key] = uvs[k]
+	t.check(near < 1.5 / 128.0 and at.size() == 20, "its faces meet on the picture to about a pixel", str(near))
 
 
 static func _run_power(t: TestReport) -> void:

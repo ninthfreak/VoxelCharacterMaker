@@ -853,7 +853,7 @@ static func _item_made(h: Dictionary) -> Dictionary:
 	_items_lock.unlock()
 	if made.is_empty():
 		var arrays: Array = []
-		for finish in LightSettings.FINISHES:
+		for finish: String in [LightSettings.PLAIN, LightSettings.GLOWS, LightSettings.GLASS]:   # worn metal is an object's
 			arrays.append(_item_arrays(item, h["colors"], h["mirrored"], finish))
 		made = {"arrays": arrays, "glow_at": Vector3.ZERO}
 		if not (arrays[1] as Array).is_empty():      # its glow shrinks and grows about the middle of its bottom

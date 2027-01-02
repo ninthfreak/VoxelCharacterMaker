@@ -29,9 +29,11 @@ var _role := ""                      ## the color role chosen in the list
 
 const FINISH_TIPS: Array[String] = ["Lit and shaded as everything else is.",
 	"Shown in its own color, however dark it is: a flame, a lamp's glass. To light what is round it, see the Light page.",
-	"What is behind it shows through."]
+	"What is behind it shows through.",
+	"Uneven tones over its color, along each part: a shaft, so that it is seen to turn."]
 const NO_FINISH := "Only an item to hold or an object has roles that glow or are see-through."
 const MADE_ROLES := "Its color roles go by its parts: change their colors above."
+const WORN_HELD := "Only on an object in the world, not an item to hold."
 const VEHICLE_LOOK := "A vehicle's glass is see-through, and nothing else."
 const NO_ROLE := "Choose a color role in the list first."
 
@@ -156,6 +158,9 @@ func _show_finish() -> void:
 	for i in _finishes.size():
 		_finishes[i].disabled = not can
 		_finishes[i].tooltip_text = FINISH_TIPS[i] if can else (VEHICLE_LOOK if made and it.is_vehicle() else NO_ROLE if made else NO_FINISH)
+		if can and it.is_held() and LightSettings.FINISHES[i] == LightSettings.WORN:
+			_finishes[i].disabled = true
+			_finishes[i].tooltip_text = WORN_HELD
 		_finishes[i].set_pressed_no_signal(made and not _role.is_empty() and LightSettings.finish_of(it, _role) == LightSettings.FINISHES[i])
 
 

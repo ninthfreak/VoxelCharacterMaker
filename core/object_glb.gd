@@ -136,6 +136,9 @@ static func materials_of(it: GarmentItem) -> Dictionary:
 				material.cull_mode = BaseMaterial3D.CULL_DISABLED
 				color.a = LightSettings.GLASS_ALPHA
 				material.albedo_color = color
+			LightSettings.WORN:
+				material.albedo_color = color
+				material.albedo_texture = WornMetal.texture()
 			_:
 				material.albedo_color = color
 		out[role] = material
@@ -214,12 +217,12 @@ static func level(normal: Vector3) -> Vector3:
 ## role's material (materials: role -> it). Null if there are none.
 static func _shape_of(it: GarmentItem, polys: Array, materials: Dictionary, pivot: Vector3) -> MeshInstance3D:
 	var from := to_godot(pivot)
-	var by_role := {}                                    # role -> [verts, normals, indices]
+	var by_role := {}                                    # role -> [verts, normals, indices, places on a picture]
 	for q in polys:
 		var part: Dictionary = it.parts[int(q["part"])]
 		var role := String(part.get("role", ""))
 		if not by_role.has(role):
-			by_role[role] = [PackedVector3Array(), PackedVector3Array(), PackedInt32Array()]
+			by_role[role] = [PackedVector3Array(), PackedVector3Array(), PackedInt32Array(), PackedVector2Array()]
 		var flat: PackedFloat64Array = q["pts"]
 		var corners := PackedVector3Array()
 		for k in flat.size() / 3:
@@ -236,13 +239,16 @@ static func _shape_of(it: GarmentItem, polys: Array, materials: Dictionary, pivo
 		var verts: PackedVector3Array = lists[0]
 		var normals: PackedVector3Array = lists[1]
 		var indices: PackedInt32Array = lists[2]
+		var places: PackedVector2Array = lists[3]
+		if LightSettings.finish_of(it, role) == LightSettings.WORN:
+			places.append_array(WornMetal.places(part, flat))
 		var base := verts.size()
 		for c in corners:
 			verts.append(c)
 			normals.append(normal)
 		for i in range(1, corners.size() - 1):           # Godot's front is clockwise: laid the other way round
 			indices.append_array(PackedInt32Array([base, base + i + 1, base + i]))
-		by_role[role] = [verts, normals, indices]
+		by_role[role] = [verts, normals, indices, places]
 	if by_role.is_empty():
 		return null
 	var mesh := ArrayMesh.new()
@@ -255,6 +261,8 @@ static func _shape_of(it: GarmentItem, polys: Array, materials: Dictionary, pivo
 		arrays[Mesh.ARRAY_VERTEX] = lists[0]
 		arrays[Mesh.ARRAY_NORMAL] = lists[1]
 		arrays[Mesh.ARRAY_INDEX] = lists[2]
+		if not (lists[3] as PackedVector2Array).is_empty():
+			arrays[Mesh.ARRAY_TEX_UV] = lists[3]
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, materials[role])
 		mesh.surface_set_name(mesh.get_surface_count() - 1, role)

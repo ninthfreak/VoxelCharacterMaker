@@ -357,7 +357,7 @@ func _parts_reference() -> Dictionary:
 				+ "\"flicker\": one of %s, \"spread\": a beam's, degrees from its middle to its edge (%s to %s)}.") % [
 				LightSettings.REACH[0], LightSettings.REACH[1], LightSettings.BRIGHT[0], LightSettings.BRIGHT[1],
 				JSON.stringify(LightSettings.FLICKERS), LightSettings.SPREAD[0], LightSettings.SPREAD[1]],
-			"finishes": "Optional: {role: \"glows\" or \"glass\"}: a role drawn in its own color however dark it is (a flame), or "
+			"finishes": "Optional: {role: \"glows\", \"glass\" or, on an object, \"worn\" (worn metal)}: a role drawn in its own color however dark it is (a flame), or "
 				+ "see-through (a lamp's glass).",
 			"a part's when": "Optional, on a part of a held item: the only places it is there, any of %s (a bracket: [\"wall\"])." \
 				% JSON.stringify(HeldItemShape.PLACES),

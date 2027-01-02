@@ -23,6 +23,8 @@ func _initialize() -> void:
 	for it: GarmentItem in [small(), big(), generator(), driveshaft(), on_bearing(), through_wall(), gearbox(), washer(), pump(), grindstone()]:
 		assert(ObjectShape.parts_outside(it).is_empty())
 		game.add_item(it)
+	for it: GarmentItem in game.items.values():
+		it.finishes["shaft"] = LightSettings.WORN
 	var err := game.save_to("res://examples/Belts.chargame")
 	print(err if not err.is_empty() else "%d objects" % game.items.size())
 	quit(0 if err.is_empty() else 1)
@@ -53,27 +55,29 @@ static func turning(it: GarmentItem, y: float = 0.0) -> GarmentItem:
 	return it
 
 
-## A shaft from side to side of its block, and a key along it each side, from `from` out: a bare one would not show that it turns.
-static func shaft(from: float, to: float = 11.0, end: float = 12.0) -> Array:
+## A shaft from side to side of its block, and a short key on it each side, from `from` out, beside what is on it. That it turns is seen by
+## its worn metal (finished).
+static func shaft(from: float, to: float = -1.0, end: float = 12.0) -> Array:
+	to = from + 2.2 if to < 0.0 else to
 	var out := [StarterWorks._bar("shaft", "cylinder", [-end, 0.0, UP], [end, 0.0, UP], 6.0, 10)]
 	for side: float in [-1.0, 1.0]:
 		out.append(ObjectShape._box("marks", [minf(side * from, side * to), maxf(side * from, side * to)], [-0.7, 0.7], [UP + 2.5, UP + 3.5]))
 	return out
 
 
-## The shaft from side to side, a key all along it, and half a coupling at each side, each a piece of its own on "Turn", which ShaftRun shows, hides
+## The shaft from side to side, and half a coupling at each side, each a piece of its own on "Turn", which ShaftRun shows, hides
 ## or moves: a line of shafts has one only where it needs it, and the shaft goes on through. A half is a flange 12 across whose face is the block's
-## side, bolts round the back of it, and its hub. Two together look bolted, and it hides the step to an engine's shaft, which may be thicker.
+## side, bolts round the back of it, its hub, and a short key beside that (owner: "a similar short key near each coupling"). Two together look bolted, and it hides the step to an engine's shaft, which may be thicker.
 static func _driveshaft(id: String, name: String) -> GarmentItem:
 	var it := _object(id, name, RUST)
 	it.palettes["steel"] = STEEL.duplicate()
-	it.parts = [StarterWorks._bar("shaft", "cylinder", [-12.0, 0.0, UP], [12.0, 0.0, UP], 6.0, 10),
-		ObjectShape._box("marks", [-12.0, 12.0], [-0.7, 0.7], [UP + 2.5, UP + 3.5])]
+	it.parts = [StarterWorks._bar("shaft", "cylinder", [-12.0, 0.0, UP], [12.0, 0.0, UP], 6.0, 10)]
 	turning(it)
 	for side: float in [-1.0, 1.0]:
 		var half := ShaftRun.LEFT if side > 0.0 else ShaftRun.RIGHT                  # +x is the figure's left, and Godot's -x
 		it.pieces.append(ObjectShape._piece(half, TURN, [0.0, 0.0, UP], ObjectShape.SPIN, "across"))
-		for part: Dictionary in _half(false, side):
+		var key := ObjectShape._box("marks", [minf(side * 6.5, side * 8.6), maxf(side * 6.5, side * 8.6)], [-0.7, 0.7], [UP + 2.5, UP + 3.4])
+		for part: Dictionary in _half(false, side) + [key]:
 			part["piece"] = half
 			it.parts.append(part)
 	return it

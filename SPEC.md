@@ -1758,7 +1758,8 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   The bearing's support is 50 cm thick (owner, 2027-01: as if two of the first ones stood side by side), and its flange's corners are clipped to
   stand within an octagonal block.
   Every shaft runs across, 12 units up, 6 thick and ten-sided (owner: "driveshafts will be decagons"), to both sides of its block; a driveshaft has
-  half a coupling 12 across at each end, which hides the step to an engine's thicker shaft.
+  half a coupling 12 across at each end, which hides the step to an engine's thicker shaft, with a short key beside it. No line along a shaft (owner,
+  2027-01: "this look I loath"): that it turns is seen by its surface, worn metal ("a slightly irregular texture"; section 7.15, a role's look).
   - **A line of driveshafts** has as few couplings as it can (owner, 2027-01: "they would use longer driveshafts and fewer couplings when possible";
     `runtime/shaft_run.gd`, `ShaftRun`, which the game copies in and calls when its objects change). A run is plain driveshafts end to end; what is at
     an end of it, a gearbox, a bearing, a wall's housing, a belt wheel, an engine or nothing, counts as a coupling. No length is over 3 blocks, with the
@@ -2137,6 +2138,8 @@ property about light emission"). Any held item and any object can have a light.
   flicker (steady, slight, like a flame); a beam's width; and on an object, the piece it moves with. One to an item.
 - **A color role's look** (`GarmentItem.finishes`): plain, **glows** (drawn in its own color whatever the light is, and
   gone when the light is out: a flame) or **see-through** (a lamp's glass).
+  An object's role can also be **worn metal** (`"worn"`, game file version 78; `core/worn_metal.gd`): faint uneven tones over its color, one picture
+  (`assets/objects/worn-metal.png`, drawn by `tools/worn_metal.py`, 128 pixels a meter), laid along and round each part. It is inside the `.glb`.
 - **Placed in the world** (`core/placed_item.gd`, `GarmentItem.placed`): the ways the game can place a held item. It is
   one item, held or placed, and how it stands is one rule for every item: **standing**, upright with its lowest point on
   the floor; **on a wall**, leaned 22 degrees out from it, its bracket upright and flat against it; **hanging**, its

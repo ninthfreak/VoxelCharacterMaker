@@ -479,6 +479,8 @@ func redraw() -> void:
 	elif item != null:                                   # its parts edited, a bracket too; else as it is in the hand
 		polygons = HeldItemShape.polygons(item, colors, oval, HeldItemShape.EVERY if mode == Mode.PARTS else HeldItemShape.HELD)
 	var glass := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedInt32Array()]
+	var worn := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedInt32Array()]
+	var worn_places := PackedVector2Array()
 	var faint: Array = []                                # the parts not there in the hand: [corners, color]
 	for q in polygons:
 		var flat: PackedFloat64Array = q["pts"]
@@ -504,6 +506,9 @@ func redraw() -> void:
 		elif finish == LightSettings.GLASS:
 			color.a = LightSettings.GLASS_ALPHA
 			_add_polygon(glass[0], glass[1], glass[2], glass[3], corners, color)
+		elif finish == LightSettings.WORN and not mode in [Mode.SPOTS, Mode.ENGINES]:
+			_add_polygon(worn[0], worn[1], worn[2], worn[3], corners, color)
+			worn_places.append_array(WornMetal.places(item.parts[int(q["part"])], flat))
 		else:
 			if finish == LightSettings.GLOWS:
 				color.a = 0.0                            # drawn as it is, unshaded (LowpolyRig's shader)
@@ -557,6 +562,7 @@ func redraw() -> void:
 	else:
 		_add_mesh(verts, normals, shades, indices, block_look if block_cell and block_look != null else body_material)
 	_add_mesh(glass[0], glass[1], glass[2], glass[3], LowpolyRig._glass_material())
+	_add_mesh(worn[0], worn[1], worn[2], worn[3], _worn_material(), worn_places)
 	if not faint.is_empty():
 		_draw_see_through(faint)
 	_add_lines(edges, _material(Color.WHITE, 9))
@@ -665,7 +671,7 @@ static func _add_polygon(verts: PackedVector3Array, normals: PackedVector3Array,
 
 
 func _add_mesh(verts: PackedVector3Array, normals: PackedVector3Array, shades: PackedColorArray,
-		indices: PackedInt32Array, material: Material) -> void:
+		indices: PackedInt32Array, material: Material, places := PackedVector2Array()) -> void:
 	if verts.is_empty():
 		return
 	var arrays := []
@@ -674,6 +680,8 @@ func _add_mesh(verts: PackedVector3Array, normals: PackedVector3Array, shades: P
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = shades
 	arrays[Mesh.ARRAY_INDEX] = indices
+	if not places.is_empty():
+		arrays[Mesh.ARRAY_TEX_UV] = places
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var node := MeshInstance3D.new()
@@ -2005,6 +2013,21 @@ func nudge(across: int, upward: int) -> bool:
 # ----------------------------------------------------------------------------------------------- spots ---
 
 ## The object drawn see-through on the Spots page, lit, in its colors: the people in a car show.
+## Worn metal in the editor's studio light (WornMetal).
+static func _worn_material() -> ShaderMaterial:
+	var key := "worn metal"
+	if not _materials.has(key):
+		var shader := Shader.new()
+		shader.code = LowpolyRig.SHADER_CODE.replace("SRGB_TO_LINEAR", LowpolyRig.SRGB_TO_LINEAR).replace("STUDIO", LowpolyRig.STUDIO)\
+			.replace("CULL_MODE", "cull_back").replace("PICTURE_UNIFORM", "uniform sampler2D picture : filter_linear_mipmap, repeat_enable;")\
+			.replace("PICTURE_COLOR", "(COLOR.rgb * texture(picture, UV).rgb)")
+		var m := ShaderMaterial.new()
+		m.shader = shader
+		m.set_shader_parameter("picture", WornMetal.texture())
+		_materials[key] = m
+	return _materials[key]
+
+
 static func _see_through_material() -> StandardMaterial3D:
 	var key := "see through"
 	if not _materials.has(key):
