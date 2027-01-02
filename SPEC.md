@@ -1344,6 +1344,18 @@ twin `lowpoly/helmet.py`; game file version 71). Made on the Items tab's Fit pag
   a policy's `"open.<its id>"`, and `GameCharacter.wear_open` in the game. Left out, as the version is made. No new shape: no Python twin.
 - Parts can be added, as a badge: made on a shell of one size (`MADE`) and stretched with it.
 
+### 7.6c Body armor (owner, 2027-01-01)
+A special shape, "Body armor" (type `armor`), added on a garment's Shapes page (`core/lowpoly/lowpoly_armor.gd`, `LowpolyArmor`; twin
+`lowpoly/armor.py`; game file version 74). "Body armor is meant to be worn over the uniform, and so should be a solid color to better contrast with the
+other clothing": an item for it is one solid color, drawn flat (Hard), in the layer "armor", covering nothing itself.
+
+- **A stiff panel, not cloth**: it hangs flat from two shoulder straps and bridges the chest under it, where cloth would follow it. Its sides are open,
+  with a band across each. It is fixed to the chest, and never bends.
+- **Three values**: length (to the chest, belly or waist), thickness (1 to 3), back (mesh, a panel like the front's, or only the straps). Color roles:
+  plate, back, strap.
+- **It presses the chest under it** (owner: "body armor will suppress breast shape a bit"): half of what stands out past the line of the ribs, under
+  whatever is worn, is pushed in (`KEEP`). One rule, which asks nothing about the body type: a flat chest hardly changes.
+
 ### 7.7 A suit (owner, 2026-12)
 
 The owner: "we'll also need more advanced clothing capabilities, to be able to build a conventional suit. Can this be

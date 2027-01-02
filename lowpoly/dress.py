@@ -368,6 +368,7 @@ def follow_clavicles(polys, body):
     is. Changes the polygons' shares in place."""
     shrug = Shrug(body)
     for q in polys:
+        if q.get("stiff"): continue                                  # armor's panels: fixed to the chest, and never bent
         new = []
         for v, w in zip(q["pts"], q["shares"]):
             key = next((k for k in ("chest",) + ps.HANG_BONES if k in w), None)   # hair that swings: its bone
@@ -652,6 +653,12 @@ def dress(body, game_file, worn, skin=SKIN, paint=None, features=(), eyes=None, 
     # special shapes: those that lie on the figure first (raised hoods last of them), then hanging cloth in draw order, each
     # hanging over everything before it
     fit = Fit(body, out, surface)
+    if any(s[4] == "armor" for s in shapes):                         # armor presses the chest under it (armor.py)
+        import armor
+        press = armor.Press(fit)
+        for q in out:
+            if q["piece"] == "skin" and not q["hidden"]: q["pts"] = np.array([press(v) for v in q["pts"]])
+        fit = Fit(body, out, lambda piece, v: press(surface(piece, v)))
     cloths = []
     import hang
     # a raised hood after everything else that lies on the figure, so that it stands clear of a ponytail or a bun too
@@ -663,7 +670,7 @@ def dress(body, game_file, worn, skin=SKIN, paint=None, features=(), eyes=None, 
     def add(made, kind, item_id):
         for q in made:
             out.append(dict(pts=q["pts"], rgb=q["rgb"], src=None, shares=q["shares"], part=q.get("part", "chest"), piece="shape:" + kind,
-                            band=None, hidden=False, by=item_id))
+                            band=None, hidden=False, by=item_id, stiff=q.get("stiff", False)))
 
     if scalp is not None:
         # what the hair has of its own, before any other shape: a bob's drop, a ponytail or a bun, and what stands on

@@ -7644,3 +7644,14 @@ SPEC.md 7.6b. `core/lowpoly/lowpoly_helmet.gd`, `lowpoly/helmet.py`. File versio
 - Weak spot: the tips of the longest sideburns stand a little out of sides to the jaw. About a pixel at game size.
 - Versions and the visor by who wears it (file version 72): `GameFile.worn_item` gives the helmet as it is worn, so nothing that draws one asks twice.
   Found by looking: a helmet worn after another hat is not built, and still took the ears away. The hat that is built says so now.
+
+## Body armor (2027-01-01)
+
+SPEC.md 7.6c. `core/lowpoly/lowpoly_armor.gd`, `lowpoly/armor.py`. File version 74.
+
+- Why a shape: tried first with regions and straps, a vest followed the bust and was lost in the shirt. Cloth follows the body; armor bridges it.
+- How a flat panel clears everything: how far out it stands is a height profile less a curve across, each bending one way only, so a face clear of every
+  corner under it is clear of the surface between them.
+- The press is done once, on the dressed chest, before any shape is measured; straps and panels are then measured from what is left.
+- Weak spots: a symbol on the back of what is under it is hidden by the mesh, and armor has no places for symbols of its own. An arm held across the chest
+  can pass into the panel's edge a little.

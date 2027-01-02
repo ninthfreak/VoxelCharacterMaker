@@ -147,6 +147,10 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("mix_75_short", "boxy", "dress", "Bob with bangs", "auburn"),
            ("female_heavy", "diamond", [("test_skirt_two", "default"), ("test_straps_wide", "default")], "Long, parted", "blond"),
            ("male_slim", "heart", [("test_wrap_two", "default"), ("test_cape_wide", "default")], "Undercut, swept", "black"),
+           # body armor over a shirt, over a jacket, and with a belt and a cape
+           ("female_heavy", "round", [("trousers", "default"), ("shirt", "default"), ("test_armor", "default")], SHORT),
+           ("male_slim", "boxy", [("trousers", "default"), ("shirt", "default"), ("suit_jacket", "charcoal"), ("test_armor_full", "default")], SHORT),
+           ("mix_30_85", "round", [("trousers", "default"), ("shirt", "default"), ("test_belt", "default"), ("test_armor_plate", "default"), ("cloak", "default")], SHORT),
            # long hair over a cape, on a short body
            ("female_short", "round", [("test_front_two", "default"), ("test_cape_narrow", "default")], "Long, parted", "brown"),
            # two hanging items: a cape over a skirt; two skirts at once (each over the one before), with straps
@@ -292,6 +296,11 @@ def test_items(game_file):
         return dict(name="test: " + kind + ", " + ", ".join(f"{k} {v}" for k, v in params.items()), category="accessory",
                     draw_order=80, edge_style="soft", mirror=True, roles=used, palettes={"default": {r: roles[r] for r in used}},
                     coverage={}, specials=[dict(type=kind, params=dict(params))])
+
+    def armored(**params):
+        return dict(name="test: armor", category="top", layer="armor", draw_order=40, edge_style="hard", mirror=True, roles=["plate", "back", "strap"],
+                    palettes={"default": {"plate": "cool gray 2", "back": "warm gray 1", "strap": "brown 2"}}, coverage={},
+                    specials=[dict(type="armor", params=params)])
     return {
         "test_skirt_two": like("skirt", "skirt", panels="two", opening="none", length="to_knee", flare=3, slant=3, side="right",
                                waistband=False, hem_trim=False),
@@ -311,6 +320,10 @@ def test_items(game_file):
         "test_bun_nape": own("bun", position="nape", size=1),
         "test_horns": own("horns", length=4, curve=3, spread=2, thickness=1),
         "test_pauldrons": {**own("pauldrons", size=3, drop=2), "edge_style": "hard"},
+        # body armor (armor.py), its three backs and lengths
+        "test_armor": armored(length="to_belly", thick=2, back="mesh"),
+        "test_armor_full": armored(length="to_waist", thick=3, back="panel"),
+        "test_armor_plate": armored(length="to_chest", thick=1, back="straps"),
         # layers (GarmentItem.LAYERS): plain garments of regions, each in its own layer and color
         "test_under": plain("under", "top", "cool gray 4", 2, TORSO + ARMS + ("hips",)),
         "test_jumper": plain("clothes", "top", "olive 2", 2, TORSO + ARMS),
