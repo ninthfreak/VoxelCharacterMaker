@@ -316,6 +316,11 @@ static func clean_piece(raw: Dictionary) -> Dictionary:
 	return out
 
 
+## The power an object needs, in kW, from a file or a box: to a tenth, 0 for none.
+static func clean_kw(raw: Variant) -> float:
+	return snappedf(clampf(_number(raw, 0.0), 0.0, EngineShape.MOST_KW), 0.1)
+
+
 static func _number(v: Variant, fallback: float) -> float:
 	return float(v) if (v is float or v is int) and is_finite(float(v)) else fallback
 

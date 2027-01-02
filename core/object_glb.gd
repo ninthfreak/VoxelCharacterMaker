@@ -384,6 +384,8 @@ static func facts_of(it: GarmentItem) -> Dictionary:
 		"size": {"across": size[0], "deep": size[1], "tall": size[2]},
 		"roles": Array(it.roles), "first_palette": it.first_palette(), "palettes": palettes_of(it), "pieces": pieces_of(it),
 		"spots": spots_of(it), "clips": ObjectClips.facts_of(it)}
+	if it.needs_kw > 0.0:
+		out["needs_kw"] = it.needs_kw
 	if not it.outlets.is_empty():
 		out["outlets"] = outlets_of(it)
 		out["meets"] = _r(it.meets)

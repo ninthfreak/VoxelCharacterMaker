@@ -22,6 +22,7 @@ static func run(t: TestReport) -> void:
 		and car.blocks_size == [2, 4, 2] and car.palettes.size() == 2 and ObjectShape.parts_outside(car).is_empty(),
 		"the car is an object (not a feature, a block or held), 2 blocks across, 4 deep and 2 tall, in two palettes, "
 		+ "inside its space")
+	_run_power(t)
 	t.check(ObjectShape.clean_size([0, 9, 2.6]) == [1, 8, 2] and ObjectShape.clean_size("x") == [1, 1, 1],
 		"a size is three whole numbers from 1 to 8")
 
@@ -1047,3 +1048,33 @@ static func _gui_move(c: Control, at: Vector2) -> void:
 	m.position = at
 	m.button_mask = MOUSE_BUTTON_MASK_LEFT
 	c._gui_input(m)
+
+
+## What carries power (examples/Belts.chargame): what turns is the piece "Turn", on the shaft's line, and the belts' sizes are the game's.
+static func _run_power(t: TestReport) -> void:
+	var game := GameFile.load_from("res://examples/Belts.chargame")
+	var wrong: Array[String] = []
+	for id: String in ["belt_wheel_small", "belt_wheel_big", "belt_generator", "driveshaft", "driveshaft_bearing", "driveshaft_wall"]:
+		var it := game.item(id)
+		var turns := it.parts.filter(func(p: Dictionary) -> bool: return p.get("piece", "") == "Turn")
+		var round_it := AABB()
+		for p: Dictionary in turns:
+			for flat: PackedFloat64Array in HeldItemShape.part_polygons(p):
+				for k in range(0, flat.size(), 3):
+					var at := Vector3(flat[k], flat[k + 1], flat[k + 2])
+					round_it = AABB(at, Vector3.ZERO) if round_it == AABB() else round_it.expand(at)
+		var y := 12.0 if id == "belt_generator" else 0.0
+		var wide := 22.0 if id == "belt_wheel_big" else 12.0
+		if it.pieces.size() != 1 or it.pieces[0]["name"] != "Turn" or it.pieces[0]["axis"] != "across" or it.pieces[0]["pivot"] != [0.0, y, 12.0]:
+			wrong.append("%s: its piece" % id)
+		elif absf(round_it.size.z - wide) > 0.5 or absf(round_it.get_center().z - 12.0) > 0.3 or absf(round_it.size.x - (16.0 if y > 0.0 else 24.0)) > 0.01:
+			wrong.append("%s: what turns is %s" % [id, round_it])
+		elif not ObjectShape.parts_outside(it).is_empty():
+			wrong.append("%s: out of its block" % id)
+		elif (turns.size() == it.parts.size()) != (id in ["belt_wheel_small", "belt_wheel_big", "driveshaft"]):
+			wrong.append("%s: what stands still turns" % id)
+	t.check(wrong.is_empty(), "belt wheels, the generator and the driveshafts: what turns is one piece on the shaft's line, from side to side, and stands stay out of it", str(wrong))
+	var made := game.item("belt_generator")
+	var back := GameFile.from_json(game.to_json()).item("belt_generator")
+	t.check(made.needs_kw == 5.0 and back.needs_kw == 5.0 and ObjectGlb.facts_of(back)["needs_kw"] == 5.0 and not ObjectGlb.facts_of(game.item("driveshaft")).has("needs_kw"),
+		"the generator needs 5 kW, kept in the file and told to the game; what needs none says nothing")
